@@ -84,12 +84,15 @@ import SwiftUI
         })
     }
 
-    private func look(_ event: NSEvent? = nil) {
-        let isInside = contains(NSEvent.mouseLocation)
+    private func look(_ event: NSEvent? = nil) { look(at: NSEvent.mouseLocation, isRightClick: event?.type == .rightMouseUp) }
+
+    /// What a move of the pointer to this point of the screen does. A test can call it without the person's pointer.
+    func look(at point: NSPoint, isRightClick: Bool = false) {
+        let isInside = contains(point)
         panel.ignoresMouseEvents = !isInside
-        if isInside { app.island.point(at: LiquidRow.icon(at: NSEvent.mouseLocation.x - panel.frame.midX, in: IslandModel.choices)) }
+        if isInside { app.island.point(at: LiquidRow.icon(at: point.x - panel.frame.midX, in: IslandModel.choices)) }
         app.island.point(isInside: isInside)
-        if isInside, event?.type == .rightMouseUp { showMenu() }
+        if isInside, isRightClick { showMenu() }
     }
 
     /// Whether a point of the screen is on something black.
