@@ -4,8 +4,8 @@ Puma is under the [MIT licence](LICENSE). It is built on this work of others.
 
 | Part | Licence | Where from |
 | --- | --- | --- |
-| tinyasr and its models | Apache-2.0 | https://github.com/dkaraush/tinyasr |
-| Silero VAD, the model that hears where speech is | MIT | https://github.com/snakers4/silero-vad |
+| tinyasr and its models, by Telegram: turns speech into text | Apache-2.0 | https://github.com/dkaraush/tinyasr and https://huggingface.co/TelegramMessenger/TinyASR |
+| Silero VAD, in tinyasr: hears when someone speaks | MIT | https://github.com/snakers4/silero-vad |
 | FluidAudio | Apache-2.0 | https://github.com/FluidInference/FluidAudio |
 | fastcluster, in FluidAudio | BSD-2-Clause | https://danifold.net/fastcluster.html |
 | VBx, in FluidAudio | Apache-2.0 | https://github.com/BUTSpeechFIT/VBx |

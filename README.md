@@ -7,7 +7,7 @@ A Mac app that writes down what you say and what is said in your calls. It lives
 - **Know who spoke.** Voices are told apart after the call. You give them names, with the guests in your calendar as suggestions.
 - **Get a summary.** Written by Claude or by the Mac, once you choose one. Nobody reads your notes before that.
 
-It reads English, Spanish, Italian, Portuguese, Dutch, Swedish, Norwegian, Danish, Icelandic and Afrikaans.
+Speech becomes text with [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR), by Telegram. It reads English, Spanish, Italian, Portuguese, Dutch, Swedish, Norwegian, Danish, Icelandic and Afrikaans.
 
 ## What leaves your Mac
 
