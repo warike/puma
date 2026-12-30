@@ -22,6 +22,7 @@ public protocol WritingService: Sendable {
     func start(onChange: @escaping @MainActor (CalendarReading) -> Void)
     /// Asks the person, or opens System Settings when they said no before.
     /// `onAnswer`: they answered the question, yes or no. macOS then brings the app used before to the front.
+    /// It is not called when System Settings opens instead.
     func connect(onAnswer: @escaping @MainActor () -> Void)
     func refresh()
 }
