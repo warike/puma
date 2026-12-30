@@ -8,7 +8,7 @@ Folders at the top say what role a thing has.
 | `packages/PumaKit/` | All of the Swift code, in modules |
 | `tools/native/` | Building, the walk through the real app, and the linters for Swift |
 | `tools/privacy-lint/` | The check that nothing private is in this public repository |
-| `docs/` | The rules, and what the app does in `docs/features/` |
+| `docs/` | The rules, what the app does in `docs/features/`, and the README's pictures, made by `make pictures` |
 | `vendor/`, `packages/PumaKit/Vendor/`, `build/` | Fetched or made by the tools, never committed |
 
 ## Modules of PumaKit
