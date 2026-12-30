@@ -2,6 +2,13 @@ Feature: The main window
   Scenario: Find a note
     Then dictations are on Home and meetings are on Notetaker, by day
 
+  Scenario: In the Dock
+    Given Puma runs
+    Then its icon is in the Dock
+    When the person clicks it
+    Then the window they were in comes to the front, or Home and Notetaker when none is open
+    And hiding Puma leaves the pill where it is
+
   Scenario: Connect the calendar
     Given no calendar is connected
     Then Notetaker and Settings offer to connect one

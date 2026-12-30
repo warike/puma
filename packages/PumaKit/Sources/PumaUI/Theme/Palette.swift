@@ -62,7 +62,6 @@ public enum Palette {
         public static let onBright = Color(0x17171A)
         public static let voice = Color(0x6DF0A9)
         public static let stop = Color(0xFF5D55)
-        public static let camera = Color(0xFFCF5C)
     }
 }
 

@@ -15,5 +15,7 @@ Puma is under the [WTFPL](LICENSE). It is built on this work of others, which ke
 
 The models that tell speakers apart are by pyannote (Community-1), WeSpeaker and BUT Speech@FIT. Puma uses the modified Core ML conversions by Fluid Inference.
 
+The mountain in the app's icon is the mark of Warike. `apps/macos/Icon/Puma.svg` is the drawing that `Puma.icns` was made from.
+
 The models are fetched when the app is built and are not in this repository.
 The built app carries the licences: of the fonts in `Resources/fonts`, of the models for speakers beside them, and of the rest in `Resources/licences`.

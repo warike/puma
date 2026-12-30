@@ -82,10 +82,10 @@ private struct IslandFillStyle<Outline: Shape>: ButtonStyle {
     }
 }
 
-/// The yellow camera of a call that was noticed.
+/// The camera of a call that was noticed.
 public struct CallMark: View {
     public init() {}
-    public var body: some View { Image(systemName: "video.fill").font(Typeface.symbol(17)).foregroundStyle(Palette.Island.camera).accessibilityHidden(true) }
+    public var body: some View { Image(systemName: "video.fill").font(Typeface.symbol(17)).foregroundStyle(Palette.Island.ink).accessibilityHidden(true) }
 }
 
 /// The time left to change your mind, running out along the bottom.

@@ -13,6 +13,7 @@ public final class FloatingPanel: NSPanel {
         backgroundColor = .clear
         hasShadow = false
         hidesOnDeactivate = false
+        canHide = false  // hiding the app hides its windows; dictating goes on
         isReleasedWhenClosed = false
         ignoresMouseEvents = true
         alphaValue = isUnseen ? 0 : 1
@@ -67,9 +68,9 @@ public final class PageWindow: NSWindow, NSWindowDelegate {
 public final class ActItem: NSMenuItem {
     private let act: () -> Void
 
-    public init(_ title: String, isOn: Bool = false, act: @escaping () -> Void) {
+    public init(_ title: String, key: String = "", isOn: Bool = false, act: @escaping () -> Void) {
         self.act = act
-        super.init(title: title, action: #selector(run), keyEquivalent: "")
+        super.init(title: title, action: #selector(run), keyEquivalent: key)
         target = self
         state = isOn ? .on : .off
     }

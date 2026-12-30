@@ -186,6 +186,9 @@ import PumaCore
         if meeting.id == id { windows.hide(.meeting) }
     }
 
+    /// The person clicked Puma in the Dock.
+    public func comeToFront() { if windows.front == nil { openLibrary() } else { windows.showLast() } }
+
     public func openLibrary(page: LibraryModel.Page? = nil, settings: LibraryModel.Settings? = nil) {
         if let page { library.page = page }
         library.settings = settings

@@ -14,6 +14,7 @@ import SwiftUI
         self.app = app
         self.isUnseen = isUnseen
         island = IslandWindow(app: app, isUnseen: isUnseen)
+        if !isUnseen { NSApp.mainMenu = MainMenu.make(app: app) }
         app.windows.onShow = { [weak self] in self?.show($0, focus: $1) }
         app.windows.onHide = { [weak self] in self?.pages[$0]?.orderOut(nil) }
         theme = Task { [app] in

@@ -14,7 +14,7 @@ import PumaUI
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        app.openLibrary()
+        app.comeToFront()
         return false
     }
 
@@ -30,5 +30,4 @@ import PumaUI
 
 let delegate = AppDelegate()
 NSApplication.shared.delegate = delegate
-NSApplication.shared.setActivationPolicy(.accessory)
 NSApplication.shared.run()

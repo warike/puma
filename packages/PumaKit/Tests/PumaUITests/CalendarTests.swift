@@ -4,7 +4,7 @@ import PumaMocks
 import Testing
 
 @MainActor @Suite struct CalendarTests {
-    /// macOS brings the app used before to the front after its question, and Puma has no Dock icon to come back by.
+    /// macOS brings the app used before to the front after its question.
     @Test(arguments: [WindowsModel.Window.library, .meeting], [true, false])
     func theWindowComesBackAfterTheCalendarQuestion(window: WindowsModel.Window, allows: Bool) async {
         let bench = await Bench()

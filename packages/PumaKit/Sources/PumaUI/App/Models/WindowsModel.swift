@@ -23,7 +23,10 @@ import Observation
     }
 
     /// Brings back the window the person was in, after macOS put another app in front of it.
-    func showLast() { if let last, isShown(last) { show(last, focus: true) } }
+    func showLast() { if let front { show(front, focus: true) } }
+
+    /// The window the person was in, or else the one that came up by itself.
+    var front: Window? { if let last, isShown(last) { last } else { shown.first } }
 
     /// The person clicked into it, or brought it back from the Dock.
     func didBecomeKey(_ window: Window) {

@@ -32,6 +32,7 @@ cp -R vendor/voices-* "$app/Contents/Resources/models/speakers/speaker-diarizati
 if [ "$action" = check ]; then
   plutil -replace CFBundleExecutable -string "$product" "$app/Contents/Info.plist"
   plutil -replace CFBundleIdentifier -string tech.warike.puma.check "$app/Contents/Info.plist"
+  plutil -insert LSUIElement -bool true "$app/Contents/Info.plist"  # unseen, so not in the Dock
 fi
 
 # Signed with a certificate, macOS remembers the permissions across builds; without one it asks again after each.
