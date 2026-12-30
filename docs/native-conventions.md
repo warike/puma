@@ -30,11 +30,30 @@
 | `arch-pure-domain` | `PumaCore` starts no task or process and touches no file or queue |
 | `arch-file-io` | Files are read and written in `PumaAdapters` and `PumaStartup` |
 | `arch-adapter-test` | A test names every public adapter |
+| `arch-import` | Also: no `@_exported import`, so no module hands its imports on |
 | `arch-targets` | Both packages and `Info.plist` name the same macOS |
 | `arch-file-length` | A file has at most 300 lines |
 | `arch-dead-type` | Every type is used |
 | `ui-feature-isolation` | Pages do not name each other |
 | `ui-component-isolation` | Components name no page and no model |
+
+## Screens
+
+A screen is a file in `PumaUI/Features`. It puts components together and calls models, and draws nothing. These rules go by names, so an alias, `X.init(...)` or `SwiftUI.X` does not hide anything. None can be waived.
+
+| Rule | What it asks |
+| --- | --- |
+| `screen-view` | A file holds one view, named as the file and not private. It holds no other views: a container is a component. Only it builds a view, in its body, properties and functions. A part that draws goes to `Components`; a part of the page that needs a model is a file of its own |
+| `screen-part` | No modifier, shape, style, layout, protocol or `typealias`, an `extension` only of a type in the same file, and no name in backticks. Also in `App/Shell` |
+| `raw-shape` | No shape, path, `Canvas`, picture, gradient, material, `Font`, `CGFloat`, `EdgeInsets`, `GeometryReader` or `AttributedString` |
+| `raw-motion` | No curve, `.animation`, `withAnimation(curve)` or transition of SwiftUI; motion comes from `Components` |
+| `raw-control` | No `Toggle`, `Picker`, `Slider`, `Menu`, `List`, `Label` or other system control, and no `.help`; menus may hold them |
+| `screen-token` | From the theme only `Metrics` and `Space`; `Palette`, `Typeface`, `Opacity`, `Shadow` and `Motion` stay in `Components` |
+| `screen-size` | A size, room or offset is `Metrics.x`, `Space.x`, a sum of them, or 0. `.padding()` without a size is the system's, so it is found too |
+
+`raw-look` also finds effects, the styles of system controls, an opacity other than 0 or 1, `.environment` of a look and an `.overlay` of anything but a view. `raw-color` also finds the name `Color` and `.red`, `.primary` and the like. `raw-markdown` finds `**` in a string.
+
+`HELD` in `tools/native/lint-screen.mjs` holds back, for now, what files that another branch changes still break. It counts each exactly, so a row goes as soon as its file is fixed. Add nothing to it.
 
 ## One place for each thing
 
@@ -89,7 +108,7 @@ Say why, on the line itself or the one above. It covers the rule it names on tho
 // lint:allow foreach-self-id each speaker is there once
 ```
 
-The rules of the design cannot be waived: `raw-look`, `raw-button`, `raw-divider`, `raw-hover`, `raw-color` and `raw-copy`. `unwaivable` reports an attempt. Make a general component instead.
+The rules of the design cannot be waived: `raw-look`, `raw-button`, `raw-divider`, `raw-hover`, `raw-color`, `raw-copy`, `raw-text-field`, `raw-more-menu`, `raw-markdown`, `raw-shimmer` and the rules of screens. On a screen the values cannot be waived either: `fixed-size`, `font-token`, `spacing-token`, `radius-token`, `opacity-token`, `effect-token`, `motion-token`, `geometry-reader` and `no-italic`. `unwaivable` reports an attempt. Make a general component instead.
 
 ## The compiler
 
