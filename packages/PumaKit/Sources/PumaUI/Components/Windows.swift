@@ -18,6 +18,7 @@ public final class FloatingPanel: NSPanel {
         alphaValue = isUnseen ? 0 : 1
         let host = FirstClickHost(rootView: content)
         host.safeAreaRegions = []
+        host.sizingOptions = []  // what is in it must not stretch the window, whose middle is where the pill stands
         contentView = host
     }
 

@@ -5,8 +5,11 @@ import PumaCore
 /// Everything the person can choose. The one owner of these facts; kept in the store it is given.
 @MainActor @Observable public final class Preferences {
     public enum Theme: String, CaseIterable, Sendable { case system, light, dark }
+    /// Where the controls float: a pill at the side of the screen, or the black around the camera.
+    public enum Place: String, CaseIterable, Sendable { case side, notch }
+    public enum Side: String, Sendable { case left, right }
 
-    private enum Key: String { case languages, liveText, hearsMac, noticesCalls, microphone, theme, brain, me, people, lastLanguage }
+    private enum Key: String { case languages, liveText, hearsMac, noticesCalls, microphone, theme, brain, me, people, lastLanguage, place, side, height }
     /// What is kept once the person said that nobody may write.
     private static let nobody = "off"
 
@@ -26,6 +29,11 @@ import PumaCore
     /// The microphone's id; nil: whichever macOS uses.
     public var microphone: String? { didSet { keep(microphone, .microphone) } }
     public var theme: Theme { didSet { keep(theme.rawValue, .theme) } }
+    public var place: Place { didSet { keep(place.rawValue, .place) } }
+    /// The side the pill was dragged to; nil: never dragged.
+    public private(set) var side: Side? { didSet { keep(side?.rawValue, .side) } }
+    /// How high the pill stands, from 0 at the bottom of the screen to 1.
+    public private(set) var height: Double { didSet { keep(height, .height) } }
     public var me: String { didSet { keep(me.isEmpty ? nil : me, .me) } }
     public var lastLanguage: String { didSet { keep(lastLanguage, .lastLanguage) } }
 
@@ -43,6 +51,9 @@ import PumaCore
         noticesCalls = isOn(.noticesCalls, true)
         microphone = text(.microphone)
         theme = text(.theme).flatMap(Theme.init) ?? .system
+        place = text(.place).flatMap(Place.init) ?? .side
+        side = text(.side).flatMap(Side.init)
+        height = store.object(forKey: Key.height.rawValue) as? Double ?? 0.5
         me = text(.me) ?? name
         lastLanguage = text(.lastLanguage) ?? "en"
     }
@@ -52,6 +63,12 @@ import PumaCore
     public func toggle(language code: String) {
         let changed = languages.contains(code) ? languages.filter { $0 != code } : languages + [code]
         if !changed.isEmpty { languages = changed }
+    }
+
+    /// Where the pill was let go.
+    public func drop(at side: Side, height: Double) {
+        self.side = side
+        self.height = min(max(height, 0), 1)
     }
 
     public func choose(_ writer: Writer?) {

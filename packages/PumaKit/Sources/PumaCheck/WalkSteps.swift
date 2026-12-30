@@ -3,33 +3,79 @@ import PumaCore
 import PumaUI
 
 extension Walk {
-    func island() async {
+    func notch() async {
+        app.preferences.place = .notch
         await pause(0.5)
-        check("at rest the two glyphs stand beside the camera", app.island.wings == .rest)
+        check("in the notch the two glyphs stand beside the camera", app.island.wings == .rest)
+        picture("40-notch-rest")
+        await openAndClose("41-notch-choices")
+        await pointAtEach("41-notch")
+        app.island.point(isInside: false)
+        await pause(0.4)
+        check("it is gone at once", app.island.wings == .rest)
+        click(.microphone)
+        await startAndCancel("42-notch-dictating")
+        app.island.show(.call(.init(title: "Weekly design call", when: "Now")))
+        await pause(1.2)
+        picture("43-notch-call")
+        app.island.closeCard()
+        app.preferences.place = .side
+        await pause(0.5)
+    }
+
+    func side() async {
+        let before = pillFrame
+        check("the pill stands at the left, in the middle", app.side == .left && abs(before.midY - (NSScreen.main?.visibleFrame.midY ?? 0)) < 2)
         picture("01-rest")
+        app.island.point(isInside: true)
+        await pause(0.4)
+        await drag(across: 0, up: 120)
+        check("it can be dragged along the side", abs(pillFrame.minY - before.minY - 120) < 15 && pillFrame.minX == before.minX)
+        check("and a drag is not a click", app.recorder.mode == .idle)
+        await drag(across: (NSScreen.main?.frame.width ?? 0) - 60, up: 0)
+        check("and to the other side", app.side == .right && pillFrame.maxX == NSScreen.main?.visibleFrame.maxX)
+        await pause(0.4)
+        picture("12-right")
+        app.island.show(.stopped)
+        await pause(0.6)
+        picture("13-right-card")
+        app.island.closeCard()
+        app.preferences.drop(at: .left, height: 0.5)
+        app.island.point(isInside: false)
+        await pause(1)
+    }
+
+    private func openAndClose(_ name: String) async {
         app.island.point(isInside: true)
         await pause(1.2)
         check("the pointer opens the choices", app.island.panel == .choices)
-        picture("02-choices")
+        picture(name)
         app.island.point(isInside: false)
         await pause(1.2)
         check("and they fold away", app.island.wings == .rest)
     }
 
-    func dictation() async {
-        click(across: -101, down: 18)
+    private func startAndCancel(_ name: String) async {
         await pause(0.3)
         check("a click on the microphone starts a dictation", app.recorder.mode == .dictating)
         await pause(1.5)
-        picture("03-dictating")
+        picture(name)
         app.island.point(isInside: true)
         await pause(1)
-        picture("04-dictating-pointed")
+        picture(name + "-pointed")
         app.island.point(isInside: false)
-        click(across: 118, down: 18)
+        click(.cancel)
         await pause(0.2)
         check("a click on the cross drops it", app.recorder.mode == .idle && app.notes.saved.isEmpty)
+        await pause(0.6)
+    }
 
+    func dictation() async {
+        await openAndClose("02-choices")
+        app.island.point(isInside: true)
+        await pause(0.5)
+        click(.microphone)
+        await startAndCancel("03-dictating")
         keys.actions?.dictateDown()
         await pause(8)
         keys.actions?.dictateUp()
@@ -39,6 +85,7 @@ extension Walk {
         check("the dictation is written", await wait(10) { app.recorder.mode == .idle && app.notes.saved.count == 1 })
         let text = app.notes.saved.first?.text ?? ""
         print("  text: \(text)")
+        check("the window of the pill keeps its size", pillFrame.height == 300)
         check("and is on the clipboard", text.count > 40 && board.string(forType: .string) == text)
         await pause(0.8)
         picture("06-notice")
@@ -93,7 +140,7 @@ extension Walk {
     }
 
     private func afterCall() async {
-        click(across: 118, down: 18)
+        click(.stop)
         await pause(1)
         check("a click on the red square stops it and offers Resume", app.island.card == .stopped)
         picture("11-stopped")

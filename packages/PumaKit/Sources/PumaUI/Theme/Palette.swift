@@ -51,11 +51,11 @@ public enum Palette {
 
     public enum Island {
         public static let fill = Color(0x000000)
+        public static let line = Color(0x30302F)
+        public static let lineLit = Color(0x5B5B59)
         public static let ink = Color(0xFFFFFF)
         public static let soft = Color(0xD2D1CD)
         public static let faint = Color(0xB9B7B2)
-        public static let bubble = Color(0x1F1F21)
-        public static let bubbleLit = Color(0x38383B)
         public static let button = Color(0x29292C)
         public static let buttonLit = Color(0x444448)
         public static let bright = Color(0xF2F2F2)

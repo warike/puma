@@ -68,8 +68,11 @@ public enum SettingsPane: Sendable { case microphone, calendars, accounts, apple
 public struct ShortcutNames: Sendable, Equatable {
     public let dictate: String
     public let notetaker: String
+    /// Another dictation app runs and has the usual keys.
+    public let isShared: Bool
 
-    public init(dictate: String = "fn", notetaker: String = "Opt+M") {
+    public init(dictate: String = "fn", notetaker: String = "Opt+M", isShared: Bool = false) {
+        self.isShared = isShared
         self.dictate = dictate
         self.notetaker = notetaker
     }

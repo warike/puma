@@ -1,6 +1,6 @@
 # Puma
 
-A Mac app that writes down what you say and what is said in your calls. It lives in the notch: solid black, always there, and it opens like liquid when you point at it.
+A Mac app that writes down what you say and what is said in your calls. It is a small pill at the side of your screen, on top of every app. Drag it where you want it, or choose the notch in Settings.
 
 - **Dictate.** Hold `fn`, speak, let go. The text is pasted where your cursor is.
 - **Take notes in calls.** Puma notices a call, offers to write it down, and shows You and Them live.

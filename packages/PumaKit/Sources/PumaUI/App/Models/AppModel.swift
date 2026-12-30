@@ -100,6 +100,8 @@ import PumaCore
     }
 
     public var shortcuts: ShortcutNames { services.keys.names }
+    /// The side of the pill. Another dictation app has its own on the left.
+    public var side: Preferences.Side { preferences.side ?? (shortcuts.isShared ? .right : .left) }
     /// The version of the app that runs.
     public var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
     public var microphones: [MicrophoneChoice] { services.sounds.microphones }
@@ -171,7 +173,8 @@ import PumaCore
         if meeting.id == id { windows.hide(.meeting) }
     }
 
-    public func openLibrary(settings: LibraryModel.Settings? = nil) {
+    public func openLibrary(page: LibraryModel.Page? = nil, settings: LibraryModel.Settings? = nil) {
+        if let page { library.page = page }
         library.settings = settings
         windows.show(.library, focus: true)
     }

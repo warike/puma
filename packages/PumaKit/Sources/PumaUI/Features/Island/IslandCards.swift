@@ -1,8 +1,35 @@
 import PumaCore
 import SwiftUI
 
+/// An offer or a question, wherever it floats.
+struct IslandCard: View {
+    let app: AppModel
+    let card: IslandModel.Card
+
+    var body: some View {
+        switch card {
+        case .call(let call): CallCard(call: call) { app.accept(call) }
+        case .stopped: StoppedCard { app.notetaker.resume() }
+        case .question(let question): QuestionCard(question: question) { app.answer(question, isYes: $0) }
+        }
+    }
+}
+
+/// What is being said, while the notetaker runs and the note itself is not open.
+struct IslandTalk: View {
+    let app: AppModel
+
+    var body: some View {
+        Group {
+            if app.meeting.turns.isEmpty { Text("Listening…").textStyle(.live, .islandSoft).frame(maxHeight: .infinity) }
+            else { Conversation(app.meeting.turns, voices: app.meeting.voices).padding(.leading, Space.l) }
+        }
+        .environment(\.colorScheme, .dark)
+    }
+}
+
 /// "Meeting detected", or the meeting that is about to start.
-struct CallCard: View {
+private struct CallCard: View {
     let call: IslandModel.CallOffer
     let accept: () -> Void
 
@@ -16,12 +43,12 @@ struct CallCard: View {
             Spacer(minLength: 0)
             IslandAction(call.link == nil ? "Start Notetaker" : "Join and Take Notes", isMain: true, act: accept)
         }
-        .padding(.horizontal, Space.l).padding(.top, Space.s)
+        .padding(.horizontal, Space.l)
     }
 }
 
 /// "Notetaker stopped", with the time left to change your mind.
-struct StoppedCard: View {
+private struct StoppedCard: View {
     let resume: () -> Void
 
     var body: some View {
@@ -33,11 +60,11 @@ struct StoppedCard: View {
             }
             TimeLeft(seconds: IslandModel.secondsToResume)
         }
-        .padding(.horizontal, Space.xl).padding(.top, Space.s)
+        .padding(.horizontal, Space.xl)
     }
 }
 
-struct QuestionCard: View {
+private struct QuestionCard: View {
     let question: IslandModel.Question
     let answer: (_ isYes: Bool) -> Void
 
@@ -60,6 +87,6 @@ struct QuestionCard: View {
                 IslandAction(words.yes, isMain: true) { answer(true) }
             }
         }
-        .padding(.horizontal, Space.l).padding(.top, Space.m).padding(.bottom, Space.l)
+        .padding(.horizontal, Space.l).padding(.top, Space.xs).padding(.bottom, Space.l)
     }
 }

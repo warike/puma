@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import PumaCore
 
-/// What the black shape around the camera shows. It holds the cards and the pointer; the rest it reads from the models
+/// What floats over every app: the pill at the side, or the black around the camera. It holds the cards and the pointer; the rest it reads from the models
 /// that own it.
 @MainActor @Observable public final class IslandModel {
     /// What stands beside the camera.
@@ -47,12 +47,17 @@ import PumaCore
 
     public static let secondsToResume = 7.0
     private static let secondsToAnswer = 15.0
-    private static let secondsToLeave = 0.35
+    /// Enough to cross a gap, too short to notice.
+    private static let secondsToLeave = 0.05
+    /// How many icons the open row has.
+    nonisolated static let choices = 4
     private static let longestWords = 130
 
-    /// Opens the menu. The shell knows how.
-    @ObservationIgnored var onMore: () -> Void = {}
+    /// Moves the pill by what the pointer moved. The shell knows how.
+    @ObservationIgnored var onDrag: (_ by: CGSize, _ isDropped: Bool) -> Void = { _, _ in }
     public private(set) var isPointed = false
+    /// The icon of the open row that the pointer is on, or was on last.
+    public private(set) var pointed = 0
     public private(set) var card: Card?
     @ObservationIgnored private var leaving: Task<Void, Never>?
     @ObservationIgnored private var expiring: Task<Void, Never>?
@@ -99,6 +104,8 @@ import PumaCore
     }
 
     // MARK: The pointer
+
+    public func point(at choice: Int) { if choice != pointed { pointed = choice } }
 
     /// Leaves a moment to come back, and time to read a card while the pointer is on it.
     public func point(isInside: Bool) {

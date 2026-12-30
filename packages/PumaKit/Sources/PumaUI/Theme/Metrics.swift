@@ -55,10 +55,27 @@ public enum Metrics {
     public static let stepPicture = CGSize(width: 136, height: 76)
     public static let awayFromEnd: CGFloat = 60
 
+    /// The pill at the side of the screen.
+    public enum Side {
+        /// The window it stands in: room for the widest and tallest thing beside it.
+        public static let window = CGSize(width: 460, height: 300)
+        public static let margin: CGFloat = 6
+        public static let width: CGFloat = 30
+        public static let rest = CGSize(width: 8, height: 40)
+        public static let gap: CGFloat = 2
+        public static let microphone: CGFloat = 50
+        public static let recording: CGFloat = 102
+        public static let noting: CGFloat = 67
+        public static let dot: CGFloat = 19
+        public static let radius: CGFloat = 15
+        public static let label: CGFloat = 34
+        public static let words: CGFloat = 300
+    }
+
     /// The black shape that holds the camera.
     public enum Island {
         /// The window the shape moves in: room for its widest and tallest form, and for the drop below it.
-        public static let window = CGSize(width: 520, height: 320)
+        public static let window = CGSize(width: 680, height: 320)
         /// The camera area of a screen without one, so the shape looks the same there.
         public static let notch: CGFloat = 185
         public static let wingHeight: CGFloat = 36
@@ -66,11 +83,15 @@ public enum Metrics {
         public static let wingInset: CGFloat = 8
         /// Where a panel begins: under the camera.
         public static let panelTop: CGFloat = 38
-        public static let icon = CGSize(width: 30, height: 28)
+        // The icons: how far apart in the open row, how far from the camera at rest, and how deep the one pointed at sinks.
+        public static let iconGap: CGFloat = 50
+        public static let iconRest: CGFloat = 101
+        public static let iconTop: CGFloat = 33
+        public static let iconHeight: CGFloat = 32
+        public static let iconRise: CGFloat = 31
+        public static let iconDrop: CGFloat = 19
         public static let dot: CGFloat = 23
         public static let stop: CGFloat = 8
-        public static let bubble: CGFloat = 44
-        public static let bubbleColumn: CGFloat = 76
         public static let action: CGFloat = 36
         public static let bar: CGFloat = 2.6
         public static let quietBar: CGFloat = 4

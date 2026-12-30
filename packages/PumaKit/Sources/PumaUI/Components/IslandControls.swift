@@ -1,59 +1,15 @@
 import SwiftUI
 
-/// What can be started from the island: a bare glyph beside the camera while it rests, a named disc once the pointer is on it.
-public struct IslandChoice: View {
-    public enum Look { case glyph, disc }
-    private let symbol: String
-    private let name: String
-    private let look: Look
-    private let act: () -> Void
-
-    public init(_ symbol: String, _ name: String, look: Look = .disc, act: @escaping () -> Void) {
-        self.symbol = symbol
-        self.name = name
-        self.look = look
-        self.act = act
-    }
-
-    /// What else can be done.
-    public static func more(act: @escaping () -> Void) -> IslandChoice { IslandChoice("ellipsis", "More", act: act) }
-
-    public var body: some View {
-        switch look {
-        case .glyph:
-            Button(action: act) { Image(systemName: symbol).font(Typeface.symbol(13)).frame(width: Metrics.Island.icon.width, height: Metrics.Island.icon.height) }
-                .buttonStyle(IslandGlyphStyle()).accessibilityLabel(name)
-        case .disc: Button(action: act) { disc }.buttonStyle(.plain)
-        }
-    }
-
-    private var disc: some View {
-        VStack(spacing: Space.s) {
-            Image(systemName: symbol).font(Typeface.symbol(17)).frame(width: Metrics.Island.bubble, height: Metrics.Island.bubble)
-                .modifier(IslandFill(isBright: false, isQuiet: true, shape: Circle()))
-            Text(name).font(Typeface.smallStrong)
-        }
-        .foregroundStyle(Palette.Island.ink).frame(width: Metrics.Island.bubbleColumn).contentShape(.rect)
-    }
-}
-
-private struct IslandGlyphStyle: ButtonStyle {
-    @State private var isPointed = false
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label.foregroundStyle(isPointed ? Palette.Island.ink : Palette.Island.faint)
-            .opacity(configuration.isPressed ? Opacity.pressed : 1).contentShape(.rect).onHover { isPointed = $0 }
-    }
-}
-
 /// A round button beside the camera while it records.
 public struct IslandDot: View {
     public enum Look { case cancel, finish, stop, open }
     private let look: Look
+    private let size: CGFloat
     private let act: () -> Void
 
-    public init(_ look: Look, act: @escaping () -> Void) {
+    public init(_ look: Look, size: CGFloat = Metrics.Island.dot, act: @escaping () -> Void) {
         self.look = look
+        self.size = size
         self.act = act
     }
 
@@ -76,7 +32,7 @@ public struct IslandDot: View {
     }
 
     public var body: some View {
-        Button(action: act) { glyph.font(Typeface.symbol(10, .bold)).frame(width: Metrics.Island.dot, height: Metrics.Island.dot) }
+        Button(action: act) { glyph.font(Typeface.symbol(10, .bold)).frame(width: size, height: size) }
             .buttonStyle(IslandFillStyle(isBright: look == .finish, shape: Circle())).accessibilityLabel(name).help(name)
     }
 }
@@ -102,13 +58,11 @@ public struct IslandAction: View {
 /// The fill of a control on the island, which lights up and grows a little under the pointer.
 private struct IslandFill<Outline: Shape>: ViewModifier {
     let isBright: Bool
-    var isQuiet = false
     let shape: Outline
     @State private var isPointed = false
 
     private var fill: Color {
         if isBright { return isPointed ? Palette.Island.ink : Palette.Island.bright }
-        if isQuiet { return isPointed ? Palette.Island.bubbleLit : Palette.Island.bubble }
         return isPointed ? Palette.Island.buttonLit : Palette.Island.button
     }
 

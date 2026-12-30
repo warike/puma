@@ -7,18 +7,21 @@ public struct SoundBars: View {
 
     private let bars: [Bar]
     private let look: Look
+    private let isStacked: Bool
 
-    /// `levels`: 0 to 1, the newest last.
-    public init(_ levels: some Sequence<Double>, look: Look) {
+    /// `levels`: 0 to 1, the newest last. `isStacked`: one under the other.
+    public init(_ levels: some Sequence<Double>, look: Look, isStacked: Bool = false) {
+        self.isStacked = isStacked
         bars = levels.enumerated().map { Bar(id: $0, level: $1) }
         self.look = look
     }
 
     public var body: some View {
-        HStack(spacing: Space.xxs) {
+        let line = isStacked ? AnyLayout(VStackLayout(spacing: Space.xxs)) : AnyLayout(HStackLayout(spacing: Space.xxs))
+        line {
             ForEach(bars) { bar in
-                Capsule().fill(look == .green ? Palette.Island.voice : Palette.Island.ink)
-                    .frame(width: Metrics.Island.bar, height: Metrics.Island.quietBar + bar.level * Metrics.Island.loudBar)
+                let long = Metrics.Island.quietBar + bar.level * Metrics.Island.loudBar, thin = Metrics.Island.bar
+                Capsule().fill(look == .green ? Palette.Island.voice : Palette.Island.ink).frame(width: isStacked ? long : thin, height: isStacked ? thin : long)
             }
         }
         .accessibilityHidden(true)

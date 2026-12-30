@@ -50,7 +50,8 @@ import PumaUI
         app.start()
         await app.recorder.load()
         check("the models load", app.recorder.isReady)
-        await island()
+        await notch()
+        await side()
         await dictation()
         await meeting()
         await twoVoices()
@@ -78,13 +79,50 @@ import PumaUI
     func picture(_ name: String) { check("picture \(name)", pictures.take(name, of: shell.islandPanel, over: .systemIndigo)) }
     func picture(_ name: String, _ window: WindowsModel.Window) { check("picture \(name)", pictures.take(name, of: shell.window(window))) }
 
-    /// A click on the island: so far from its middle, and so far below the edge of the screen.
-    func click(across: Double, down: Double) {
-        let panel = shell.islandPanel, at = NSPoint(x: panel.frame.width / 2 + across, y: panel.frame.height - down)
-        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-            let event = NSEvent.mouseEvent(with: type, location: at, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                                           windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)
-            if let event { panel.sendEvent(event) }
+    var pillFrame: NSRect { shell.islandPanel.frame }
+
+    /// Points at each icon of the open row in turn.
+    func pointAtEach(_ name: String) async {
+        app.island.point(isInside: true)
+        for icon in 0..<4 {
+            app.island.point(at: icon)
+            await pause(1)
+            picture("\(name)-\(icon)")
         }
+    }
+
+    enum Spot { case microphone, cancel, stop }
+
+    func click(_ spot: Spot) {
+        let at = place(of: spot)
+        send(.leftMouseDown, at)
+        send(.leftMouseUp, at)
+    }
+
+    /// Takes the pill by its microphone and lets it go so much further. The window follows, so each step is as large.
+    func drag(across: Double, up: Double, steps: Int = 10) async {
+        let at = place(of: .microphone), next = NSPoint(x: at.x + across / Double(steps), y: at.y + up / Double(steps))
+        send(.leftMouseDown, at)
+        for _ in 0..<steps {
+            send(.leftMouseDragged, next)
+            await pause(0.02)
+        }
+        send(.leftMouseUp, at)
+    }
+
+    /// Where it is in the window: around the camera from the top and the middle, at the side from the edge and the middle.
+    private func place(of spot: Spot) -> NSPoint {
+        let size = shell.islandPanel.frame.size
+        let notch: Double = switch spot { case .microphone: -101; case .cancel, .stop: 126 }
+        let below: Double = switch spot { case .microphone: -32; case .cancel: -35; case .stop: 2 }
+        guard app.preferences.place == .side else { return NSPoint(x: size.width / 2 + notch, y: size.height - 18) }
+        return NSPoint(x: app.side == .left ? 21 : size.width - 21, y: size.height / 2 - below)
+    }
+
+    private func send(_ type: NSEvent.EventType, _ at: NSPoint) {
+        let panel = shell.islandPanel
+        let event = NSEvent.mouseEvent(with: type, location: at, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                       windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)
+        if let event { panel.sendEvent(event) }
     }
 }

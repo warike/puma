@@ -2,7 +2,7 @@ import AppKit
 import PumaCore
 import SwiftUI
 
-/// The black shape around the camera: its place on the screen, the pointer, and its menu.
+/// The controls that float over every app: their place on the screen, the pointer, and their menu.
 @MainActor final class IslandWindow {
     let panel: FloatingPanel
     private let app: AppModel
@@ -26,20 +26,45 @@ import SwiftUI
     init(app: AppModel, isUnseen: Bool) {
         self.app = app
         self.isUnseen = isUnseen
-        panel = FloatingPanel(size: Metrics.Island.window, isUnseen: isUnseen, content: IslandView(app: app, notch: Self.place.notch))
-        app.island.onMore = { [weak self] in self?.showMenu() }
+        panel = FloatingPanel(size: Metrics.Island.window, isUnseen: isUnseen,
+                              content: FloatingControls(app: app, notch: Self.place.notch).environment(\.showsAllTips, isUnseen))
+        app.island.onDrag = { [weak self] in self?.drag(by: $0, isDropped: $1) }
         settle()
         panel.orderFrontRegardless()
         following = [Task { [weak self] in
             for await _ in NotificationCenter.default.notifications(named: NSApplication.didChangeScreenParametersNotification).map({ _ in true }) { self?.settle() }
+        }, Task { [weak self, app] in
+            for await _ in Observations({ (app.preferences.place, app.preferences.side, app.preferences.height) }) { self?.settle() }
         }]
         if !isUnseen { followPointer() }
     }
 
-    /// Puts it at the camera of the screens there are now.
+    /// Puts it at the camera, or at its side of the screen.
     private func settle() {
-        let place = Self.place, size = Metrics.Island.window
-        panel.setFrame(NSRect(x: place.middle - size.width / 2, y: place.top - size.height, width: size.width, height: size.height), display: true)
+        let origin: NSPoint, size: CGSize
+        switch app.preferences.place {
+        case .notch:
+            let place = Self.place
+            size = Metrics.Island.window
+            origin = NSPoint(x: place.middle - size.width / 2, y: place.top - size.height)
+        case .side:
+            let screen = Self.screen
+            size = Metrics.Side.window
+            origin = NSPoint(x: app.side == .left ? screen.minX : screen.maxX - size.width, y: screen.minY + (screen.height - size.height) * app.preferences.height)
+        }
+        panel.setFrame(NSRect(origin: origin, size: size), display: true)
+    }
+
+    private static var screen: NSRect { NSScreen.main?.visibleFrame ?? .zero }
+
+    /// The window goes with the pointer, so each step is measured from where it already is.
+    private func drag(by step: CGSize, isDropped: Bool) {
+        panel.setFrameOrigin(NSPoint(x: panel.frame.minX + step.width, y: panel.frame.minY - step.height))
+        guard isDropped else { return }
+        let screen = Self.screen, frame = panel.frame
+        let pill = app.side == .left ? frame.minX : frame.maxX
+        app.preferences.drop(at: pill < screen.midX ? .left : .right, height: (frame.minY - screen.minY) / (screen.height - frame.height))
+        settle()
     }
 
     // MARK: The pointer
@@ -62,30 +87,42 @@ import SwiftUI
     private func look(_ event: NSEvent? = nil) {
         let isInside = contains(NSEvent.mouseLocation)
         panel.ignoresMouseEvents = !isInside
+        if isInside { app.island.point(at: LiquidRow.icon(at: NSEvent.mouseLocation.x - panel.frame.midX, in: IslandModel.choices)) }
         app.island.point(isInside: isInside)
         if isInside, event?.type == .rightMouseUp { showMenu() }
     }
 
-    /// Whether a point of the screen is on the black shape.
+    /// Whether a point of the screen is on something black.
     func contains(_ point: NSPoint) -> Bool {
-        let outline = IslandLayout.outline(wings: app.island.wings, panel: app.island.panel, notch: Self.place.notch), reach = Metrics.Island.reach
-        let across = abs(point.x - panel.frame.midX), down = panel.frame.maxY - point.y
-        return across <= outline.width / 2 + reach && down <= outline.height + reach && down >= -reach
+        let island = app.island, frame = panel.frame, reach = Metrics.Island.reach
+        switch app.preferences.place {
+        case .notch:
+            let outline = IslandLayout.outline(wings: island.wings, panel: island.panel, pointed: island.pointed, notch: Self.place.notch)
+            let across = point.x - frame.midX, down = frame.maxY - point.y
+            return abs(across) <= outline.width / 2 + reach && down <= outline.depth(at: across) + reach && down >= -reach
+        case .side:
+            let at = CGPoint(x: app.side == .left ? point.x - frame.minX : frame.maxX - point.x, y: frame.midY - point.y)
+            return SideLayout.areas(wings: island.wings, panel: island.panel).contains { $0.insetBy(dx: -reach, dy: -reach).contains(at) }
+        }
     }
 
     // MARK: The menu
 
     private func showMenu() {
-        let menu = NSMenu(), preferences = app.preferences
-        menu.addItem(.sectionHeader(title: "Languages you speak"))
-        for language in Language.all {
-            menu.addItem(ActItem(language.name, isOn: preferences.languages.contains(language.code)) { preferences.toggle(language: language.code) })
-        }
-        menu.addItem(.separator())
+        let menu = NSMenu()
+        let title: NSMenuItem = NSMenuItem.sectionHeader(title: "Languages you speak")
+        menu.addItem(title)
+        for language in Language.all { menu.addItem(item(for: language)) }
+        menu.addItem(NSMenuItem.separator())
         menu.addItem(ActItem("Open Puma") { [app] in app.openLibrary() })
         menu.addItem(ActItem("Settings…") { [app] in app.openLibrary(settings: .general) })
         menu.addItem(ActItem("Quit Puma") { NSApp.terminate(nil) })
         menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
         look()
+    }
+
+    private func item(for language: Language) -> ActItem {
+        let preferences = app.preferences
+        return ActItem(language.name, isOn: preferences.languages.contains(language.code)) { preferences.toggle(language: language.code) }
     }
 }

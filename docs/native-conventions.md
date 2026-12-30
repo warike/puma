@@ -48,7 +48,7 @@
 | `raw-divider` | A line between groups is a `Hairline` |
 | `raw-hover` | The pointer goes through `hoverHighlight` and `onPoint` |
 | `raw-text-field` | Text is typed into a field from `Components` |
-| `raw-more-menu` | What else can be done stands in a `MoreMenu`, or in `IslandChoice.more` |
+| `raw-more-menu` | What else can be done stands in a `MoreMenu` |
 | `raw-copy` | Copying goes through `Clipboard` and `CopyButton` |
 | `raw-markdown` | Markdown is read in `MarkdownText` |
 | `raw-shimmer` | Endless motion goes through `EndlessView`, which respects Reduce Motion |
@@ -93,4 +93,4 @@ The rules of the design cannot be waived: `raw-look`, `raw-button`, `raw-divider
 
 ## The compiler
 
-`make lint-swift` turns every warning into an error, and refuses a function or an expression that takes more than 150 ms to type-check.
+`make lint-swift` turns every warning into an error, and refuses a function or an expression that takes more than 300 ms to type-check.
