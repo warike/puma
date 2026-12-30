@@ -1,17 +1,19 @@
 import SwiftUI
 
-/// A search that closes on its cross and on Escape.
+/// A search that closes on its cross and on Escape. It reports what was typed; the owner keeps it, or drops it when it closes.
 public struct SearchField: View {
     private let prompt: String
-    @Binding private var text: String
+    private let text: String
+    private let edit: @MainActor (String) -> Void
     private let next: () -> Void
     private let close: () -> Void
     @FocusState private var isTyping: Bool
 
     /// `next`: Return was pressed.
-    public init(_ prompt: String, text: Binding<String>, next: @escaping () -> Void = {}, close: @escaping () -> Void) {
+    public init(_ prompt: String, text: String, edit: @escaping @MainActor (String) -> Void, next: @escaping () -> Void = {}, close: @escaping () -> Void) {
         self.prompt = prompt
-        _text = text
+        self.text = text
+        self.edit = edit
         self.next = next
         self.close = close
     }
@@ -19,7 +21,7 @@ public struct SearchField: View {
     public var body: some View {
         HStack(spacing: Space.s) {
             Image(systemName: "magnifyingglass").foregroundStyle(Palette.faint)
-            TextField(prompt, text: $text).textFieldStyle(.plain).font(Typeface.body).focused($isTyping)
+            TextField(prompt, text: Binding(reading: text, edit: edit)).textFieldStyle(.plain).font(Typeface.body).focused($isTyping)
                 .onSubmit {
                     next()
                     isTyping = true

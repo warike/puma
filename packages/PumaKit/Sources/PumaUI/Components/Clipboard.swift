@@ -2,9 +2,12 @@ import AppKit
 import SwiftUI
 
 @MainActor public enum Clipboard {
+    /// A test has one of its own, so it leaves the person's alone.
+    static var board = NSPasteboard.general
+
     public static func copy(_ text: String) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
+        board.clearContents()
+        board.setString(text, forType: .string)
     }
 }
 

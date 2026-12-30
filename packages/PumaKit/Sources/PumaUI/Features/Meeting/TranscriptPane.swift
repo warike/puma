@@ -3,7 +3,7 @@ import SwiftUI
 
 /// What was said, under a bar with how many spoke, how long, a search, the names and a copy.
 struct TranscriptPane: View {
-    @Bindable var meeting: MeetingModel
+    let meeting: MeetingModel
 
     var body: some View {
         VStack(spacing: Space.s) {
@@ -39,9 +39,9 @@ struct TranscriptPane: View {
 
     private var bar: some View {
         SpreadRow(spacing: Space.s, spreads: meeting.search == nil) {
-            if let search = Binding($meeting.search) {
-                SearchField("Search transcript…", text: search, next: meeting.nextHit) { meeting.search = nil }
-                if !search.wrappedValue.isEmpty { Text(found).textStyle(.body, .soft).steadyNumbers() }
+            if let search = meeting.search {
+                SearchField("Search transcript…", text: search, edit: { meeting.search = $0 }, next: meeting.nextHit, close: { meeting.search = nil })
+                if !search.isEmpty { Text(found).textStyle(.body, .soft).steadyNumbers() }
             } else {
                 SectionHeader(facts).steadyNumbers()
             }

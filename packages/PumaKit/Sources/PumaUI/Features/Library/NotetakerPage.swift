@@ -4,7 +4,7 @@ import SwiftUI
 /// The meetings: what comes, what was, and a question about all of them.
 struct NotetakerPage: View {
     let app: AppModel
-    @Bindable var library: LibraryModel
+    let library: LibraryModel
 
     var body: some View {
         HStack(spacing: 0) {
@@ -43,8 +43,8 @@ struct NotetakerPage: View {
             Title("Notetaker", .page)
         } trailing: {
             IconButton("gearshape", "Notetaker settings", isTipBelow: true) { library.settings = .notetaker }
-            if let search = Binding($library.search) {
-                SearchField("Search notes…", text: search) { library.search = nil }
+            if let search = library.search {
+                SearchField("Search notes…", text: search, edit: { library.search = $0 }, close: { library.search = nil })
                     .padding(.horizontal, Space.m).frame(width: Metrics.searchField, height: Metrics.control).surface(.quiet, radius: Metrics.controlRadius)
             } else { Button("Search", systemImage: "magnifyingglass") { library.search = "" }.buttonStyle(.filled()) }
             StartButton(app: app)

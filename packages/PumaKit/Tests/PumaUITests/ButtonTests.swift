@@ -1,0 +1,163 @@
+import AppKit
+import PumaCore
+import PumaMocks
+@testable import PumaUI
+import Testing
+
+/// Presses every button of the real windows, unseen, and then every button that comes up after it. One that stops the app
+/// stops the tests; the last line that was printed names it.
+@MainActor @Suite(.serialized) struct ButtonTests {
+    enum Place: String, CaseIterable, Sendable {
+        case home, notetaker, emptyNotetaker, noAccount, writtenNote, noteWithoutSummary, recording, finishing
+        case sideChoices, notchChoices, sideDictating, notchDictating, sideNoting, notchNoting, call, meetingSoon, stopped, keep, language
+    }
+
+    /// Opens a panel of macOS over whatever is on the screen.
+    private static let opensSystemPanel: Set<String> = ["Share"]
+    /// Every button found so far, in any place.
+    private static var reached: Set<Button> = []
+
+    @Test(arguments: Place.allCases) func everyButtonCanBePressed(in place: Place) async {
+        Clipboard.board = NSPasteboard(name: .init("puma-tests"))
+        // How to get to each button: the ones to press before it. What a place shows is pressed there; what comes up later
+        // is pressed the first time it is found, or each place would walk through the whole app.
+        var ways: [[Button]] = [[]], here: Set<Button> = []
+        while !ways.isEmpty {
+            let way = ways.removeFirst(), stage = await Stage(place)
+            for button in way { await stage.press(button) }
+            for button in stage.buttons() where !Self.opensSystemPanel.contains(button.name) && here.insert(button).inserted {
+                if Self.reached.insert(button).inserted || way.isEmpty { ways.append(way + [button]) }
+            }
+            stage.leave()
+        }
+        #expect(!here.isEmpty)
+    }
+
+    @Test func aSearchOpensTakesTextAndCloses() async {
+        for place in [Place.notetaker, .writtenNote] {
+            let stage = await Stage(place)
+            let name = place == .notetaker ? "Search" : "Search transcript"
+            await stage.press(Button(name: name, number: 0))
+            #expect(stage.buttons().contains(Button(name: "Close search", number: 0)))
+            await stage.press(Button(name: "Close search", number: 0))
+            #expect(stage.buttons().contains(Button(name: name, number: 0)))
+        }
+    }
+}
+
+/// A button as a person knows it: its name, and which of those with that name.
+struct Button: Hashable {
+    let name: String
+    let number: Int
+}
+
+/// The real windows on in-memory services, in one state of the app.
+@MainActor private struct Stage {
+    private let bench: Bench
+    private let shell: AppShell
+    private let place: ButtonTests.Place
+
+    init(_ place: ButtonTests.Place) async {
+        self.place = place
+        bench = await Bench(notes: place == .emptyNotetaker ? [] : Self.notes)
+        shell = AppShell(app: bench.app, isUnseen: true)
+        // SwiftUI names its buttons only while an app that reads the screen asks for it.
+        _ = NSApplication.shared.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: true as NSNumber, with: "AXEnhancedUserInterface" as NSString)
+        await enter()
+        await draw()
+    }
+
+    private static var notes: [Note] {
+        var meeting = Note(kind: .notetaker), dictation = Note(kind: .dictation), bare = Note(kind: .notetaker, date: Date().addingTimeInterval(-90_000))
+        meeting.title = "Weekly design call"
+        meeting.summary = "The page is ready.\n## Next steps\n- Sam: send it"
+        meeting.write([Turn(who: "You", sentences: ["Send the pricing page to Anna."]), Turn(who: "Speaker 1", sentences: ["The pricing is fine."])])
+        dictation.text = "Move the design review to Thursday at three."
+        bare.write([Turn(who: "You", sentences: ["Nobody has written a summary of this yet."])])
+        return [meeting, dictation, bare]
+    }
+
+    private func enter() async {
+        let app = bench.app, soon = Date().addingTimeInterval(60)
+        switch place {
+        case .home: app.openLibrary(page: .home)
+        case .notetaker:
+            bench.calendar.show([MeetingEvent(id: "a", title: "Planning", start: soon, end: soon.addingTimeInterval(1_800), guests: ["Clara Weber"], link: URL(string: "https://example.com"))])
+            app.openLibrary(page: .notetaker)
+        case .emptyNotetaker: app.openLibrary(page: .notetaker)
+        case .noAccount:
+            bench.calendar.show([], hasAccount: false)
+            app.openLibrary(page: .notetaker)
+        case .writtenNote, .noteWithoutSummary:
+            if let note = app.notes.saved.first(where: { $0.kind == .notetaker && ($0.summary == nil) == (place == .noteWithoutSummary) }) { app.open(note) }
+            app.meeting.tab = place == .writtenNote ? .transcript : .summary
+        case .recording:
+            app.notetaker.begin()
+            app.openMeeting()
+        case .finishing:
+            app.notetaker.begin()
+            app.openMeeting()
+            app.notetaker.stop()
+        case .sideChoices, .notchChoices, .sideDictating, .notchDictating, .sideNoting, .notchNoting: float()
+        case .call: app.callStarted()
+        case .meetingSoon: app.island.show(.call(.init(title: "Planning", when: "In 1 min", link: URL(string: "https://example.com"))))
+        case .stopped: app.island.show(.stopped)
+        case .keep: app.island.show(.question(.keep(app.notes.saved[0].id)))
+        case .language: app.island.show(.question(.add(language: "it")))
+        }
+    }
+
+    private func float() {
+        let app = bench.app
+        app.preferences.place = [.sideChoices, .sideDictating, .sideNoting].contains(place) ? .side : .notch
+        switch place {
+        case .sideDictating, .notchDictating: app.dictation.begin()
+        case .sideNoting, .notchNoting:
+            app.notetaker.begin()
+            app.windows.hide(.meeting)
+        default: break
+        }
+        app.island.point(isInside: true)
+    }
+
+    func press(_ button: Button) async {
+        print("\(place.rawValue): \(button.name)")
+        guard let found = nodes()[button] else { return }
+        _ = found.perform(NSSelectorFromString("accessibilityPerformPress"))
+        await draw()
+    }
+
+    func buttons() -> [Button] { nodes().keys.sorted { ($0.name, $0.number) < ($1.name, $1.number) } }
+
+    func leave() { for window in windows { window.orderOut(nil) } }
+
+    private var windows: [NSWindow] { [shell.islandPanel, shell.window(.library), shell.window(.meeting)].compactMap(\.self).filter(\.isVisible) }
+
+    /// Lets the windows show what changed.
+    private func draw() async {
+        for _ in 0..<3 {
+            for window in windows { window.contentView?.layoutSubtreeIfNeeded() }
+            try? await Task.sleep(for: .milliseconds(8))
+        }
+    }
+
+    private func nodes() -> [Button: NSObject] {
+        var found: [Button: NSObject] = [:], counts: [String: Int] = [:]
+        func look(in node: NSObject) {
+            if let role = Self.read(node, "accessibilityRole") as? String, ["AXButton", "AXRadioButton", "AXCheckBox"].contains(role) {
+                let name = [Self.read(node, "accessibilityLabel"), Self.read(node, "accessibilityTitle")].compactMap { $0 as? String }.first { !$0.isEmpty } ?? role
+                found[Button(name: name, number: counts[name, default: 0])] = node
+                counts[name, default: 0] += 1
+            }
+            for child in Self.read(node, "accessibilityChildren") as? [NSObject] ?? [] { look(in: child) }
+        }
+        for window in windows { if let view = window.contentView { look(in: view) } }
+        return found
+    }
+
+    /// SwiftUI's elements answer to these without saying that they are `NSAccessibilityProtocol`.
+    private static func read(_ node: NSObject, _ name: String) -> Any? {
+        let selector = NSSelectorFromString(name)
+        return node.responds(to: selector) ? node.perform(selector)?.takeUnretainedValue() : nil
+    }
+}

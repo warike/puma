@@ -31,6 +31,7 @@ export const RULES = {
   'state-init-call': '@State with a model runs its initializer on every update of the parent',
   'no-onappear-task': 'A Task in onAppear is never cancelled; use .task',
   'inline-binding': 'Binding(get:set:) outside Components hides state; bind a property of a model',
+  'unwrapped-binding': 'Binding($optional) stops the app when the value goes away while its view still shows; pass the value, and a closure that reports a change',
   'global-defaults': 'UserDefaults.standard is shared state; take a store at init',
   'stream-buffer': 'An AsyncStream buffers without limit unless told',
   'detached-task': 'A Task an adapter starts and drops cannot be cancelled; store it',
@@ -43,7 +44,7 @@ export const RULES = {
 
 /** The design system's rules: no comment silences them. */
 const UNWAIVABLE = new Set(['raw-look', 'raw-button', 'raw-divider', 'raw-hover', 'raw-color', 'raw-copy', 'raw-text-field', 'raw-more-menu',
-  'raw-markdown', 'raw-shimmer', ...Object.keys(SCREEN_RULES)]);
+  'raw-markdown', 'raw-shimmer', 'unwrapped-binding', ...Object.keys(SCREEN_RULES)]);
 /** On a screen the values cannot be waived either: a screen has no value of its own to explain. */
 const UNWAIVABLE_ON_SCREEN = new Set(['fixed-size', 'font-token', 'spacing-token', 'radius-token', 'opacity-token', 'effect-token', 'motion-token',
   'geometry-reader', 'no-italic']);
@@ -193,6 +194,7 @@ function checkBehaviour(call, report, { isComponent, isAdapter }) {
   if (name === 'GeometryReader') report(node, 'geometry-reader');
   if ((name === 'onScrollGeometryChange' || name === 'onGeometryChange') && calls(childOfType(call, 'call_suffix'), 'scrollTo')) report(node, 'geometry-scroll');
   if (name === 'onAppear' && calls(closure, 'Task')) report(node, 'no-onappear-task');
+  if (name === 'Binding' && args.length === 1 && !args[0].label) report(node, 'unwrapped-binding');
   if (name === 'Binding' && !receiver && args.some(({ label }) => label === 'get') && !isComponent) report(node, 'inline-binding');
   const isDropped = call.parent?.type === 'statements';
   const isReturned = isDropped && call.parent.namedChildCount === 1 && call.parent.parent?.type === 'lambda_literal';
