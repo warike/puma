@@ -1,6 +1,6 @@
 # Notices
 
-Puma is under the [MIT licence](LICENSE). It is built on this work of others.
+Puma is under the [WTFPL](LICENSE). It is built on this work of others, which keeps its own licences.
 
 | Part | Licence | Where from |
 | --- | --- | --- |

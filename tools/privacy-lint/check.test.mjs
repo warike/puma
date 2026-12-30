@@ -23,3 +23,10 @@ test('a picture or a recording is refused, a font is not', () => {
   assert.equal(check('call.wav', '')[0].rule, 'recording');
   assert.deepEqual(check('Figtree.ttf', ''), []);
 });
+
+test('the address of its author is allowed in the licence, and nowhere else', () => {
+  const author = `<${['sam', 'hocevar.net'].join('@')}>`;
+  assert.deepEqual(check('LICENSE', author), []);
+  assert.equal(check('README.md', author)[0].rule, 'mail-address');
+  assert.equal(check('LICENSE', FIXTURES['mail-address'][0])[0].rule, 'mail-address');
+});

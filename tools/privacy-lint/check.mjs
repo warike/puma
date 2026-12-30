@@ -15,13 +15,15 @@ export const RULES = {
 };
 const RECORDING = /\.(?:png|jpe?g|gif|webp|heic|pdf|mov|mp4|wav|mp3|m4a|caf|aiff?)$/i;
 const BINARY = /\.ttf$/;
+// The author of the licence, whose address is a part of its text.
+const LICENCE_AUTHOR = /<sam@hocevar\.net>/;
 
 /** What is private in one file, as `{ line, rule, message }`. */
 export function check(path, source) {
   if (RECORDING.test(path)) return [{ line: 1, rule: 'recording', message: 'A picture, a film or a sound can show a real meeting' }];
   if (BINARY.test(path)) return [];
   return source.split('\n').flatMap((text, index) => Object.entries(RULES)
-    .filter(([, { pattern }]) => pattern.test(text)).map(([rule, { message }]) => ({ line: index + 1, rule, message })));
+    .filter(([, { pattern }]) => pattern.test(path === 'LICENSE' ? text.replace(LICENCE_AUTHOR, '') : text)).map(([rule, { message }]) => ({ line: index + 1, rule, message })));
 }
 
 function main() {
