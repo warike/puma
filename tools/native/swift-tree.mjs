@@ -31,19 +31,28 @@ export const lineOf = (node) => node.startPosition.row + 1;
 export const childOfType = (node, type) => node?.namedChildren.find((child) => child.type === type) ?? null;
 export const isName = (node) => node.type === 'simple_identifier' || node.type === 'type_identifier';
 
-/** The called name, its node, and what it is called on: `frame` and `x` in `x.frame(...)`. */
+/** The called name, its node, and what it is called on: `frame` and `x` in `x.frame(...)`. `X.init(...)` and
+ * `SwiftUI.X(...)` are `X(...)`, so another spelling of a call does not hide it. */
 export function callee(call) {
   const target = call.namedChild(0);
   if (target?.type === 'simple_identifier') return { name: target.text, node: target, receiver: null };
-  if (target?.type === 'navigation_expression') {
-    const name = childOfType(target, 'navigation_suffix')?.namedChildren.at(-1);
-    return { name: name?.text ?? '', node: name ?? target, receiver: target.namedChild(0) };
-  }
+  if (target?.type === 'navigation_expression') return named(target);
   if (target?.type === 'prefix_expression') {
     const name = target.namedChildren.at(-1);
     return { name: name?.text ?? '', node: name ?? target, receiver: null };
   }
   return { name: '', node: target ?? call, receiver: null };
+}
+
+function named(target) {
+  const name = childOfType(target, 'navigation_suffix')?.namedChildren.at(-1);
+  let receiver = target.namedChild(0);
+  if (name?.text === 'init' && receiver?.type === 'simple_identifier' && !['self', 'super', 'Self'].includes(receiver.text)) {
+    return { name: receiver.text, node: receiver, receiver: null };
+  }
+  if (name?.text === 'init' && receiver?.type === 'navigation_expression') return named(receiver);
+  if (receiver?.text === 'SwiftUI') receiver = null;
+  return { name: name?.text ?? '', node: name ?? target, receiver };
 }
 
 /** `{ label, value }` for each argument in the parentheses. */

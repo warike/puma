@@ -48,8 +48,86 @@ const FIXTURES = {
   'strong-self-in-long-task': [MODEL, inClass('running = Task { while true { await self.step() } }'), inClass('running = Task { [weak self] in while true { await self?.step() } }')],
   'observer-without-cancel': [ADAPTER, inClass('center.addObserver(forName: name, object: nil, queue: nil) { _ in }'), inClass('observer = center.addObserver(forName: name, object: nil, queue: nil) { _ in }')],
   'unchecked-sendable-doc': [ADAPTER, '/// Holds sound.\nfinal class Box: @unchecked Sendable {}', '/// Holds sound, guarded by `lock`.\nfinal class Box: @unchecked Sendable {}'],
+  'raw-shape': [SCREEN, view('RoundedRectangle(cornerRadius: Metrics.radius)'), view('Text("a").surface(.card)')],
+  'raw-motion': [SCREEN, view('Text("a").animation(.snappy, value: isOn)'), view('Text("a").transition(.veil)')],
+  'raw-control': [SCREEN, view('Toggle("a", isOn: $model.on)'), view('SettingSwitch("a", isOn: $model.on)')],
+  'screen-token': [SCREEN, view('Hint(tone: Palette.soft)'), view('Text("a").padding(Space.s).frame(height: Metrics.control)')],
+  'screen-size': [SCREEN, view('Text("a").frame(width: width)'), view('Text("a").frame(width: Metrics.control + Space.s, maxWidth: .infinity)')],
+  'screen-part': [SCREEN, 'struct Look: ViewModifier {}', 'enum Step { case one }'],
+  'screen-view': [SCREEN, `${view('Row()')}\nprivate struct Row: View {\n  var body: some View { Text("a") }\n}`, view('MeetingRow(app: app)')],
   unwaivable: [SCREEN, view('// lint:allow raw-divider it looks better\n    Text("a")'), view('// lint:allow foreach-self-id each is there once\n    Text("a")')],
 };
+
+/** Other spellings of a look that a rule finds too, as [rule, where, a form it finds, a form it lets through]. */
+const SPELLINGS = [
+  ['raw-look', SCREEN, view('Text("a").scaleEffect(2)'), view('Text("a").textStyle(.figure)')],
+  ['raw-look', SCREEN, view('Text("a").opacity(dim)'), view('Text("a").opacity(isOn ? 1 : 0)')],
+  ['raw-look', SCREEN, view('Text("a").environment(\\.colorScheme, .dark)'), view('Text("a").environment(app)')],
+  ['raw-look', SCREEN, view('Text("a").overlay(.rect.stroke())'), view('Text("a").overlay(alignment: .bottom) { Hairline() }')],
+  ['raw-look', SCREEN, view('Text("a").overlay(Surface.card.fill)'), view('Text("a").overlay(Hairline().padding(Space.s), alignment: .bottom)')],
+  ['raw-look', SCREEN, view('Toggle("a", isOn: $on).toggleStyle(.switch)'), view('Button("a") { go() }.buttonStyle(.filled())')],
+  ['raw-look', SCREEN, view('Text("a").mask { Text("b") }'), view('Text("a").zIndex(1)')],
+  ['raw-color', COMPONENT, view('Text("a").foregroundStyle(SwiftUI.Color.red)'), view('Text("a").foregroundStyle(Palette.ink)')],
+  ['raw-color', COMPONENT, view('Text("a").foregroundStyle(Color.init(white: 0.5))'), view('Text("a").foregroundStyle(Palette.soft)')],
+  ['raw-color', SCREEN, view('Bars(look: .white)'), view('Bars(look: .dictating)')],
+  ['raw-color', SCREEN, 'struct Page: View {\n  let shade = NSColor.systemRed\n}', 'struct Page: View {\n  let app: AppModel\n}'],
+  ['raw-color', SCREEN, view('Tag(Color.primary)'), view('Tag(.soft)')],
+  ['raw-button', SCREEN, view('SwiftUI.Button("Go") { go() }'), view('SwiftUI.Button("Go") { go() }.buttonStyle(.filled())')],
+  ['raw-button', SCREEN, view('Button.init("Go") { go() }'), view('Button.init("Go") { go() }.buttonStyle(.words())')],
+  ['raw-button', SCREEN, view('ShareLink(item: url)'), view('ShareLink(item: url).buttonStyle(.filled())')],
+  ['raw-divider', SCREEN, view('Divider.init()'), view('Hairline()')],
+  ['raw-divider', SCREEN, view('SwiftUI.Divider()'), view('Hairline(.down)')],
+  ['raw-hover', SCREEN, view('Text("a").hoverEffect(.highlight)'), view('Text("a").hoverHighlight()')],
+  ['raw-hover', SCREEN, view('Text("a").pointerStyle(.link)'), view('Text("a").onPoint { _ in }')],
+  ['raw-copy', SCREEN, view('PasteButton(payloadType: String.self) { _ in }'), view('CopyButton("Copy") { text }')],
+  ['raw-copy', SCREEN, view('Text("a").copyable([text])'), view('Text("a").textSelection(.enabled)')],
+  ['raw-text-field', SCREEN, view('TextField.init("Name", text: $name)'), view('NameField(text: name) { name = $0 }')],
+  ['raw-more-menu', SCREEN, view('IconButton("ellipsis.circle", "More") {}'), view('IconButton("trash", "Trash") {}')],
+  ['raw-more-menu', SCREEN, view('Button("More", systemImage: "ellip" + "sis") {}.buttonStyle(.filled())'), view('Button("Go", systemImage: isOn ? "mic" : "stop") {}.buttonStyle(.filled())')],
+  ['raw-markdown', SCREEN, view('Text("Press **Return**")'), view('Text("Press Return")')],
+  ['raw-shape', SCREEN, view('Text("a").frame(width: CGFloat(40))'), view('Text("a").frame(width: Metrics.control)')],
+  ['raw-shape', SCREEN, view('Text("a").surface(.card).overlay(.ultraThinMaterial)'), view('Text("a").surface(.card)')],
+  ['raw-shape', SCREEN, view('Image(systemName: "mic")'), view('RowIcon("mic", look: .file)')],
+  ['raw-shape', SCREEN, view('Canvas { context, size in }'), view('SortingPicture()')],
+  ['raw-motion', SCREEN, view('Text("a").onTapGesture { withAnimation(.spring) { isOn = true } }'), view('Text("a").onTapGesture { withAnimation { isOn = true } }')],
+  ['raw-motion', SCREEN, view('Text("a").transition(.opacity)'), view('Text("a").transition(.veil)')],
+  ['raw-control', SCREEN, view('Menu("More") { Button("a") { go() } }'), view('MoreMenu { Toggle("a", isOn: $on) }')],
+  ['raw-control', SCREEN, view('Slider(value: $level)'), view('ChoicePicker("a", selection: $on, choices: choices)')],
+  ['screen-token', SCREEN, view('Text("a").onTapGesture { withAnimation(.easeOut(duration: Motion.quick)) { go() } }'), view('Text("a").onTapGesture { go() }')],
+  ['screen-size', SCREEN, view('Text("a").padding(.horizontal, gap)'), view('Text("a").padding(.horizontal, Space.s)')],
+  ['screen-size', SCREEN, view('Text("a").padding(Space.s * 2)'), view('Text("a").padding([.top, .bottom], Space.s)')],
+  ['screen-size', SCREEN, view('Text("a").padding(.horizontal)'), view('Text("a").padding(.horizontal, Space.m)')],
+  ['screen-size', SCREEN, view('Card(radius: 12)'), view('Card(radius: Metrics.cardRadius)')],
+  ['screen-size', SCREEN, view('Text("a").offset(y: isOn ? 4 : 0)'), view('Text("a").offset(y: isOn ? Space.xs : 0)')],
+  ['screen-part', SCREEN, 'typealias Shade = Color', 'struct Page: View {\n  struct Choice { let name: String }\n}'],
+  ['screen-part', SCREEN, 'extension View {\n  func card() -> some View { self }\n}', 'struct Page {}\nextension Page {\n  var title: String { "a" }\n}'],
+  ['screen-part', SCREEN, view('`Divider`()'), view('Hairline()')],
+  ['screen-part', SCREEN, 'protocol Look {}', 'enum Look { case one }'],
+  ['screen-part', SCREEN, 'struct Pill: ButtonStyle {}', 'struct Pill: Identifiable { let id: Int }'],
+  ['screen-part', `${KIT}/PumaUI/App/Shell/Shell.swift`, 'struct Pill: Shape {}', 'struct Shell: View {\n  var body: some View { Text("a") }\n}'],
+  ['screen-view', SCREEN, 'fileprivate struct Page: View {\n  var body: some View { Text("a") }\n}', view('Text("a")')],
+  ['screen-view', SCREEN, 'struct Page<Content: View>: View {\n  let content: Content\n}', 'struct Page: View {\n  let app: AppModel\n}'],
+  ['screen-view', SCREEN, 'struct Page: View {\n  let content: AnyView\n}', 'struct Page: View {\n  let note: Note\n}'],
+  ['screen-view', SCREEN, `${view('Text("a")')}\nenum Parts {\n  static func row() -> some View { Text("a") }\n}`, `${view('row')}\nextension Page {\n  var row: some View { Text("a") }\n}`],
+  ['screen-view', SCREEN, 'func row() -> some View { Text("a") }', 'func count() -> Int { 1 }'],
+  ['screen-view', SCREEN, 'struct Page {\n  struct Row: View {}\n}', 'struct Page {\n  struct Row: Identifiable { let id: Int }\n}'],
+  ['geometry-reader', COMPONENT, view('GeometryReader.init { _ in Text("a") }'), view('Text("a")')],
+  ['unwaivable', SCREEN, view('// lint:allow fixed-size the page needs it\n    Text("a").frame(width: 40)'), view('// lint:allow foreach-self-id each is there once\n    Text("a")')],
+  ['fixed-size', SCREEN, view('// lint:allow fixed-size the page needs it\n    Text("a").frame(width: 40)'), view('Text("a").frame(width: Metrics.control)')],
+  ['unwaivable', SCREEN, view('// lint:allow raw-shape it is small\n    Text("a")'), view('Text("a")')],
+];
+
+for (const [rule, path, bad, good] of SPELLINGS) {
+  test(`${rule} is found in another spelling: ${bad.split('\n').find((line) => line.startsWith('    ')) ?? bad.split('\n')[0]}`, async () => {
+    const found = async (source) => (await ui.lintFile(source, path)).map((finding) => finding.rule);
+    assert.ok((await found(bad)).includes(rule), `not found in:\n${bad}`);
+    assert.ok(!(await found(good)).includes(rule), `found in:\n${good}`);
+  });
+}
+
+test('a waived value still counts in a component', async () => {
+  assert.deepEqual(await ui.lintFile(view('// lint:allow fixed-size the control needs it\n    Text("a").frame(width: 40)'), COMPONENT), []);
+});
 
 test('every rule has fixtures', () => assert.deepEqual(Object.keys(FIXTURES).sort(), Object.keys(ui.RULES).sort()));
 
@@ -64,7 +142,7 @@ for (const [rule, [path, bad, good]] of Object.entries(FIXTURES)) {
 test('a waiver covers its own line and the next, and only the rule it names', async () => {
   const list = 'ForEach(names, id: \\.self) { Text($0) }';
   assert.deepEqual(await ui.lintFile(view(`// lint:allow foreach-self-id each is there once\n    ${list}`), SCREEN), []);
-  assert.equal((await ui.lintFile(view(`// lint:allow fixed-size no\n    ${list}`), SCREEN)).length, 1);
+  assert.equal((await ui.lintFile(view(`// lint:allow no-onappear-task no\n    ${list}`), SCREEN)).length, 1);
 });
 
 test('the same four modifiers at three places in two files are one component', async () => {
@@ -86,6 +164,8 @@ test('a module imports only what its layer may', () => {
   assert.deepEqual(placed('@preconcurrency import PumaAdapters', SCREEN), ['arch-import']);
   assert.deepEqual(placed('import PumaMocks', 'apps/macos/Sources/main.swift'), ['arch-import']);
   assert.deepEqual(placed('import SwiftUI', SCREEN), []);
+  assert.deepEqual(placed('@_exported import AppKit', COMPONENT), ['arch-import']);
+  assert.deepEqual(placed('import AppKit', COMPONENT), []);
 });
 
 test('the domain is pure, and only adapters touch the disk', () => {

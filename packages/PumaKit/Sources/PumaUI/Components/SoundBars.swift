@@ -2,7 +2,8 @@ import SwiftUI
 
 /// Bars that move with the voice.
 public struct SoundBars: View {
-    public enum Look { case white, green }
+    /// White while dictating, green while the notetaker runs.
+    public enum Look { case dictating, noting }
     private struct Bar: Identifiable { let id: Int, level: Double }
 
     private let bars: [Bar]
@@ -21,7 +22,7 @@ public struct SoundBars: View {
         line {
             ForEach(bars) { bar in
                 let long = Metrics.Island.quietBar + bar.level * Metrics.Island.loudBar, thin = Metrics.Island.bar
-                Capsule().fill(look == .green ? Palette.Island.voice : Palette.Island.ink).frame(width: isStacked ? long : thin, height: isStacked ? thin : long)
+                Capsule().fill(look == .noting ? Palette.Island.voice : Palette.Island.ink).frame(width: isStacked ? long : thin, height: isStacked ? thin : long)
             }
         }
         .accessibilityHidden(true)

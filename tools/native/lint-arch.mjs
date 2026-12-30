@@ -54,6 +54,7 @@ export function lintPlace(source, path) {
   lines.forEach((text, index) => {
     const imported = IMPORT.exec(text.trim())?.[1];
     if (imported && !layer.allow.includes(imported)) report(index + 1, 'arch-import', imported);
+    if (/^@_exported\b/.test(text.trim())) report(index + 1, 'arch-import', `${imported}: a module passes on no import of its own`);
     const code = text.trim().startsWith('//') ? '' : text.replace(/"(?:[^"\\]|\\.)*"/g, '""');
     if (path.startsWith(`${KIT}/PumaCore/`) && IMPURE.test(code)) report(index + 1, 'arch-pure-domain');
     if (!STORES.some((store) => path.startsWith(store)) && STORAGE.test(code)) report(index + 1, 'arch-file-io');

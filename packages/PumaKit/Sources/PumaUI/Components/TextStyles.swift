@@ -78,3 +78,11 @@ extension View {
     /// Numbers that change in place without moving what stands beside them.
     public func steadyNumbers() -> some View { monospacedDigit() }
 }
+
+extension Text {
+    /// The hint while dictating, with the key that finishes in bold.
+    public static func finishHint(key: String) -> Text { Text("Press \(Text(key).bold()) to finish and paste") }
+
+    /// A name with its key after it, in bold.
+    public static func named(_ name: LocalizedStringKey, key: String) -> Text { Text("\(Text(name)) \(Text(key).bold())") }
+}

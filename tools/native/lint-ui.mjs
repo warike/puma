@@ -1,5 +1,6 @@
 // The rules one file can break by itself: values that bypass the theme, screens that draw a look of their own, and
 // state, tasks and lists that go wrong later. docs/native-conventions.md explains each.
+import { SCREEN_RULES, checkFeatureNode, checkFeatureTypes } from './lint-screen.mjs';
 import { argumentsOf, callee, chainOf, childOfType, closureOf, descendants, enclosing, isInside, isName, lineOf, numberIn, parser } from './swift-tree.mjs';
 
 export const RULES = {
@@ -36,15 +37,36 @@ export const RULES = {
   'strong-self-in-long-task': 'A looping Task in a class holds it for ever; capture [weak self]',
   'observer-without-cancel': 'An observer that is not kept cannot be removed',
   'unchecked-sendable-doc': '@unchecked Sendable needs a doc comment that names, in backticks, the queue or lock that guards it',
+  ...SCREEN_RULES,
   unwaivable: 'This rule cannot be waived; make a general component',
 };
 
 /** The design system's rules: no comment silences them. */
-const UNWAIVABLE = new Set(['raw-look', 'raw-button', 'raw-divider', 'raw-hover', 'raw-color', 'raw-copy']);
+const UNWAIVABLE = new Set(['raw-look', 'raw-button', 'raw-divider', 'raw-hover', 'raw-color', 'raw-copy', 'raw-text-field', 'raw-more-menu',
+  'raw-markdown', 'raw-shimmer', ...Object.keys(SCREEN_RULES)]);
+/** On a screen the values cannot be waived either: a screen has no value of its own to explain. */
+const UNWAIVABLE_ON_SCREEN = new Set(['fixed-size', 'font-token', 'spacing-token', 'radius-token', 'opacity-token', 'effect-token', 'motion-token',
+  'geometry-reader', 'no-italic']);
+const isUnwaivable = (rule, place) => UNWAIVABLE.has(rule) || (place.isScreen && UNWAIVABLE_ON_SCREEN.has(rule));
 
 const LOOK = new Set(['font', 'fontWeight', 'bold', 'italic', 'monospaced', 'foregroundStyle', 'foregroundColor', 'background', 'tint', 'clipShape',
   'cornerRadius', 'border', 'shadow', 'blur', 'contentShape', 'textCase', 'kerning', 'tracking', 'underline', 'fill', 'stroke', 'strokeBorder',
-  'scrollContentBackground']);
+  'scrollContentBackground', 'accentColor', 'backgroundStyle', 'listRowBackground', 'presentationBackground', 'containerBackground',
+  'toolbarBackground', 'preferredColorScheme', 'colorScheme', 'fontDesign', 'fontWidth', 'strikethrough', 'baselineOffset', 'lineSpacing',
+  'textScale', 'dynamicTypeSize', 'imageScale', 'symbolRenderingMode', 'symbolVariant', 'brightness', 'contrast', 'saturation', 'grayscale',
+  'hueRotation', 'colorInvert', 'colorMultiply', 'luminanceToAlpha', 'blendMode', 'compositingGroup', 'drawingGroup', 'mask', 'clipped',
+  'scaleEffect', 'rotationEffect', 'rotation3DEffect', 'projectionEffect', 'transformEffect', 'visualEffect', 'glassEffect',
+  'glassBackgroundEffect', 'controlSize', 'buttonBorderShape', 'containerShape', 'listRowSeparatorTint', 'listSectionSeparatorTint', 'redacted',
+  'transformEnvironment', 'textRenderer']);
+/** The styles of SwiftUI controls, but the two that take a style from Components. */
+const SYSTEM_STYLE = /^[a-z]\w*Style$/;
+const OWN_STYLES = new Set(['buttonStyle', 'textStyle']);
+/** What `.environment(\.key, ...)` may not set on a screen. */
+const LOOK_KEYS = new Set(['font', 'colorScheme', 'colorSchemeContrast', 'backgroundStyle', 'backgroundMaterial', 'legibilityWeight', 'controlSize',
+  'imageScale', 'symbolRenderingMode', 'symbolVariants', 'dynamicTypeSize', 'displayScale', 'defaultMinListRowHeight', 'tint']);
+const BUTTONS = new Set(['Button', 'ShareLink', 'Link', 'EditButton', 'RenameButton']);
+const HOVERS = new Set(['onHover', 'onContinuousHover', 'hoverEffect', 'pointerStyle']);
+const COPIES = new Set(['PasteButton', 'copyable', 'onCopyCommand', 'onCutCommand']);
 const DESIGN_STYLE = /^\.(filled|capsule|row|words)\(/;
 const SYSTEM_DRAWN = new Set(['Menu', 'MoreMenu', 'contextMenu', 'alert', 'confirmationDialog']);
 const FIELDS = new Set(['TextField', 'SecureField', 'TextEditor']);
@@ -57,19 +79,20 @@ const STACKS = new Set(['HStack', 'VStack', 'LazyVStack', 'LazyHStack']);
 function placeOf(path) {
   const isTheme = path.includes('/PumaUI/Theme/'), isComponent = path.includes('/PumaUI/Components/');
   const isUI = path.includes('/PumaUI/');
-  return { isTheme, isComponent, isUI, isScreen: isUI && !isTheme && !isComponent, isAdapter: path.includes('/PumaAdapters/'),
+  return { isTheme, isComponent, isUI, isScreen: isUI && !isTheme && !isComponent, isFeature: path.includes('/PumaUI/Features/'),
+    isShell: path.includes('/PumaUI/App/Shell/'), isAdapter: path.includes('/PumaAdapters/'),
     isPackage: path.startsWith('packages/'), isStartup: path.includes('/PumaStartup/') || path.includes('/PumaCheck/') };
 }
 
 /** Lines each `lint:allow <rules> <reason>` comment covers: its own and the next. A rule that cannot be waived is reported. */
-function waivers(tree) {
+function waivers(tree, place) {
   const allowed = new Map(), refused = [];
   for (const node of descendants(tree.rootNode)) {
     if (!node.type.endsWith('comment')) continue;
     for (const [, words] of node.text.matchAll(/lint:allow ((?:[\w-]+ ?)+)/g)) {
       for (const word of words.split(' ')) {
         if (!(word in RULES)) break;
-        if (UNWAIVABLE.has(word)) refused.push({ node, word });
+        if (isUnwaivable(word, place)) refused.push({ node, word });
         for (const line of [lineOf(node), lineOf(node) + 1]) allowed.set(line, (allowed.get(line) ?? new Set()).add(word));
       }
     }
@@ -79,15 +102,17 @@ function waivers(tree) {
 
 /** What is wrong in one Swift file, as `{ line, rule, message }`. */
 export async function lintFile(source, path) {
-  const tree = (await parser()).parse(source), place = placeOf(path), { allowed, refused } = waivers(tree);
+  const tree = (await parser()).parse(source), place = placeOf(path), { allowed, refused } = waivers(tree, place);
   const findings = new Map();
   const report = (node, rule, detail = '') => {
     const line = lineOf(node);
-    if (!UNWAIVABLE.has(rule) && allowed.get(line)?.has(rule)) return;
+    if (!isUnwaivable(rule, place) && allowed.get(line)?.has(rule)) return;
     findings.set(`${line}:${rule}`, { line, rule, message: detail ? `${RULES[rule]}: ${detail}` : RULES[rule] });
   };
   refused.forEach(({ node, word }) => report(node, 'unwaivable', word));
+  if (place.isFeature || place.isShell) checkFeatureTypes(tree, path, report, place);
   for (const node of descendants(tree.rootNode)) {
+    if (place.isFeature) checkFeatureNode(node, report);
     if (node.type === 'call_expression') {
       if (place.isUI && !place.isTheme) checkTokens(node, report);
       if (place.isScreen) checkScreen(node, report);
@@ -116,13 +141,38 @@ function checkTokens(call, report) {
 }
 
 function checkScreen(call, report) {
-  const { name, node, receiver } = callee(call);
-  if (receiver && LOOK.has(name)) report(node, 'raw-look', name);
+  const { name, node, receiver } = callee(call), args = argumentsOf(call), first = args[0]?.value;
+  if (LOOK.has(name) || (SYSTEM_STYLE.test(name) && !OWN_STYLES.has(name))) report(node, 'raw-look', name);
+  if (name === 'opacity' && receiver && first && !isShown(first)) report(node, 'raw-look', 'opacity other than 0 or 1');
+  if (name === 'environment' && LOOK_KEYS.has(first?.text.replace(/^\\\./, '') ?? '')) report(node, 'raw-look', first.text);
+  if (name === 'overlay' && first && !args[0].label && !isMadeView(first)) report(node, 'raw-look', `overlay of ${first.text}`);
   if (name === 'Divider' && !receiver) report(node, 'raw-divider');
-  if ((name === 'onHover' || name === 'onContinuousHover') && receiver) report(node, 'raw-hover');
+  if (HOVERS.has(name)) report(node, 'raw-hover', name);
+  if (COPIES.has(name)) report(node, 'raw-copy', name);
   if (FIELDS.has(name) && !receiver) report(node, 'raw-text-field', name);
-  if (name === 'buttonStyle' && receiver && !DESIGN_STYLE.test(argumentsOf(call)[0]?.value.text ?? '')) report(node, 'raw-button');
-  if (name === 'Button' && !receiver && !isInside(call, SYSTEM_DRAWN) && !hasStyle(call)) report(node, 'raw-button');
+  if (name === 'buttonStyle' && receiver && !DESIGN_STYLE.test(first?.text ?? '')) report(node, 'raw-button');
+  const symbol = args.find(({ label }) => label === 'systemImage')?.value;
+  if (symbol && !isWritten(symbol)) report(node, 'raw-more-menu', 'a symbol is written out, so it can be read');
+  if (BUTTONS.has(name) && !receiver && !isInside(call, SYSTEM_DRAWN) && !hasStyle(call)) report(node, 'raw-button', name);
+}
+
+/** Whether a value is a view made here, as `Hairline()` or `Hairline().padding(Space.s)`, and not a style. */
+function isMadeView(value) {
+  for (let current = value; current?.type === 'call_expression';) {
+    const { name, receiver } = callee(current);
+    if (!receiver) return /^[A-Z]/.test(name);
+    current = receiver;
+  }
+  return false;
+}
+
+const isWritten = (value) => value.type === 'ternary_expression' ? ['if_true', 'if_false'].every((field) => isWritten(value.childForFieldName(field)))
+  : value.type === 'line_string_literal' && !value.text.includes('\\(');
+
+/** Whether an opacity only shows or hides: 0, 1, or `isOn ? 1 : 0`. */
+function isShown(value) {
+  if (value.type === 'ternary_expression') return ['if_true', 'if_false'].every((field) => isShown(value.childForFieldName(field)));
+  return value.type === 'integer_literal' && (value.text === '0' || value.text === '1');
 }
 
 /** Whether a modifier after this view gives it a button style. */
@@ -169,10 +219,11 @@ function checkNode(node, report, place, source) {
   if (STREAM_NODES.has(node.type) && STREAM.test(node.text) && !/^[^{]*bufferingPolicy/.test(node.text)) report(node, 'stream-buffer');
   if (isName(node) && node.text === 'Timer') report(node, 'raw-timer');
   if (isName(node) && node.text === 'NSPasteboard' && place.isScreen) report(node, 'raw-copy');
-  if (node.type === 'line_string_literal' && place.isScreen && node.text === '"ellipsis"') report(node, 'raw-more-menu');
+  if (node.type === 'line_string_literal' && place.isScreen && /^"ellipsis(?:\.[\w.]*)?"$/.test(node.text)) report(node, 'raw-more-menu');
+  if (node.type === 'line_string_literal' && place.isScreen && /\*\*|__|~~|`[^`]+`/.test(node.text)) report(node, 'raw-markdown', 'markdown in a string');
   if (node.type === 'line_str_text' && place.isUI && /[a-z]\.\.\.$/i.test(node.text)) report(node, 'copy-style');
   if (node.type === 'navigation_expression') {
-    const text = node.text.replace(/\s+/g, '');
+    const text = node.text.replace(/\s+/g, '').replace(/^SwiftUI\./, '');
     if (text === 'UserDefaults.standard' && place.isPackage && !place.isStartup) report(node, 'global-defaults');
     if (place.isUI && !place.isTheme && text.startsWith('Color.') && COLOURS.has(text.slice(6)) && !isInside(node, new Set(['mask']))) report(node, 'raw-color');
   }

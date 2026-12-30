@@ -9,7 +9,7 @@ struct SummaryPane: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.xl) {
-                if let step = meeting.step { StepCard(step: step) }
+                if let step = meeting.step { StepCard(title(of: step), step: step.rawValue, of: 3) }
                 content
             }
             .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Space.xxl).padding(.vertical, Space.xl)
@@ -38,30 +38,12 @@ struct SummaryPane: View {
         else if app.preferences.writer == nil { WriterChoice(isMacReady: app.isReady(.mac)) { app.choose($0) }.padding(Space.xl).surface(.quiet) }
         else { Button("Write the summary") { app.after.summarize(meeting.note.id) }.buttonStyle(.filled()) }
     }
-}
 
-/// "Identifying who said what… Step 2 of 3", with the voices being sorted next to it.
-private struct StepCard: View {
-    let step: AfterCallModel.Step
-
-    private var title: String {
+    private func title(of step: AfterCallModel.Step) -> String {
         switch step {
         case .transcript: "Making it accurate…"
         case .speakers: "Identifying who said what…"
         case .summary: "Writing the summary…"
         }
-    }
-
-    var body: some View {
-        HStack(spacing: Space.m) {
-            VStack(alignment: .leading, spacing: Space.xs) {
-                Text(title).textStyle(.rowStrong)
-                Text("Step \(step.rawValue) of 3").textStyle(.detail, .soft)
-            }
-            .fixedSize()
-            Spacer(minLength: 0)
-            SortingPicture()
-        }
-        .padding(.horizontal, Space.xl).frame(height: Metrics.stepCard).surface(.quiet)
     }
 }
