@@ -11,6 +11,8 @@ import PumaCore
     public private(set) var reading: CalendarReading?
     /// A call is about to start.
     @ObservationIgnored var onSoon: (MeetingEvent) -> Void = { _ in }
+    /// The person answered macOS's question about the calendar.
+    @ObservationIgnored var onAnswer: () -> Void = {}
     @ObservationIgnored private var told: Set<String> = []
     @ObservationIgnored private var looks = 0
     @ObservationIgnored private var looking: Task<Void, Never>?
@@ -29,7 +31,7 @@ import PumaCore
         looking = every(Self.look) { [weak self] in self?.check(at: Date()) }
     }
 
-    public func connect() { if !isConnected { source.connect() } }
+    public func connect() { if !isConnected { source.connect { [weak self] in self?.onAnswer() } } }
 
     /// Each call is announced once.
     func check(at now: Date) {

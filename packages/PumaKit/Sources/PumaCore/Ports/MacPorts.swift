@@ -21,7 +21,8 @@ public protocol WritingService: Sendable {
     /// Starts reading when the person has allowed it; `onChange` gets the meetings of today and tomorrow.
     func start(onChange: @escaping @MainActor (CalendarReading) -> Void)
     /// Asks the person, or opens System Settings when they said no before.
-    func connect()
+    /// `onAnswer`: they answered the question, yes or no. macOS then brings the app used before to the front.
+    func connect(onAnswer: @escaping @MainActor () -> Void)
     func refresh()
 }
 

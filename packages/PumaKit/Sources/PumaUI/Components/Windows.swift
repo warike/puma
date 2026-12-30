@@ -35,9 +35,11 @@ private final class FirstClickHost<Content: View>: NSHostingView<Content> {
 /// A window whose page has a bar of its own.
 public final class PageWindow: NSWindow, NSWindowDelegate {
     private let onClose: () -> Void
+    private let onKey: () -> Void
 
-    public init(size: CGSize, isUnseen: Bool, content: some View, onClose: @escaping () -> Void) {
+    public init(size: CGSize, isUnseen: Bool, content: some View, onClose: @escaping () -> Void, onKey: @escaping () -> Void) {
         self.onClose = onClose
+        self.onKey = onKey
         let room = NSScreen.main?.visibleFrame.size ?? size
         let fitting = NSSize(width: min(size.width, room.width - Metrics.screenMargin), height: min(size.height, room.height - Metrics.screenMargin))
         super.init(contentRect: NSRect(origin: .zero, size: fitting), styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView],
@@ -58,6 +60,7 @@ public final class PageWindow: NSWindow, NSWindowDelegate {
 
     public func windowWillClose(_ notification: Notification) { onClose() }
     public func windowDidMiniaturize(_ notification: Notification) { onClose() }
+    public func windowDidBecomeKey(_ notification: Notification) { onKey() }
 }
 
 /// A menu item that knows what to do.

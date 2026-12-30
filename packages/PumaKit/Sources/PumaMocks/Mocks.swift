@@ -100,6 +100,8 @@ public final class MemoryNotes: NoteStore {
 public final class ScriptedCalendar: CalendarSource {
     private var onChange: (@MainActor (CalendarReading) -> Void)?
     private var reading: CalendarReading?
+    /// What the person answers to the question.
+    public var allows = true
 
     /// Nil: the person has not connected a calendar.
     public init(_ reading: CalendarReading? = nil) { self.reading = reading }
@@ -109,7 +111,10 @@ public final class ScriptedCalendar: CalendarSource {
         refresh()
     }
 
-    public func connect() { show([]) }
+    public func connect(onAnswer: @escaping @MainActor () -> Void) {
+        if allows { show([]) }
+        onAnswer()
+    }
     public func refresh() { if let reading { onChange?(reading) } }
 
     public func show(_ events: [MeetingEvent], hasAccount: Bool = true) {

@@ -5,6 +5,7 @@ Feature: The main window
   Scenario: Connect the calendar
     Given no calendar is connected
     Then Notetaker and Settings offer to connect one
+    And after the person answers macOS's question, yes or no, the window they were in comes back to the front
     And after that the next meeting is shown with its time
 
   Scenario: Delete a note

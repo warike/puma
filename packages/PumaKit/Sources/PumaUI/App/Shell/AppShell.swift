@@ -46,14 +46,14 @@ import SwiftUI
     }
 
     private func make(_ window: WindowsModel.Window) -> PageWindow {
-        let onClose = { [app] in app.windows.didHide(window) }
+        let onClose = { [app] in app.windows.didHide(window) }, onKey = { [app] in app.windows.didBecomeKey(window) }
         switch window {
         case .library:
-            let page = PageWindow(size: Metrics.library, isUnseen: isUnseen, content: LibraryPage(app: app), onClose: onClose)
+            let page = PageWindow(size: Metrics.library, isUnseen: isUnseen, content: LibraryPage(app: app), onClose: onClose, onKey: onKey)
             page.center()
             return page
         case .meeting:
-            let page = PageWindow(size: Metrics.meeting, isUnseen: isUnseen, content: MeetingPage(app: app), onClose: onClose)
+            let page = PageWindow(size: Metrics.meeting, isUnseen: isUnseen, content: MeetingPage(app: app), onClose: onClose, onKey: onKey)
             // At the side, so it leaves room for the call.
             let screen = NSScreen.main?.visibleFrame ?? .zero
             page.setFrameOrigin(NSPoint(x: screen.maxX - page.frame.width - Space.xl, y: screen.midY - page.frame.height / 2))
