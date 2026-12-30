@@ -11,6 +11,7 @@ import PumaStartup
 // PumaCheck write claude|mac meeting.txt  the summary of the meeting in it
 // PumaCheck walk room.wav call.wav two.wav out   clicks through the real app, unseen, with a picture of each step
 // PumaCheck idle 30 [unloaded]             what the real app, unseen, costs at rest; `unloaded`: without the speech models
+// PumaCheck bench out.json 30 long.wav two.wav a.wav b.wav…   measures the real app, unseen, once; see docs/bench.md
 let arguments = Array(CommandLine.arguments.dropFirst())
 let command = arguments.first ?? "", rest = Array(arguments.dropFirst())
 setvbuf(stdout, nil, _IOLBF, 0)
@@ -78,7 +79,9 @@ let work = Task { @MainActor in
             try await write(writer, rest[1])
         case "walk" where rest.count == 4: await Walk(room: rest[0], call: rest[1], two: rest[2], out: rest[3]).run()
         case "idle": await Idle.run(seconds: rest.first.flatMap(Double.init) ?? 30, loaded: !rest.contains("unloaded"))
-        default: fail("commands: transcribe, voices, hear, write, walk, idle")
+        case "bench" where rest.count >= 5:
+            try await Benchmark(out: rest[0], idleSeconds: Double(rest[1]) ?? 30, long: rest[2], two: rest[3], clips: Array(rest.dropFirst(4))).run()
+        default: fail("commands: transcribe, voices, hear, write, walk, idle, bench")
         }
         exit(0)
     } catch { fail(error.localizedDescription) }

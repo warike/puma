@@ -36,7 +36,7 @@ macOS asks for the microphone, for the sound of other apps, and for Accessibilit
 
 ## Work on it
 
-`make help` lists the commands and `make check` runs what CI runs. The linters also need Node 24. Start with [the folders](docs/folder-structure.md) and [the rules for Swift](docs/native-conventions.md).
+`make help` lists the commands and `make check` runs what CI runs. The linters also need Node 24. Start with [the folders](docs/folder-structure.md) and [the rules for Swift](docs/native-conventions.md). `make bench` measures the app: [how](docs/bench.md).
 
 ## Licence
 
