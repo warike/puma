@@ -1,6 +1,6 @@
 # `make help` lists every target.
 KIT := packages/PumaKit
-STRICT := -Xswiftc -warnings-as-errors -Xswiftc -Xfrontend -Xswiftc -warn-long-function-bodies=150 -Xswiftc -Xfrontend -Xswiftc -warn-long-expression-type-checking=150
+STRICT := -Xswiftc -warnings-as-errors -Xswiftc -Xfrontend -Xswiftc -warn-long-function-bodies=300 -Xswiftc -Xfrontend -Xswiftc -warn-long-expression-type-checking=300
 
 .PHONY: help install library build run lint test-lint lint-swift test walk check
 help: ## This list

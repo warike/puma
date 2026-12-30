@@ -77,8 +77,11 @@ struct SettingsSheet: View {
             }
             .settingWidth()
         }
+        SettingRow("Controls", about: preferences.place == .side ? "A pill at the side. Drag it to where you want it" : "In the black around the camera") {
+            ChoicePicker("Controls", selection: $preferences.place, choices: [(.side, "Side of the screen"), (.notch, "Notch")])
+        }
         SettingRow("Theme") { ChoicePicker("Theme", selection: $preferences.theme, choices: Preferences.Theme.allCases.map { ($0, $0.rawValue.capitalized) }) }
-        SettingRow("Live text", about: "Shows the words under the camera while you dictate") { SettingSwitch("Live text", isOn: $preferences.liveText) }
+        SettingRow("Live text", about: "Shows the words while you dictate") { SettingSwitch("Live text", isOn: $preferences.liveText) }
         SettingRow("Your name", about: "How you are shown in transcripts", isLast: true) {
             NameField(text: preferences.me) { preferences.me = $0 }.settingWidth()
         }

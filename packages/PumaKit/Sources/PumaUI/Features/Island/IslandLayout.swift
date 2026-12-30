@@ -4,17 +4,19 @@ import Foundation
 enum IslandLayout {
     private static let lettersInLine = 50
 
-    static func outline(wings: IslandModel.Wings, panel: IslandModel.Panel, notch: Double) -> LiquidOutline {
+    /// `pointed`: the icon of the open row that the pointer is on.
+    static func outline(wings: IslandModel.Wings, panel: IslandModel.Panel, pointed: Int, notch: Double) -> LiquidOutline {
         switch panel {
-        case .none:
-            wings == .rest ? LiquidOutline(width: notch + 96, height: 40, radius: 14, flare: 14) : LiquidOutline(width: notch + 160, height: 40, radius: 16, flare: 14)
-        case .choices: LiquidOutline(width: max(348, notch + 160), height: 132, radius: 32, flare: 20)
-        case .hint: LiquidOutline(width: notch + 160, height: 70, radius: 24, flare: 18)
-        case .notice(let text), .words(let text): LiquidOutline(width: 404, height: 54 + 18 * lines(text), radius: 28, flare: 20)
-        case .talk: LiquidOutline(width: 404, height: 248, radius: 30, flare: 22)
-        case .card(.call): LiquidOutline(width: 404, height: 108, radius: 30, flare: 20)
-        case .card(.stopped): LiquidOutline(width: 360, height: 110, radius: 30, flare: 20)
-        case .card(.question): LiquidOutline(width: 372, height: 160, radius: 30, flare: 20)
+        case .none where wings == .rest: LiquidOutline(width: notch + 73, depth: 35, softness: 6, content: notch + 80)
+        case .none: LiquidOutline(width: notch + 171, depth: 35, softness: 6, content: notch + 176)
+        case .choices:
+            LiquidOutline(width: max(236, notch + 51), depth: 66, softness: 12, content: 300, bump: 30, bumpAt: LiquidRow.place(of: pointed, in: IslandModel.choices))
+        case .hint: LiquidOutline(width: notch + 175, depth: 62, softness: 10, content: notch + 176)
+        case .notice(let text), .words(let text): LiquidOutline(width: 416, depth: 56 + 18 * lines(text), softness: 11, content: 404)
+        case .talk: LiquidOutline(width: 424, depth: 238, softness: 13, content: 404)
+        case .card(.call): LiquidOutline(width: 416, depth: 100, softness: 11, content: 404)
+        case .card(.stopped): LiquidOutline(width: 380, depth: 98, softness: 11, content: 360)
+        case .card(.question): LiquidOutline(width: 392, depth: 152, softness: 12, content: 372)
         }
     }
 

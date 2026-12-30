@@ -51,6 +51,30 @@ import Testing
     }
 }
 
+@MainActor @Suite struct SideTests {
+    @Test func thePillIsTheUsualPlaceAndTheNotchAChoice() async {
+        let bench = await Bench()
+        #expect(bench.app.preferences.place == .side)
+        #expect(bench.app.side == .left)
+        bench.app.preferences.drop(at: .right, height: 3)
+        #expect(bench.app.side == .right)
+        #expect(bench.app.preferences.height == 1)
+    }
+
+    @Test func whatIsBlackTakesAClickAndTheRestDoesNot() {
+        let areas = { (wings: IslandModel.Wings, panel: IslandModel.Panel) in SideLayout.areas(wings: wings, panel: panel) }
+        let room = CGRect(x: 0, y: -Metrics.Side.window.height / 2, width: Metrics.Side.window.width, height: Metrics.Side.window.height)
+        for wings in [IslandModel.Wings.none, .rest, .dictating, .noting, .working] {
+            for panel in [IslandModel.Panel.none, .choices, .talk, .card(.stopped), .card(.question(.add(language: "nl")))] {
+                #expect(areas(wings, panel).allSatisfy(room.contains))
+            }
+        }
+        #expect(areas(.none, .choices).contains { $0.contains(CGPoint(x: 21, y: -32)) })
+        #expect(!areas(.rest, .none).contains { $0.contains(CGPoint(x: 100, y: 0)) })
+        #expect(areas(.noting, .talk).count == 2)
+    }
+}
+
 @MainActor @Suite struct IslandTests {
     @Test func thePointerOpensTheChoicesAndLeavesAMomentToComeBack() async {
         let bench = await Bench()
@@ -97,35 +121,65 @@ import Testing
     @Test func everyFormHasRoomForTheCamera() {
         let panels: [IslandModel.Panel] = [.none, .choices, .talk, .hint(key: "fn"), .words("a"), .notice("a"), .card(.stopped), .card(.question(.add(language: "it")))]
         for notch in [160.0, 185, 210] {
-            for panel in panels { #expect(IslandLayout.outline(wings: .noting, panel: panel, notch: notch).width >= notch + 120) }
+            for panel in panels { #expect(IslandLayout.outline(wings: .noting, panel: panel, pointed: 0, notch: notch).content >= notch + 80) }
         }
     }
 
     @Test func aLongLineMakesItTaller() {
-        let height = { (text: String) in IslandLayout.outline(wings: .none, panel: .notice(text), notch: 185).height }
+        let height = { (text: String) in IslandLayout.outline(wings: .none, panel: .notice(text), pointed: 0, notch: 185).depth }
         #expect(height(String(repeating: "a", count: 120)) > height("Copied"))
     }
 }
 
 @Suite struct LiquidTests {
-    @Test func theShapeSwingsPastAndComesToRest() {
-        var spring = LiquidSpring(LiquidOutline(width: 281, height: 40, radius: 14, flare: 14))
-        spring.target = LiquidOutline(width: 348, height: 132, radius: 32, flare: 20).vector
-        var tallest = 0.0, steps = 0
-        while !spring.isSettled, steps < 600 {
-            spring.advance(by: 1.0 / 60)
-            tallest = max(tallest, spring.now[1])
-            steps += 1
-        }
-        #expect(tallest > 134, "it hangs through before it is still")
-        #expect(spring.now == spring.target)
-        #expect(steps < 120, "still within two seconds")
+    private let rest = LiquidOutline(width: 258, depth: 35, softness: 6, content: 265)
+    private func open(at icon: Int) -> LiquidOutline {
+        LiquidOutline(width: 236, depth: 66, softness: 12, content: 300, bump: 30, bumpAt: LiquidRow.place(of: icon, in: 4))
     }
 
-    @Test func itIsOneShapeFromTheTopEdge() {
-        let spring = LiquidSpring(LiquidOutline(width: 300, height: 100, radius: 30, flare: 20))
-        let bounds = LiquidShape(spring: spring).path(in: CGRect(x: 0, y: 0, width: 500, height: 300)).boundingRect
-        #expect(abs(bounds.width - 340) < 1 && abs(bounds.height - 100) < 1 && bounds.minY == 0 && abs(bounds.midX - 250) < 0.01)
+    /// Frames until it is still, and the most that any measure went past where it was going.
+    private func run(_ spring: inout LiquidSpring, _ look: (LiquidSpring) -> Void = { _ in }) -> Int {
+        var frames = 0
+        while !spring.isSettled, frames < 600 {
+            spring.advance(by: 1.0 / 60)
+            look(spring)
+            frames += 1
+        }
+        return frames
+    }
+
+    @Test func itSwingsOpenAndComesToRest() {
+        var spring = LiquidSpring(rest), deepest = 0.0
+        spring.aim(at: open(at: 0))
+        let frames = run(&spring) { deepest = max(deepest, $0.now[1]) }
+        #expect(deepest > 67, "it hangs through before it is still")
+        #expect(spring.now == spring.target && frames < 120, "still within two seconds")
+    }
+
+    @Test func itShutsAtOnce() {
+        var spring = LiquidSpring(open(at: 3))
+        spring.aim(at: rest)
+        #expect(run(&spring) <= 24, "gone within four tenths of a second")
+    }
+
+    @Test func theBumpSlidesToTheNextIcon() {
+        var spring = LiquidSpring(open(at: 0)), places: [Double] = []
+        #expect(spring.depth(at: -75) > spring.depth(at: 75) + 20)
+        spring.aim(at: open(at: 3))
+        _ = run(&spring) { places.append($0.now[4]) }
+        #expect(places.contains { abs($0) < 20 }, "it passes the middle")
+        #expect(spring.depth(at: 75) > spring.depth(at: -75) + 20)
+        #expect(spring.focus(at: 75) > 0.99 && spring.focus(at: -75) < 0.01)
+    }
+
+    @Test func itRunsOutAlongTheEdge() {
+        let outline = open(at: 1), bounds = LiquidShape(spring: LiquidSpring(outline)).path(in: CGRect(x: 0, y: 0, width: 680, height: 320)).boundingRect
+        #expect(bounds.minY == 0 && bounds.width == 680 && bounds.height > 90 && bounds.height < 100)
+        #expect(outline.depth(at: 0) > 60 && outline.depth(at: 250) < 1)
+    }
+
+    @Test func thePointerFindsTheNearestIcon() {
+        #expect([-300.0, -75, -30, 20, 75, 300].map { LiquidRow.icon(at: $0, in: 4) } == [0, 0, 1, 2, 3, 3])
     }
 }
 

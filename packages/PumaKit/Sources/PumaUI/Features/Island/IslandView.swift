@@ -10,7 +10,7 @@ struct IslandView: View {
     private var island: IslandModel { app.island }
 
     var body: some View {
-        LiquidStage(IslandLayout.outline(wings: island.wings, panel: island.panel, notch: notch)) {
+        LiquidStage(IslandLayout.outline(wings: island.wings, panel: island.panel, pointed: island.pointed, notch: notch), icons: icons) {
             ZStack(alignment: .top) {
                 wings.frame(height: Metrics.Island.wingHeight).padding(.horizontal, Metrics.Island.wingInset)
                 panel.padding(.top, Metrics.Island.panelTop)
@@ -18,17 +18,21 @@ struct IslandView: View {
         }
     }
 
+    private var icons: [LiquidIcon] {
+        guard island.panel == .choices || (island.panel == .none && island.wings == .rest) else { return [] }
+        return [
+            LiquidIcon(0, "mic", "Dictate", rest: .left) { app.dictation.begin() },
+            LiquidIcon(1, "doc.text", "Notes", rest: .behindCamera) { app.openLibrary(page: .notetaker) },
+            LiquidIcon(2, "macwindow", "Show app", rest: .behindCamera) { app.openLibrary(page: .home) },
+            LiquidIcon(3, "record.circle", "Notetaker", rest: .right) { app.notetaker.begin() },
+        ]
+    }
+
     // MARK: Beside the camera
 
     @ViewBuilder private var wings: some View {
         switch island.wings {
-        case .none: EmptyView()
-        case .rest:
-            Wings {
-                IslandChoice("mic", "Dictate", look: .glyph) { app.dictation.begin() }
-            } right: {
-                IslandChoice("record.circle", "Start notetaker", look: .glyph) { app.notetaker.begin() }
-            }
+        case .none, .rest: EmptyView()
         case .dictating:
             Wings { SoundBars(app.recorder.levels, look: .white) } right: {
                 IslandDot(.cancel) { app.dictation.cancel() }
@@ -47,33 +51,12 @@ struct IslandView: View {
 
     @ViewBuilder private var panel: some View {
         switch island.panel {
-        case .none: EmptyView()
-        case .choices: choices.transition(.veil)
-        case .talk: talk.transition(.veil)
+        case .none, .choices: EmptyView()
+        case .talk: IslandTalk(app: app).transition(.veil)
         case .hint(let key): Text("Press **\(key)** to finish and paste").textStyle(.detail, .island).padding(.top, Space.s).transition(.veil)
         case .words(let text), .notice(let text): line(text).transition(.veil)
-        case .card(.call(let call)): CallCard(call: call) { app.accept(call) }.transition(.veil)
-        case .card(.stopped): StoppedCard { app.notetaker.resume() }.transition(.veil)
-        case .card(.question(let question)): QuestionCard(question: question) { app.answer(question, isYes: $0) }.transition(.veil)
+        case .card(let card): IslandCard(app: app, card: card).padding(.top, Space.s).transition(.veil)
         }
-    }
-
-    private var choices: some View {
-        HStack(spacing: Space.s) {
-            IslandChoice("mic", "Dictate") { app.dictation.begin() }
-            IslandChoice("record.circle", "Notetaker") { app.notetaker.begin() }
-            IslandChoice("doc.text", "Notes") { app.openLibrary() }
-            IslandChoice.more { island.onMore() }
-        }
-        .padding(.top, Space.s)
-    }
-
-    private var talk: some View {
-        Group {
-            if app.meeting.turns.isEmpty { Text("Listening…").textStyle(.live, .islandSoft).frame(maxHeight: .infinity) }
-            else { Conversation(app.meeting.turns, voices: app.meeting.voices).padding(.leading, Space.l) }
-        }
-        .environment(\.colorScheme, .dark)
     }
 
     private func line(_ text: String) -> some View {

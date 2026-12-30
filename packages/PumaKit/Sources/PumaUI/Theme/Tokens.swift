@@ -20,6 +20,8 @@ public enum Space {
 public enum Opacity {
     public static let pressed = 0.7
     public static let quiet = 0.5
+    /// An icon that is not pointed at.
+    public static let resting = 0.68
     public static let scrim = 0.4
     public static let shine = 0.2
     public static let spinner = 0.3
@@ -27,7 +29,8 @@ public enum Opacity {
 
 public enum Motion {
     public static let appear = 0.18
-    public static let wait = 0.13
+    public static let wait = 0.08
+    public static let leave = 0.07
     public static let recolour = 0.3
     /// One run of the light over what is still being made.
     public static let shimmer = 1.8

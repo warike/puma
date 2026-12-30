@@ -17,7 +17,7 @@ public final class MacShortcuts: ShortcutKeys {
 
     private var sharesKeys: Bool { NSWorkspace.shared.runningApplications.contains { $0.localizedName.map(Self.dictationApps.contains) == true } }
 
-    public var names: ShortcutNames { ShortcutNames(dictate: fn == nil ? "Opt+D" : "fn", notetaker: sharesKeys ? "Opt+Shift+M" : "Opt+M") }
+    public var names: ShortcutNames { ShortcutNames(dictate: fn == nil ? "Opt+D" : "fn", notetaker: sharesKeys ? "Opt+Shift+M" : "Opt+M", isShared: sharesKeys) }
 
     public func bind(_ actions: ShortcutActions) {
         self.actions = actions

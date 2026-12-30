@@ -11,7 +11,7 @@ import SwiftUI
 
     /// `isStill`: the person asked for less motion, so it jumps.
     func move(to outline: LiquidOutline, isStill: Bool) {
-        spring.target = outline.vector
+        spring.aim(at: outline)
         if isStill { spring.jump() }
         guard !spring.isSettled, link == nil else { return }
         last = CACurrentMediaTime()
@@ -36,26 +36,28 @@ import SwiftUI
 /// The black shape at the top of the screen, and what is in it.
 public struct LiquidStage<Content: View>: View {
     private let outline: LiquidOutline
+    private let icons: [LiquidIcon]
     private let content: Content
     @State private var motion: LiquidMotion
     @Environment(\.accessibilityReduceMotion) private var isStill
 
-    public init(_ outline: LiquidOutline, @ViewBuilder content: () -> Content) {
+    /// `icons`: the same ones at rest and in the open row, so they travel. None while something else is shown.
+    public init(_ outline: LiquidOutline, icons: [LiquidIcon], @ViewBuilder content: () -> Content) {
         self.outline = outline
+        self.icons = icons
         self.content = content()
         // lint:allow state-init-call the first outline only; later ones arrive through onChange
         _motion = State(wrappedValue: LiquidMotion(outline))
     }
 
     public var body: some View {
-        let width = motion.spring.now[0], height = motion.spring.now[1]
+        let shape = LiquidShape(spring: motion.spring)
         ZStack(alignment: .top) {
-            LiquidShape(spring: motion.spring).fill(Palette.Island.fill)
-            content.frame(width: outline.width, height: outline.height, alignment: .top)
-                .frame(width: width, height: height, alignment: .top)
-                .clipShape(.rect(bottomLeadingRadius: outline.radius, bottomTrailingRadius: outline.radius))
+            shape.fill(Palette.Island.fill)
+            content.frame(width: outline.content, height: outline.depth, alignment: .top)
+            if !icons.isEmpty { LiquidIcons(icons: icons, spring: motion.spring).transition(.veil) }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).clipShape(shape)
         .onChange(of: outline) { motion.move(to: outline, isStill: isStill) }
         .onDisappear { motion.stop() }
     }
@@ -72,6 +74,6 @@ extension AnyTransition {
     @MainActor public static var veil: AnyTransition {
         let change = AnyTransition.modifier(active: Veil(isUp: false), identity: Veil(isUp: true))
         let come = Animation.easeOut(duration: Motion.appear).delay(Motion.wait)
-        return .asymmetric(insertion: change.animation(come), removal: change.animation(.easeOut(duration: Motion.appear)))
+        return .asymmetric(insertion: change.animation(come), removal: change.animation(.easeOut(duration: Motion.leave)))
     }
 }
