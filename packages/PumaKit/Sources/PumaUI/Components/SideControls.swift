@@ -1,10 +1,5 @@
 import SwiftUI
 
-extension AnyTransition {
-    /// The pill and what is beside it come and go as they are.
-    @MainActor public static var fade: AnyTransition { .opacity }
-}
-
 extension View {
     /// The pill eases into its new form when `value` changes.
     public func eases(with value: some Equatable) -> some View { animation(.easeOut(duration: Motion.appear), value: value) }
@@ -35,35 +30,46 @@ public struct SideMark: View {
 
 /// A button of the pill, with its name beside it while the pointer is on it, and its key in bold after the name.
 public struct SideButton: View {
-    private let symbol: String
-    private let name: Text
-    private let height: CGFloat
-    private let act: () -> Void
+    private let choice: SideChoice
     @Environment(\.showsAllTips) private var showsAll
     @State private var isPointed = false
 
     public init(_ symbol: String, _ name: LocalizedStringKey, key: String? = nil, height: CGFloat = Metrics.Side.width, act: @escaping () -> Void) {
-        self.symbol = symbol
-        self.name = key.map { .named(name, key: $0) } ?? Text(name)
-        self.height = height
-        self.act = act
+        choice = SideChoice(symbol, name, key: key, height: height, act: act)
     }
 
     public var body: some View {
-        Button(action: act) {
-            Image(systemName: symbol).font(Typeface.symbol(14)).foregroundStyle(Palette.Island.ink).frame(width: Metrics.Side.width, height: height)
-                .modifier(SideFill(radius: Metrics.Side.radius, isLit: isPointed)).contentShape(.rect(cornerRadius: Metrics.Side.radius))
+        SideKey(choice: choice, isLit: isPointed).onHover { isPointed = $0 }
+            .background(alignment: .leading) { if isPointed || showsAll { SideName(choice.name).arrives(.behind) } }
+    }
+}
+
+/// The round button itself.
+struct SideKey: View {
+    let choice: SideChoice
+    let isLit: Bool
+
+    var body: some View {
+        Button(action: choice.act) {
+            Image(systemName: choice.symbol).font(Typeface.symbol(14)).foregroundStyle(Palette.Island.ink).frame(width: Metrics.Side.width, height: choice.height)
+                .modifier(SideFill(radius: Metrics.Side.radius, isLit: isLit)).contentShape(.rect(cornerRadius: Metrics.Side.radius))
         }
-        .buttonStyle(.plain).onHover { isPointed = $0 }.accessibilityLabel(name)
-        .overlay(alignment: .leading) {
-            if isPointed || showsAll {
-                HStack(spacing: Metrics.Side.gap) {
-                    Color.clear.frame(width: Metrics.Side.width)
-                    SideLabel(name)
-                }
-                .fixedSize().allowsHitTesting(false)
-            }
+        .buttonStyle(.plain).accessibilityLabel(choice.name)
+    }
+}
+
+/// The name beside a button, behind it so that it can come out from under it.
+struct SideName: View {
+    let name: Text
+
+    init(_ name: Text) { self.name = name }
+
+    var body: some View {
+        HStack(spacing: Metrics.Side.gap) {
+            Color.clear.frame(width: Metrics.Side.width)
+            SideLabel(name)
         }
+        .fixedSize().allowsHitTesting(false)
     }
 }
 

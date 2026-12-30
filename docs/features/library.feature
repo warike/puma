@@ -22,3 +22,18 @@ Feature: The main window
   Scenario: Settings
     Then the person can choose the microphone, languages, theme, live text and who writes summaries
     And there is always at least one language
+
+  Scenario: Opening Settings
+    When the person opens Settings, or the sheet to name the voices of a note
+    Then the window dims and the sheet rises into place with a small swing
+    And closing it is at once
+
+  Scenario: Changing page
+    When the person goes from Home to Notetaker, between the pages of Settings, or between the tabs of a note
+    Then the highlight slides to the chosen row or tab
+    And the page comes in out of a short blur, the way the notch's cards do
+    And answers, tips, the jump to the bottom and the list of names come in the same way and go at once
+
+  Scenario: Less motion
+    Given the person asked macOS to reduce motion
+    Then every sheet, page, card and highlight only fades or jumps to its place

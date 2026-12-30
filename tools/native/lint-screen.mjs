@@ -76,6 +76,8 @@ function checkFeatureCall(call, report) {
   if (name === 'withAnimation' && args.length > 0) report(node, 'raw-motion', 'withAnimation with a curve');
   if (name === 'transition' && [...descendants(childOfType(call, 'call_suffix'))].some((inner) => inner.type === 'prefix_expression'
       && TRANSITIONS.has(inner.namedChildren.at(-1)?.text))) report(node, 'raw-motion', 'a transition of SwiftUI');
+  // Even a named one would skip Reduce Motion: what comes and goes on a screen does it through `arrives`.
+  else if (name === 'transition' && receiver) report(node, 'raw-motion', 'a transition: use arrives(_:)');
   if (CONTROLS.has(name) && !receiver && !isInside(call, MENUS)) report(node, 'raw-control', name);
   if (name === 'help' && receiver) report(node, 'raw-control', 'help: a tip is a Tip');
   for (const { label, value } of args) {

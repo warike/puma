@@ -9,10 +9,10 @@ struct SideView: View {
 
     var body: some View {
         HStack(spacing: Space.xs) {
-            if case .card(let card) = island.panel { SideCard(size: SideLayout.size(of: card)) { IslandCard(app: app, card: card) }.transition(.veil) }
+            if case .card(let card) = island.panel { SideCard(size: SideLayout.size(of: card)) { IslandCard(app: app, card: card) }.arrives(.veil) }
             else {
-                pill.transition(.fade)
-                beside.transition(.fade)
+                pill.arrives(.fade)
+                beside.arrives(.fade)
             }
         }
         .padding(.leading, Metrics.Side.margin).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -25,7 +25,7 @@ struct SideView: View {
 
     @ViewBuilder private var pill: some View {
         switch island.wings {
-        case .none, .rest: if island.panel == .choices { choices } else { SideMark() }
+        case .none, .rest: choices
         case .dictating:
             SideCapsule(height: Metrics.Side.recording) {
                 IslandDot(.cancel, size: Metrics.Side.dot) { app.dictation.cancel() }
@@ -45,11 +45,11 @@ struct SideView: View {
     }
 
     private var choices: some View {
-        VStack(spacing: Metrics.Side.gap) {
-            SideButton("mic.fill", "Dictate", key: app.shortcuts.dictate, height: Metrics.Side.microphone) { app.dictation.begin() }
-            SideButton("record.circle", "Start Notetaker", key: app.shortcuts.notetaker) { app.notetaker.begin() }
-            SideButton("note.text", "Notes") { app.openLibrary(page: .notetaker) }
-        }
+        SideChoices(isOpen: island.panel == .choices, [
+            SideChoice("mic.fill", "Dictate", key: app.shortcuts.dictate, height: Metrics.Side.microphone) { app.dictation.begin() },
+            SideChoice("record.circle", "Start Notetaker", key: app.shortcuts.notetaker) { app.notetaker.begin() },
+            SideChoice("note.text", "Notes") { app.openLibrary(page: .notetaker) },
+        ])
     }
 
     @ViewBuilder private var beside: some View {

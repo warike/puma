@@ -199,7 +199,7 @@ public struct TabTitle<Mark: View>: View {
                 Text(title).textStyle(.rowStrong, isSelected ? .ink : .soft).shimmer(isWorking)
             }
             .padding(.bottom, Space.m)
-            .overlay(alignment: .bottom) { Rectangle().fill(isSelected ? Palette.ink : .clear).frame(height: Metrics.focusLine) }
+            .overlay(alignment: .bottom) { if isSelected { SelectionMark(look: .line) } }
         }
         .buttonStyle(.words()).accessibilityAddTraits(isSelected ? .isSelected : [])
     }

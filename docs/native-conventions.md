@@ -46,7 +46,7 @@ A screen is a file in `PumaUI/Features`. It puts components together and calls m
 | `screen-view` | A file holds one view, named as the file and not private. It holds no other views: a container is a component. Only it builds a view, in its body, properties and functions. A part that draws goes to `Components`; a part of the page that needs a model is a file of its own |
 | `screen-part` | No modifier, shape, style, layout, protocol or `typealias`, an `extension` only of a type in the same file, and no name in backticks. Also in `App/Shell` |
 | `raw-shape` | No shape, path, `Canvas`, picture, gradient, material, `Font`, `CGFloat`, `EdgeInsets`, `GeometryReader` or `AttributedString` |
-| `raw-motion` | No curve, `.animation`, `withAnimation(curve)` or transition of SwiftUI; motion comes from `Components` |
+| `raw-motion` | No curve, `.animation`, `withAnimation(curve)` or `.transition`, not even a named one; what comes and goes does it through `arrives(_:)` from `Components` |
 | `raw-control` | No `Toggle`, `Picker`, `Slider`, `Menu`, `Label` or other system control, and no `.help`; menus may hold them |
 | `raw-scroll-view` | No `ScrollView`, `ScrollViewReader`, `List` or `Form`: a page that scrolls is a `PageScroll`, and `PageScroll(scrollsTo:)` brings a part to the middle |
 | `raw-section-header` | No text takes a style of a title or a header (`.pageTitle`, `.sheetTitle`, `.noteTitle`, `.heading`, `.readingTitle`, `.brand`, `.caps`): it is a `Title` or a `SectionHeader`. Text with a style of the body stays |

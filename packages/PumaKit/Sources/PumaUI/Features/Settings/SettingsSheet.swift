@@ -19,16 +19,20 @@ struct SettingsSheet: View {
         HStack(spacing: 0) {
             SpreadColumn(alignment: .leading, spacing: Space.xs) {
                 SectionHeader("Settings").padding(.leading, Space.m).padding(.vertical, Space.m)
-                ForEach(LibraryModel.Settings.allCases) { item in SideRow(title(item), symbol: symbol(item), isSelected: page == item) { library.settings = item } }
+                SelectionGroup(page) {
+                    ForEach(LibraryModel.Settings.allCases) { item in SideRow(title(item), symbol: symbol(item), isSelected: page == item) { library.settings = item } }
+                }
             } bottom: {
                 Text("Puma \(app.version)").textStyle(.small, .faint).padding(Space.m)
             }
             .padding(Space.s).frame(width: Metrics.settingsSidebar).pane(.side)
             Hairline(.down)
             PageScroll {
-                VStack(alignment: .leading, spacing: Space.xl) {
-                    Title(title(page), .sheet)
-                    VStack(spacing: 0) { rows }.padding(.horizontal, Space.l).padding(.vertical, Space.xs).surface(.side)
+                PageSwitch(page) {
+                    VStack(alignment: .leading, spacing: Space.xl) {
+                        Title(title(page), .sheet)
+                        VStack(spacing: 0) { rows }.padding(.horizontal, Space.l).padding(.vertical, Space.xs).surface(.side)
+                    }
                 }
                 .padding(Metrics.largeControl)
             }

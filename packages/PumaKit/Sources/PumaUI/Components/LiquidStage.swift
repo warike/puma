@@ -55,25 +55,10 @@ public struct LiquidStage<Content: View>: View {
         ZStack(alignment: .top) {
             shape.fill(Palette.Island.fill)
             content.frame(width: outline.content, height: outline.depth, alignment: .top)
-            if !icons.isEmpty { LiquidIcons(icons: icons, spring: motion.spring).transition(.veil) }
+            if !icons.isEmpty { LiquidIcons(icons: icons, spring: motion.spring).arrives(.veil) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).clipShape(shape)
         .onChange(of: outline) { motion.move(to: outline, isStill: isStill) }
         .onDisappear { motion.stop() }
-    }
-}
-
-/// A form of the island comes out of the blur, and goes back into it.
-struct Veil: ViewModifier {
-    let isUp: Bool
-
-    func body(content: Content) -> some View { content.opacity(isUp ? 1 : 0).blur(radius: isUp ? 0 : Space.xs).offset(y: isUp ? 0 : -Space.xs) }
-}
-
-extension AnyTransition {
-    @MainActor public static var veil: AnyTransition {
-        let change = AnyTransition.modifier(active: Veil(isUp: false), identity: Veil(isUp: true))
-        let come = Animation.easeOut(duration: Motion.appear).delay(Motion.wait)
-        return .asymmetric(insertion: change.animation(come), removal: change.animation(.easeOut(duration: Motion.leave)))
     }
 }

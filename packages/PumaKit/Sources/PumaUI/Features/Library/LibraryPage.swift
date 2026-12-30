@@ -19,11 +19,10 @@ struct LibraryPage: View {
                 .padding(.horizontal, Space.m).frame(height: Metrics.titleBar).zIndex(1)
                 HStack(spacing: 0) {
                     sidebar.frame(width: Metrics.sidebar)
-                    page.frame(maxWidth: .infinity, maxHeight: .infinity).surface(.page, radius: Metrics.pageRadius).padding([.trailing, .bottom], Space.s)
+                    PageSwitch(library.page) { page }.frame(maxWidth: .infinity, maxHeight: .infinity).surface(.page, radius: Metrics.pageRadius).padding([.trailing, .bottom], Space.s)
                 }
             }
-            if library.settings != nil {
-                Scrim { library.settings = nil }
+            SheetLayer(isShown: library.settings != nil) { library.settings = nil } sheet: {
                 SettingsLayer(app: app).padding(.horizontal, Metrics.bar).padding(.vertical, Space.xxl)
             }
         }
@@ -44,8 +43,10 @@ struct LibraryPage: View {
                 Title("Puma", .app)
             }
             .padding(.leading, Space.m).padding(.top, Space.s).padding(.bottom, Space.l)
-            SideRow("Home", symbol: "square.grid.2x2", isSelected: library.page == .home) { library.page = .home }
-            SideRow("Notetaker", symbol: "record.circle", isSelected: library.page == .notetaker) { library.page = .notetaker }
+            SelectionGroup(library.page) {
+                SideRow("Home", symbol: "square.grid.2x2", isSelected: library.page == .home) { library.page = .home }
+                SideRow("Notetaker", symbol: "record.circle", isSelected: library.page == .notetaker) { library.page = .notetaker }
+            }
         } bottom: {
             Hairline().padding(.vertical, Space.s)
             SideRow("Settings", symbol: "gearshape") { library.settings = .general }

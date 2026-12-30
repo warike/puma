@@ -1,0 +1,87 @@
+import SwiftUI
+
+/// A sheet over a page: the page dims and the sheet rises into place; both go at once. A click beside the sheet closes
+/// it when `close` is given.
+public struct SheetLayer<Sheet: View>: View {
+    private let isShown: Bool
+    private let close: (() -> Void)?
+    private let sheet: Sheet
+
+    public init(isShown: Bool, close: (() -> Void)? = nil, @ViewBuilder sheet: () -> Sheet) {
+        self.isShown = isShown
+        self.close = close
+        self.sheet = sheet()
+    }
+
+    public var body: some View {
+        ZStack {
+            if isShown {
+                Scrim(close: close).arrives(.fade)
+                sheet.arrives(.rise)
+            }
+        }
+    }
+}
+
+/// One place that shows one page at a time: the next comes in with the veil, the last goes at once.
+public struct PageSwitch<Page: Hashable, Content: View>: View {
+    private let page: Page
+    private let content: Content
+
+    public init(_ page: Page, @ViewBuilder content: () -> Content) {
+        self.page = page
+        self.content = content()
+    }
+
+    public var body: some View {
+        ZStack { content.id(page).arrives(.veil) }
+    }
+}
+
+/// Rows of which one is chosen, such as the column at the side or the tabs of a note. When the choice changes, its
+/// mark slides to the new row instead of jumping there.
+public struct SelectionGroup<Choice: Equatable, Content: View>: View {
+    private let choice: Choice
+    private let content: Content
+    @Namespace private var space
+    @Environment(\.accessibilityReduceMotion) private var isStill
+
+    public init(_ choice: Choice, @ViewBuilder content: () -> Content) {
+        self.choice = choice
+        self.content = content()
+    }
+
+    public var body: some View {
+        content.environment(\.selectionSpace, space).animation(Motion.slide(isStill: isStill), value: choice)
+    }
+}
+
+/// What marks the chosen row: a lit ground, or a line under a tab. In a `SelectionGroup` it is one mark that moves.
+struct SelectionMark: View {
+    enum Look { case ground, line }
+    let look: Look
+    @Environment(\.selectionSpace) private var space
+
+    var body: some View {
+        if let space { mark.matchedGeometryEffect(id: Self.mark, in: space) } else { mark }
+    }
+
+    @ViewBuilder private var mark: some View {
+        switch look {
+        case .ground: RoundedRectangle(cornerRadius: Metrics.rowRadius).fill(Palette.edge)
+        case .line: Rectangle().fill(Palette.ink).frame(height: Metrics.focusLine)
+        }
+    }
+
+    private static let mark = "selection"
+}
+
+// A key by hand, not `@Entry`: its macro comes with Xcode only, and the app also builds with the Command Line Tools.
+private struct SelectionSpace: EnvironmentKey { static let defaultValue: Namespace.ID? = nil }
+
+extension EnvironmentValues {
+    var selectionSpace: Namespace.ID? {
+        get { self[SelectionSpace.self] }
+        set { self[SelectionSpace.self] = newValue }
+    }
+}
