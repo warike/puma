@@ -34,12 +34,12 @@ struct IslandView: View {
         switch island.wings {
         case .none, .rest: EmptyView()
         case .dictating:
-            Wings { SoundBars(app.recorder.levels, look: .white) } right: {
+            Wings { SoundBars(app.recorder.levels, look: .dictating) } right: {
                 IslandDot(.cancel) { app.dictation.cancel() }
                 IslandDot(.finish) { app.dictation.finish() }
             }
         case .noting:
-            Wings { SoundBars(app.recorder.levels.suffix(7), look: .green).onTapGesture { app.openMeeting() } } right: {
+            Wings { SoundBars(app.recorder.levels.suffix(7), look: .noting).onTapGesture { app.openMeeting() } } right: {
                 IslandDot(.stop) { app.notetaker.stop() }
                 IslandDot(.open) { app.openMeeting() }
             }
@@ -53,7 +53,7 @@ struct IslandView: View {
         switch island.panel {
         case .none, .choices: EmptyView()
         case .talk: IslandTalk(app: app).transition(.veil)
-        case .hint(let key): Text("Press **\(key)** to finish and paste").textStyle(.detail, .island).padding(.top, Space.s).transition(.veil)
+        case .hint(let key): Text.finishHint(key: key).textStyle(.detail, .island).padding(.top, Space.s).transition(.veil)
         case .words(let text), .notice(let text): line(text).transition(.veil)
         case .card(let card): IslandCard(app: app, card: card).padding(.top, Space.s).transition(.veil)
         }
@@ -64,17 +64,3 @@ struct IslandView: View {
     }
 }
 
-/// Two sides with the camera between them.
-private struct Wings<Left: View, Right: View>: View {
-    @ViewBuilder let left: Left
-    @ViewBuilder let right: Right
-
-    var body: some View {
-        HStack(spacing: 0) {
-            HStack(spacing: Space.s) { left }.frame(width: Metrics.Island.wing)
-            Spacer(minLength: 0)
-            HStack(spacing: Space.s) { right }.frame(width: Metrics.Island.wing)
-        }
-        .transition(.veil)
-    }
-}

@@ -53,8 +53,6 @@ A screen is a file in `PumaUI/Features`. It puts components together and calls m
 
 `raw-look` also finds effects, the styles of system controls, an opacity other than 0 or 1, `.environment` of a look and an `.overlay` of anything but a view. `raw-color` also finds the name `Color` and `.red`, `.primary` and the like. `raw-markdown` finds `**` in a string.
 
-`HELD` in `tools/native/lint-screen.mjs` holds back, for now, what files that another branch changes still break. It counts each exactly, so a row goes as soon as its file is fixed. Add nothing to it.
-
 ## One place for each thing
 
 `npm run copies` fails on 50 equal tokens anywhere in the Swift code. These find what it cannot.

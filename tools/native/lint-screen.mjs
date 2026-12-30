@@ -125,28 +125,6 @@ export function checkFeatureTypes(tree, path, report, { isFeature }) {
   }
 }
 
-const FEATURES = 'packages/PumaKit/Sources/PumaUI/Features';
-
-/**
- * TEMPORARY. Findings held back in files that another branch is changing, so the two do not collide. Each row counts the
- * findings of a rule in a file exactly: one more or one less fails, so the row goes as soon as the file is fixed. Add
- * nothing here; fix the screen instead.
- */
-export const HELD = {
-  [`${FEATURES}/Island/IslandCards.swift`]: { 'screen-view': 3 },
-  [`${FEATURES}/Island/IslandLayout.swift`]: { 'screen-size': 8 },
-  [`${FEATURES}/Island/IslandView.swift`]: { 'raw-color': 2, 'raw-markdown': 1, 'raw-look': 1, 'screen-view': 3 },
-  [`${FEATURES}/Settings/SettingsSheet.swift`]: { 'raw-control': 1 },
-};
-
-/** The findings that stand, and one more for each row of `held` that does not count what it holds back. */
-export function holdBack(findings, held = HELD) {
-  const count = (path, rule) => findings.filter((finding) => finding.path === path && finding.rule === rule).length;
-  const stale = Object.entries(held).flatMap(([path, rules]) => Object.entries(rules).filter(([rule, expected]) => count(path, rule) !== expected)
-    .map(([rule, expected]) => ({ path, line: 1, rule: 'held', message: `HELD in lint-screen.mjs holds back ${expected} ${rule}, and there are ${count(path, rule)}; change the row` })));
-  return [...findings.filter(({ path, rule }) => !held[path]?.[rule]), ...stale];
-}
-
 function enclosingType(node) {
   for (let current = node.parent; current; current = current.parent) {
     if (current.type === 'class_declaration') return lastName(current.childForFieldName('name'));

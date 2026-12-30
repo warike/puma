@@ -3,13 +3,11 @@ import Foundation
 /// How large the parts at the side are, and where they take a click. Points are measured from the edge of the window that
 /// is at the side of the screen, and from its middle, down.
 enum SideLayout {
-    static let talk = CGSize(width: 340, height: 250)
-
     static func size(of card: IslandModel.Card) -> CGSize {
         switch card {
-        case .call: CGSize(width: 404, height: 76)
-        case .stopped: CGSize(width: 330, height: 78)
-        case .question: CGSize(width: 372, height: 126)
+        case .call: Metrics.Side.callCard
+        case .stopped: Metrics.Side.stoppedCard
+        case .question: Metrics.Side.questionCard
         }
     }
 
@@ -17,7 +15,7 @@ enum SideLayout {
     static func areas(wings: IslandModel.Wings, panel: IslandModel.Panel) -> [CGRect] {
         if case .card(let card) = panel { return [area(size(of: card), from: Metrics.Side.margin)] }
         let pill = area(pill(wings: wings, panel: panel), from: Metrics.Side.margin)
-        return panel == .talk ? [pill, area(talk, from: pill.maxX + Space.xs)] : [pill]
+        return panel == .talk ? [pill, area(Metrics.Side.talk, from: pill.maxX + Space.xs)] : [pill]
     }
 
     private static func pill(wings: IslandModel.Wings, panel: IslandModel.Panel) -> CGSize {

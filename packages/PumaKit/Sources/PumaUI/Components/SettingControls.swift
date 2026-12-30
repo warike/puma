@@ -35,3 +35,30 @@ public struct SettingSwitch: View {
 
     public var body: some View { Toggle(name, isOn: $isOn).toggleStyle(.switch).labelsHidden() }
 }
+
+/// Several of many, ticked in a menu at the end of a row in Settings.
+public struct TickMenu<Item: Identifiable>: View {
+    private let name: String
+    private let items: [Item]
+    private let title: (Item) -> String
+    private let isOn: (Item) -> Bool
+    private let toggle: @MainActor (Item) -> Void
+
+    /// `title`: what a row says. `isOn`: whether it is ticked. `toggle`: ticks it, or takes the tick away.
+    public init(_ name: String, items: [Item], title: @escaping (Item) -> String, isOn: @escaping (Item) -> Bool,
+                toggle: @escaping @MainActor (Item) -> Void) {
+        self.name = name
+        self.items = items
+        self.title = title
+        self.isOn = isOn
+        self.toggle = toggle
+    }
+
+    public var body: some View {
+        Menu(name) {
+            ForEach(items) { item in
+                Toggle(title(item), isOn: .isMember(isOn(item)) { toggle(item) })
+            }
+        }
+    }
+}

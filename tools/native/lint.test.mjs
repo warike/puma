@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import * as arch from './lint-arch.mjs';
-import { holdBack } from './lint-screen.mjs';
 import * as ui from './lint-ui.mjs';
 
 const KIT = 'packages/PumaKit/Sources';
@@ -128,14 +127,6 @@ for (const [rule, path, bad, good] of SPELLINGS) {
 
 test('a waived value still counts in a component', async () => {
   assert.deepEqual(await ui.lintFile(view('// lint:allow fixed-size the control needs it\n    Text("a").frame(width: 40)'), COMPONENT), []);
-});
-
-test('a held back finding counts exactly, so the row goes once the file is fixed', () => {
-  const finding = { path: SCREEN, line: 3, rule: 'raw-look', message: '' }, held = { [SCREEN]: { 'raw-look': 1 } };
-  assert.deepEqual(holdBack([finding], held), []);
-  assert.deepEqual(holdBack([finding, finding], held).map(({ rule }) => rule), ['held']);
-  assert.deepEqual(holdBack([], held).map(({ rule }) => rule), ['held']);
-  assert.deepEqual(holdBack([{ ...finding, rule: 'raw-color' }], held).map(({ rule }) => rule), ['raw-color', 'held']);
 });
 
 test('every rule has fixtures', () => assert.deepEqual(Object.keys(FIXTURES).sort(), Object.keys(ui.RULES).sort()));

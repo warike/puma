@@ -1,5 +1,15 @@
 import SwiftUI
 
+extension AnyTransition {
+    /// The pill and what is beside it come and go as they are.
+    @MainActor public static var fade: AnyTransition { .opacity }
+}
+
+extension View {
+    /// The pill eases into its new form when `value` changes.
+    public func eases(with value: some Equatable) -> some View { animation(.easeOut(duration: Motion.appear), value: value) }
+}
+
 /// The black, outlined shape of everything at the side of the screen.
 private struct SideFill: ViewModifier {
     let radius: CGFloat
@@ -23,18 +33,18 @@ public struct SideMark: View {
     }
 }
 
-/// A button of the pill, with its name beside it while the pointer is on it. `name` may be markdown.
+/// A button of the pill, with its name beside it while the pointer is on it, and its key in bold after the name.
 public struct SideButton: View {
     private let symbol: String
-    private let name: LocalizedStringKey
+    private let name: Text
     private let height: CGFloat
     private let act: () -> Void
     @Environment(\.showsAllTips) private var showsAll
     @State private var isPointed = false
 
-    public init(_ symbol: String, _ name: LocalizedStringKey, height: CGFloat = Metrics.Side.width, act: @escaping () -> Void) {
+    public init(_ symbol: String, _ name: LocalizedStringKey, key: String? = nil, height: CGFloat = Metrics.Side.width, act: @escaping () -> Void) {
         self.symbol = symbol
-        self.name = name
+        self.name = key.map { .named(name, key: $0) } ?? Text(name)
         self.height = height
         self.act = act
     }
@@ -44,7 +54,7 @@ public struct SideButton: View {
             Image(systemName: symbol).font(Typeface.symbol(14)).foregroundStyle(Palette.Island.ink).frame(width: Metrics.Side.width, height: height)
                 .modifier(SideFill(radius: Metrics.Side.radius, isLit: isPointed)).contentShape(.rect(cornerRadius: Metrics.Side.radius))
         }
-        .buttonStyle(.plain).onHover { isPointed = $0 }.accessibilityLabel(Text(name))
+        .buttonStyle(.plain).onHover { isPointed = $0 }.accessibilityLabel(name)
         .overlay(alignment: .leading) {
             if isPointed || showsAll {
                 HStack(spacing: Space.xs) {
@@ -77,6 +87,7 @@ public struct SideLabel: View {
     private let text: Text
 
     public init(_ text: LocalizedStringKey) { self.text = Text(text) }
+    public init(_ text: Text) { self.text = text }
     public init(words: String) { text = Text(verbatim: words) }
 
     public var body: some View {

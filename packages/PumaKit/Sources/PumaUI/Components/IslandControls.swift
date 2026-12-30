@@ -100,3 +100,23 @@ public struct TimeLeft: View {
             .animation(.linear(duration: seconds), value: isOver).onAppear { isOver = true }.accessibilityHidden(true)
     }
 }
+
+/// Two sides with the camera between them.
+public struct Wings<Left: View, Right: View>: View {
+    private let left: Left
+    private let right: Right
+
+    public init(@ViewBuilder left: () -> Left, @ViewBuilder right: () -> Right) {
+        self.left = left()
+        self.right = right()
+    }
+
+    public var body: some View {
+        HStack(spacing: 0) {
+            HStack(spacing: Space.s) { left }.frame(width: Metrics.Island.wing)
+            Spacer(minLength: 0)
+            HStack(spacing: Space.s) { right }.frame(width: Metrics.Island.wing)
+        }
+        .transition(.veil)
+    }
+}

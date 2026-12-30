@@ -70,12 +70,8 @@ struct SettingsSheet: View {
             ChoicePicker("Microphone", selection: $preferences.microphone, choices: [(nil, "Same as macOS")] + app.microphones.map { ($0.id, $0.name) })
         }
         SettingRow("My languages", about: preferences.languages.map(Language.name(of:)).joined(separator: " · ")) {
-            Menu("Change") {
-                ForEach(Language.all) { language in
-                    Toggle(language.name, isOn: .isMember(preferences.languages.contains(language.code)) { preferences.toggle(language: language.code) })
-                }
-            }
-            .settingWidth()
+            TickMenu("Change", items: Language.all, title: \.name, isOn: { preferences.languages.contains($0.code) }) { preferences.toggle(language: $0.code) }
+                .settingWidth()
         }
         SettingRow("Controls", about: preferences.place == .side ? "A pill at the side. Drag it to where you want it" : "In the black around the camera") {
             ChoicePicker("Controls", selection: $preferences.place, choices: [(.side, "Side of the screen"), (.notch, "Notch")])

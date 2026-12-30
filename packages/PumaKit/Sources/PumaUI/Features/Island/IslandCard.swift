@@ -1,0 +1,27 @@
+import PumaCore
+import SwiftUI
+
+/// An offer or a question, wherever it floats.
+struct IslandCard: View {
+    let app: AppModel
+    let card: IslandModel.Card
+
+    var body: some View {
+        switch card {
+        case .call(let call):
+            CallCard(title: call.title, when: call.when, action: call.link == nil ? "Start Notetaker" : "Join and Take Notes") { app.accept(call) }
+        case .stopped: StoppedCard(seconds: IslandModel.secondsToResume) { app.notetaker.resume() }
+        case .question(let question):
+            let words = Self.words(of: question)
+            QuestionCard(title: words.title, about: words.about, no: words.no, yes: words.yes) { app.answer(question, isYes: $0) }
+        }
+    }
+
+    private static func words(of question: IslandModel.Question) -> (title: String, about: String, no: String, yes: String) {
+        switch question {
+        case .keep: ("Started by mistake?", "Only a few words were captured.", "Discard", "Keep")
+        case .add(let code):
+            ("Speaking \(Language.name(of: code))?", "Add it, so it is always written down right.", "Not now", "Add \(Language.name(of: code))")
+        }
+    }
+}
