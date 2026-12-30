@@ -109,6 +109,11 @@ import SwiftUI
     // MARK: The menu
 
     private func showMenu() {
+        menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+        look()
+    }
+
+    var menu: NSMenu {
         let menu = NSMenu()
         let title: NSMenuItem = NSMenuItem.sectionHeader(title: "Languages you speak")
         menu.addItem(title)
@@ -116,9 +121,8 @@ import SwiftUI
         menu.addItem(NSMenuItem.separator())
         menu.addItem(ActItem("Open Puma") { [app] in app.openLibrary() })
         menu.addItem(ActItem("Settings…") { [app] in app.openLibrary(settings: .general) })
-        menu.addItem(ActItem("Quit Puma") { NSApp.terminate(nil) })
-        menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
-        look()
+        menu.addItem(withTitle: "Quit Puma", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
+        return menu
     }
 
     private func item(for language: Language) -> ActItem {

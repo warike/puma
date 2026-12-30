@@ -8,7 +8,7 @@ import Testing
 /// stops the tests; the last line that was printed names it.
 @MainActor @Suite(.serialized) struct ButtonTests {
     enum Place: String, CaseIterable, Sendable {
-        case home, notetaker, emptyNotetaker, noAccount, writtenNote, noteWithoutSummary, recording, finishing
+        case home, notetaker, pointedNote, emptyNotetaker, noAccount, writtenNote, noteWithoutSummary, recording, finishing
         case sideChoices, notchChoices, sideDictating, notchDictating, sideNoting, notchNoting, call, meetingSoon, stopped, keep, language
     }
 
@@ -31,6 +31,18 @@ import Testing
             stage.leave()
         }
         #expect(!here.isEmpty)
+        if place == .pointedNote { #expect(here.isSuperset(of: ["Open", "Copy transcript", "Move to Trash", "Write the summary"].map { Button(name: $0, number: 0) })) }
+    }
+
+    /// Quit, Hide and the like belong to macOS. The rest is Puma's.
+    @Test func everyItemOfTheMenusCanBeChosen() async {
+        let bench = await Bench(), shell = AppShell(app: bench.app, isUnseen: true)
+        let items = (MainMenu.make(app: bench.app).items.compactMap(\.submenu) + [shell.islandMenu]).flatMap(\.items).filter { $0 is ActItem }
+        #expect(items.count > Language.all.count)
+        for item in items {
+            print("menu: \(item.title)")
+            #expect(item.action.map { NSApplication.shared.sendAction($0, to: item.target, from: item) } == true)
+        }
     }
 
     @Test func aSearchOpensTakesTextAndCloses() async {
@@ -60,7 +72,7 @@ struct Button: Hashable {
     init(_ place: ButtonTests.Place) async {
         self.place = place
         bench = await Bench(notes: place == .emptyNotetaker ? [] : Self.notes)
-        shell = AppShell(app: bench.app, isUnseen: true)
+        shell = AppShell(app: bench.app, isUnseen: true, laysMenusOpen: true)
         // SwiftUI names its buttons only while an app that reads the screen asks for it.
         _ = NSApplication.shared.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: true as NSNumber, with: "AXEnhancedUserInterface" as NSString)
         await enter()
@@ -85,6 +97,9 @@ struct Button: Hashable {
             bench.calendar.show([MeetingEvent(id: "a", title: "Planning", start: soon, end: soon.addingTimeInterval(1_800), guests: ["Clara Weber"], link: URL(string: "https://example.com"))])
             app.openLibrary(page: .notetaker)
         case .emptyNotetaker: app.openLibrary(page: .notetaker)
+        case .pointedNote:
+            app.openLibrary(page: .notetaker)
+            app.library.pointed = app.library.meetings.first { $0.summary == nil }?.id
         case .noAccount:
             bench.calendar.show([], hasAccount: false)
             app.openLibrary(page: .notetaker)

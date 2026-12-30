@@ -8,3 +8,4 @@ Read [docs/folder-structure.md](docs/folder-structure.md) before adding a file, 
 - A rule that a machine can check gets a linter, with a form it finds and a form it lets through.
 - Run `make check` before you push. After a change to the interface also run `make walk` and look at the pictures in `build/walk/`. `make pictures` does the same and renews the README's.
 - `make walk` shows nothing on the screen. Never test with windows, sound or keys that reach the person at the Mac.
+- A new page, or a new state of one, goes into `Place` in `ButtonTests`: the test presses every button there. Nothing a person can press may stop the app.

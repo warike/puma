@@ -126,8 +126,7 @@ public struct MoreMenu<Items: View>: View {
     public init(@ViewBuilder items: () -> Items) { self.items = items() }
 
     public var body: some View {
-        Menu { items } label: { Image(systemName: "ellipsis").font(Typeface.symbol(14, .semibold)) }
+        OpenableMenu(title: "More") { items } label: { Image(systemName: "ellipsis").font(Typeface.symbol(14, .semibold)) }
             .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: Metrics.control, height: Metrics.control)
-            .accessibilityLabel("More")
     }
 }

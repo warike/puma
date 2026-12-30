@@ -11,6 +11,7 @@ public struct ChoicePicker<Value: Hashable & Sendable>: View {
     private let name: String
     @Binding private var selection: Value
     private let choices: [Choice]
+    @Environment(\.laysMenusOpen) private var isOpen
 
     public init(_ name: String, selection: Binding<Value>, choices: [(Value, String)]) {
         self.name = name
@@ -18,8 +19,9 @@ public struct ChoicePicker<Value: Hashable & Sendable>: View {
         self.choices = choices.map { Choice(id: $0.0, name: $0.1) }
     }
 
-    public var body: some View {
-        Picker(name, selection: $selection) { ForEach(choices) { Text($0.name).tag($0.id) } }.labelsHidden().settingWidth()
+    @ViewBuilder public var body: some View {
+        let picker = Picker(name, selection: $selection) { ForEach(choices) { Text($0.name).tag($0.id) } }.labelsHidden()
+        if isOpen { picker.pickerStyle(.radioGroup) } else { picker.settingWidth() }
     }
 }
 
@@ -55,10 +57,10 @@ public struct TickMenu<Item: Identifiable>: View {
     }
 
     public var body: some View {
-        Menu(name) {
+        OpenableMenu(title: name) {
             ForEach(items) { item in
                 Toggle(title(item), isOn: .isMember(isOn(item)) { toggle(item) })
             }
-        }
+        } label: { Text(name) }
     }
 }
