@@ -1,6 +1,9 @@
 # `make help` lists every target.
 KIT := packages/PumaKit
 STRICT := -Xswiftc -warnings-as-errors -Xswiftc -Xfrontend -Xswiftc -warn-long-function-bodies=300 -Xswiftc -Xfrontend -Xswiftc -warn-long-expression-type-checking=300
+# Only the Command Line Tools: Swift Testing is there, but not where swift test looks.
+CLT := /Library/Developer/CommandLineTools/Library/Developer
+TESTING := $(if $(shell xcodebuild -version 2>/dev/null),,-Xswiftc -F$(CLT)/Frameworks -Xlinker -rpath -Xlinker $(CLT)/Frameworks -Xlinker -rpath -Xlinker $(CLT)/usr/lib)
 
 .PHONY: help install library build run lint test-lint lint-swift test walk pictures check
 help: ## This list
@@ -28,7 +31,7 @@ lint-swift: library ## Compile with every warning an error, and a limit on slow 
 	swift build --quiet --package-path $(KIT) --scratch-path build/strict $(STRICT)
 
 test: library ## Run the Swift tests
-	swift test --quiet --package-path $(KIT)
+	swift test --quiet --package-path $(KIT) $(TESTING)
 
 walk: ## Walk through the real app, unseen, with spoken voices. Four minutes, on a Mac
 	bash tools/native/app.sh check
