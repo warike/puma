@@ -1,0 +1,11 @@
+node_modules/
+build/
+.build/
+.swiftpm/
+vendor/
+.env
+.env.*
+.DS_Store
+xcuserdata/
+.claude/worktrees/
+.claude/settings.local.json
