@@ -5,6 +5,8 @@ import PumaCore
 /// Records and listens, for a dictation as for a meeting. The one owner of whether something is being recorded.
 @MainActor @Observable public final class Recorder {
     public enum Mode: Sendable { case idle, dictating, noting, finishing }
+    /// What is recorded.
+    public enum Kind: Sendable { case dictating, noting }
 
     /// What came out of a recording.
     public struct Recording: Sendable {
@@ -18,10 +20,20 @@ import PumaCore
 
     private struct Track { let side: Side, source: any SoundSource, reader: any SpeechReader }
 
+    /// Each state carries what only it has, so a recording without tracks, or tracks while idle, cannot be.
+    private enum State {
+        /// Until the models are loaded, or when they failed to.
+        case loading
+        case ready
+        /// What it records, and what it listens with.
+        case recording(Kind, [Track])
+        /// Reading the last of it; the task hands the recording over.
+        case finishing(Task<Void, Never>)
+    }
+
     private static let voice: Float = 0.012
 
-    public private(set) var mode = Mode.idle
-    public private(set) var isReady = false
+    private var state = State.loading
     /// How loud the latest bits of sound were, 0 to 1, the newest last.
     public private(set) var levels = [Double](repeating: 0, count: 10)
     /// There was a voice a moment ago.
@@ -29,12 +41,10 @@ import PumaCore
     public private(set) var live: [Side: [Word]] = [:]
     @ObservationIgnored public private(set) var startedAt = Date()
 
-    @ObservationIgnored private var tracks: [Track] = []
     @ObservationIgnored private var heardAt = Date.distantPast
     @ObservationIgnored private var callLevel: Float = 0
     /// The sides that gave anything but pure digital silence.
     @ObservationIgnored private var sounding: Set<Side> = []
-    @ObservationIgnored private var finishing: Task<Void, Never>?
 
     private let speech: any SpeechService
     private let sounds: any SoundSources
@@ -50,26 +60,38 @@ import PumaCore
         self.notices = notices
     }
 
+    public var mode: Mode {
+        switch state {
+        case .loading, .ready: .idle
+        case .recording(.dictating, _): .dictating
+        case .recording(.noting, _): .noting
+        case .finishing: .finishing
+        }
+    }
+
+    public var isReady: Bool { if case .loading = state { false } else { true } }
+
+    private var tracks: [Track] { if case .recording(_, let tracks) = state { tracks } else { [] } }
     public var sides: [Side] { tracks.map(\.side) }
     public var elapsed: Double { Date().timeIntervalSince(startedAt) }
 
     public func load() async {
         do {
             try await speech.load(last: preferences.lastLanguage)
-            isReady = true
+            if case .loading = state { state = .ready }
         } catch { notices.say("Model failed to load: \(error.localizedDescription)", for: 20) }
     }
 
     // MARK: Starting
 
     /// False: it did not start, and the person was told why. `onLost`: the microphone went away.
-    public func start(_ mode: Mode, onLost: @escaping @MainActor () -> Void) -> Bool {
+    public func start(_ kind: Kind, onLost: @escaping @MainActor () -> Void) -> Bool {
         guard isFree, mayListen else { return false }
         let began = Date()
-        var trouble: String?
+        var trouble: String?, tracks: [Track] = []
         reset(began)
-        for side in mode == .noting && preferences.hearsMac ? Side.allCases : [.room] {
-            do { try open(side, began, onLost) } catch {
+        for side in kind == .noting && preferences.hearsMac ? Side.allCases : [.room] {
+            do { tracks.append(try open(side, began, onLost)) } catch {
                 // Without the microphone there is nothing to do; without the call the room is still worth writing down.
                 trouble = error.localizedDescription
                 if side == .room { break }
@@ -77,7 +99,7 @@ import PumaCore
         }
         if let trouble { notices.say(trouble, for: 5) } else { notices.clear() }
         guard !tracks.isEmpty else { return false }
-        self.mode = mode
+        state = .recording(kind, tracks)
         return true
     }
 
@@ -114,7 +136,7 @@ import PumaCore
         heardAt = .distantPast
     }
 
-    private func open(_ side: Side, _ began: Date, _ onLost: @escaping @MainActor () -> Void) throws {
+    private func open(_ side: Side, _ began: Date, _ onLost: @escaping @MainActor () -> Void) throws -> Track {
         let source = try sounds.source(for: side, microphone: preferences.microphone)
         let listening = Listening(languages: preferences.languages, last: preferences.lastLanguage, began: began)
         let reader = speech.reader(for: listening) { [weak self] words in if self?.startedAt == began { self?.live[side] = words } }
@@ -123,11 +145,11 @@ import PumaCore
             let level = Sound.loudness(chunk)
             Task { @MainActor in self?.hear(level, on: side) }
         }, onLost: onLost)
-        tracks.append(Track(side: side, source: source, reader: reader))
+        return Track(side: side, source: source, reader: reader)
     }
 
     private func hear(_ level: Float, on side: Side) {
-        guard mode == .dictating || mode == .noting else { return }
+        guard case .recording = state else { return }
         if level > 0 { sounding.insert(side) }
         guard side == .room else {
             callLevel = level
@@ -147,29 +169,22 @@ import PumaCore
 
     /// Stops listening at once, and hands over the recording when all of it has been read.
     public func stop(then: @escaping @MainActor (Recording) -> Void) {
-        guard mode == .dictating || mode == .noting else { return }
-        let tracks = close()
-        mode = .finishing
-        finishing = Task {
+        guard case .recording(_, let tracks) = state else { return }
+        tracks.forEach { $0.source.stop() }
+        state = .finishing(Task {
             var heard: [Side: Heard] = [:]
             for track in tracks { heard[track.side] = await track.reader.finish() }
-            mode = .idle
+            state = .ready
             then(Recording(heard: heard, live: live))
-        }
+        })
     }
 
     public func cancel() {
-        guard mode == .dictating else { return }
-        _ = close()
-        mode = .idle
+        guard case .recording(.dictating, let tracks) = state else { return }
+        tracks.forEach { $0.source.stop() }
+        state = .ready
     }
 
     /// Waits until the recording that was stopped has been handed over.
-    public func finished() async { await finishing?.value }
-
-    private func close() -> [Track] {
-        tracks.forEach { $0.source.stop() }
-        defer { tracks = [] }
-        return tracks
-    }
+    public func finished() async { if case .finishing(let task) = state { await task.value } }
 }
