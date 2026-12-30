@@ -1,0 +1,33 @@
+// Runs every rule over the Swift sources. Needs Node only, so it runs anywhere: `make lint`.
+import { spawnSync } from 'node:child_process';
+import { readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { lintPlace, lintTypes, targetFindings, untestedAdapters } from './lint-arch.mjs';
+import { lintFile, repeatedChains } from './lint-ui.mjs';
+
+const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+const read = (path) => ({ path, source: readFileSync(join(ROOT, path), 'utf8') });
+
+function swiftIn(folder) {
+  return readdirSync(join(ROOT, folder), { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith('.swift') && !entry.parentPath.includes('.build'))
+    .map((entry) => read(relative(ROOT, join(entry.parentPath, entry.name))));
+}
+
+async function main() {
+  const files = [...swiftIn('packages/PumaKit/Sources'), ...swiftIn('apps/macos/Sources')];
+  const wordsOf = (folder) => swiftIn(folder).map(({ source }) => source).join('\n');
+  const findings = [];
+  for (const { path, source } of files) for (const finding of [...lintPlace(source, path), ...await lintFile(source, path)]) findings.push({ path, ...finding });
+  findings.push(...await lintTypes(files, wordsOf('packages/PumaKit/Tests')), ...await repeatedChains(files), ...untestedAdapters(files, wordsOf('packages/PumaKit/Tests/PumaAdaptersTests')));
+  findings.push(...targetFindings(['packages/PumaKit/Package.swift', 'apps/macos/Package.swift', 'apps/macos/Info.plist'].map(read)));
+  for (const { path, line, rule, message } of findings) console.log(`${path}:${line}: error [${rule}] ${message}`);
+  console.log(`${files.length} Swift files, ${findings.length} finding(s)`);
+  if (findings.length > 0) process.exitCode = 1;
+}
+
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  if (process.execArgv.includes('--liftoff-only')) await main();
+  else process.exitCode = spawnSync(process.execPath, ['--liftoff-only', ...process.argv.slice(1)], { stdio: 'inherit' }).status ?? 1;
+}

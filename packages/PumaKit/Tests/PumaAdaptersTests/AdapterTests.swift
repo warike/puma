@@ -1,0 +1,130 @@
+import AppKit
+import Foundation
+@testable import PumaAdapters
+import PumaCore
+import Testing
+
+@MainActor @Suite struct NoteFolderTests {
+    private let folder = FileManager.default.temporaryDirectory.appendingPathComponent("puma-\(UUID().uuidString)")
+
+    @Test func aNoteComesBackAsItWasSaved() throws {
+        let store = NoteFolder(folder)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var note = Note(kind: .notetaker, date: Date(timeIntervalSinceReferenceDate: 1_000))
+        note.write([Turn(who: "You", sentences: ["Hi."])])
+        store.save(note)
+        store.save(Note(kind: .dictation, date: Date(timeIntervalSinceReferenceDate: 2_000)))
+        #expect(store.all().map(\.kind) == [.dictation, .notetaker])
+        #expect(store.all().last == note)
+        store.delete(note.id, toTrash: false)
+        store.delete(note.id, toTrash: false)
+        #expect(store.all().count == 1)
+    }
+
+    @Test func onlyTheOwnerCanOpenTheFolder() throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o755])
+        defer { try? FileManager.default.removeItem(at: folder) }
+        #expect(NoteFolder(folder).all().isEmpty)
+        #expect(try FileManager.default.attributesOfItem(atPath: folder.path)[.posixPermissions] as? Int == 0o700)
+    }
+
+    @Test func aFileThatIsNoNoteIsLeftAlone() throws {
+        let store = NoteFolder(folder), other = folder.appendingPathComponent("other.json")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try Data("{}".utf8).write(to: other)
+        #expect(store.all().isEmpty)
+        #expect(FileManager.default.fileExists(atPath: other.path))
+    }
+}
+
+@MainActor @Suite struct CursorTyperTests {
+    @Test func withoutPermissionTheTextStaysOnTheClipboard() {
+        let board = NSPasteboard(name: .init("puma-test-\(UUID().uuidString)"))
+        defer { board.releaseGlobally() }
+        #expect(CursorTyper(board: board, canType: { false }).type("Hello there") == false)
+        #expect(board.string(forType: .string) == "Hello there")
+    }
+}
+
+@Suite struct ClaudeTests {
+    @Test func theAnswerGrowsAndEnds() throws {
+        var answer = ClaudeAnswer()
+        #expect(try answer.read(#"{"type":"stream_event","event":{"delta":{"text":"Hel"}}}"#) == nil)
+        #expect(try answer.read("not json") == nil)
+        #expect(answer.text == "Hel")
+        #expect(try answer.read(#"{"type":"result","result":"Hello"}"#) == "Hello")
+    }
+
+    @Test func aClaudeThatIsSignedOutSaysSo() {
+        var answer = ClaudeAnswer()
+        #expect(throws: WritingError.self) { try answer.read(#"{"type":"result","is_error":true,"result":"Please run /login"}"#) }
+    }
+
+    @Test func claudeGetsNoToolsAndNoSettings() {
+        let arguments = ClaudeWriter.arguments("Write.")
+        #expect(arguments.contains("--strict-mcp-config"))
+        #expect(arguments[(arguments.firstIndex(of: "--tools") ?? 0) + 1].isEmpty)
+    }
+}
+
+@Suite struct AppleWriterTests {
+    @Test func aLongMeetingIsCutBetweenLines() {
+        let pieces = AppleWriter.pieces(of: "aaaa\nbbbb\n\ncccccccccccc", size: 9)
+        #expect(pieces == ["aaaa\nbbbb\n", "ccccccccc\n", "ccc\n"])
+    }
+
+    @Test func eachWriterAnswersForItself() {
+        #expect(MacWriting().isReady(.mac) == AppleWriter.isReady)
+        #expect(MacWriting().isReady(.claude) == (ClaudeWriter.path != nil))
+    }
+}
+
+/// What needs the Mac's hardware or a permission is made and asked, not played.
+@MainActor @Suite struct MacTests {
+    private let store = UserDefaults(suiteName: "tech.warike.puma.tests") ?? .standard
+
+    @Test func eachSideHasItsSource() {
+        let sound = MacSound()
+        #expect(sound.source(for: .room, microphone: nil) is Microphone)
+        #expect(sound.source(for: .call, microphone: nil) is SystemSound)
+    }
+
+    @Test func theAppItselfIsNoOtherApp() { #expect(!AppSounds().apps().contains { $0.pid == getpid() }) }
+
+    @Test func aCalendarNobodyAllowedGivesNoMeetings() {
+        let calendars = MacCalendars(access: SystemAccess(store: store))
+        var readings = 0
+        calendars.refresh()
+        calendars.start { _ in readings += 1 }
+        #expect(readings <= 1)
+    }
+
+    @Test func withoutFnTheKeyIsOptD() { #expect(MacShortcuts().names.dictate == "Opt+D") }
+
+    @Test func aFolderWithoutModelsIsAnError() async {
+        let nowhere = URL(fileURLWithPath: "/nowhere")
+        await #expect(throws: (any Error).self) { try await SpeechEngine(models: nowhere).load(last: "en") }
+        await #expect(throws: (any Error).self) { try await VoiceSorting(models: nowhere).stretches(in: [0]) }
+    }
+
+    @Test func soundOfAnyRateComesOutAtTheAppsOwn() throws {
+        let tone = (0..<44_100).map { Float(sin(Double($0) * 0.06)) * 0.4 }
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("puma-\(UUID().uuidString).wav")
+        defer { try? FileManager.default.removeItem(at: file) }
+        try Self.write(tone, to: file)
+        let sound = try SoundFile.read(file)
+        #expect(abs(sound.count - Sound.rate) < 40)
+        #expect(Sound.loudness(sound) > 0.2)
+    }
+
+    private static func write(_ tone: [Float], to file: URL) throws {
+        var data = Data()
+        func add(_ value: some FixedWidthInteger) { withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) } }
+        let bytes = UInt32(tone.count * 2)
+        data += Data("RIFF".utf8); add(36 + bytes); data += Data("WAVEfmt ".utf8)
+        add(UInt32(16)); add(UInt16(1)); add(UInt16(1)); add(UInt32(44_100)); add(UInt32(88_200)); add(UInt16(2)); add(UInt16(16))
+        data += Data("data".utf8); add(bytes)
+        Sound.samples(tone).forEach { add($0) }
+        try data.write(to: file)
+    }
+}

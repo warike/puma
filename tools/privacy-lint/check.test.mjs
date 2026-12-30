@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { check, RULES } from './check.mjs';
+
+// Put together here, so this file has none of them.
+const FIXTURES = {
+  'home-folder': [['/Users', 'sam', 'notes'].join('/'), '~/Library/Application Support'],
+  'mail-address': [['sam', 'company.com'].join('@'), 'anna.smit@example.com'],
+  'private-host': [[192, 168, 1, 20].join('.'), 'version 1.2.3.4'],
+  secret: ['ghp' + '_abcdefghijklmnop1234', 'risk-free'],
+};
+
+for (const rule of Object.keys(RULES)) {
+  test(`${rule} is found, and its safe form is not`, () => {
+    const [bad, good] = FIXTURES[rule];
+    assert.deepEqual(check('a.swift', `ok\n${bad}`).map(({ line, rule: found }) => [line, found]), [[2, rule]]);
+    assert.deepEqual(check('a.swift', good), []);
+  });
+}
+
+test('a picture or a recording is refused, a font is not', () => {
+  assert.equal(check('docs/note.png', '')[0].rule, 'recording');
+  assert.equal(check('call.wav', '')[0].rule, 'recording');
+  assert.deepEqual(check('Figtree.ttf', ''), []);
+});

@@ -1,0 +1,147 @@
+import Foundation
+import PumaCore
+import PumaMocks
+@testable import PumaUI
+import Testing
+
+@MainActor @Suite struct DictationTests {
+    @Test func whatIsSaidIsTypedAndKept() async {
+        let bench = await Bench()
+        bench.app.dictation.begin()
+        #expect(bench.app.island.wings == .dictating)
+        #expect(bench.keys.escape != nil)
+        bench.app.dictation.finish()
+        #expect(bench.app.island.wings == .working)
+        #expect(await bench.settle { bench.typer.typed.count == 1 })
+        #expect(bench.typer.typed == [bench.store.all().first?.text])
+        #expect(bench.keys.escape == nil)
+    }
+
+    @Test func escapeDropsIt() async {
+        let bench = await Bench()
+        bench.app.dictation.begin()
+        bench.keys.escape?()
+        #expect(bench.app.recorder.mode == .idle)
+        #expect(bench.store.notes.isEmpty)
+        #expect(bench.sounds.sources[.room]?.isOn == false)
+    }
+
+    @Test func whereItCannotTypeItSaysHowToPaste() async {
+        let bench = await Bench(canType: false)
+        bench.app.dictation.begin()
+        bench.app.dictation.finish()
+        #expect(await bench.settle { bench.app.notices.text == "Copied. Cmd+V to paste" })
+    }
+
+    @Test func aLanguageThatIsNotChosenIsOffered() async {
+        let bench = await Bench(speech: ScriptedSpeech("Domani abbiamo una riunione.", language: "it", otherLanguage: "it"))
+        bench.app.dictation.begin()
+        bench.app.dictation.finish()
+        #expect(await bench.settle { bench.app.island.card == .question(.add(language: "it")) })
+        #expect(bench.app.preferences.lastLanguage == "en")
+        bench.app.answer(.add(language: "it"), isYes: true)
+        #expect(bench.app.preferences.languages == ["en", "es", "nl", "it"])
+    }
+
+    @Test func theKeyStartsAndFinishes() async {
+        let bench = await Bench()
+        bench.keys.actions?.dictateDown()
+        #expect(bench.app.recorder.mode == .dictating)
+        bench.keys.actions?.dictateUp()
+        #expect(bench.app.recorder.mode == .dictating, "a tap keeps dictating")
+        bench.keys.actions?.dictateDown()
+        bench.keys.actions?.dictateUp()
+        #expect(bench.app.recorder.mode == .finishing)
+    }
+
+    @Test func aMicrophoneThatIsOffOpensSettings() async {
+        let bench = await Bench(microphone: .denied)
+        bench.app.dictation.begin()
+        #expect(bench.app.recorder.mode == .idle)
+        #expect(bench.access.panes == [.microphone])
+    }
+}
+
+@MainActor @Suite struct NotetakerTests {
+    @Test func aMeetingIsRecordedFromBothSidesAndKept() async {
+        let bench = await Bench()
+        bench.app.notetaker.begin()
+        #expect(bench.app.recorder.sides == [.room, .call])
+        #expect(bench.app.meeting.phase == .recording)
+        #expect(bench.app.windows.isShown(.meeting))
+        #expect(bench.store.notes.isEmpty)
+        bench.app.meeting.edit(thoughts: "Ask Anna")
+        bench.app.notetaker.stop()
+        #expect(bench.app.meeting.step == .transcript)
+        #expect(bench.app.island.card == .stopped)
+        #expect(await bench.settle { bench.app.meeting.phase == .done })
+        #expect(bench.store.all().first?.thoughts == "Ask Anna")
+        #expect(bench.store.all().first?.text.isEmpty == false)
+    }
+
+    @Test func onlyTheRoomWhenCallsAreNotHeard() async {
+        let bench = await Bench()
+        bench.app.preferences.hearsMac = false
+        bench.app.notetaker.begin()
+        #expect(bench.app.recorder.sides == [.room])
+    }
+
+    @Test func dictationIsRefusedWhileItRuns() async {
+        let bench = await Bench()
+        bench.app.notetaker.begin()
+        bench.app.dictation.begin()
+        #expect(bench.app.recorder.mode == .noting)
+        #expect(bench.app.notices.text == "Notetaker is running")
+    }
+
+    @Test func resumeGoesOnWithTheSameNote() async {
+        let bench = await Bench()
+        let note = await bench.meet()
+        bench.app.notetaker.resume()
+        #expect(bench.app.meeting.id == note?.id)
+        #expect(!bench.app.meeting.turns.isEmpty)
+        bench.app.notetaker.stop()
+        #expect(await bench.settle { bench.app.meeting.phase == .done })
+        #expect(bench.store.notes.count == 1)
+        #expect((bench.store.all().first?.seconds ?? 0) == 2 * (note?.seconds ?? 1))
+    }
+
+    @Test func aFewWordsAreAskedAbout() async {
+        let bench = await Bench(speech: ScriptedSpeech("Oh wait."))
+        let note = await bench.meet()
+        let question = IslandModel.Question.keep(note?.id ?? UUID())
+        #expect(bench.app.island.card == .question(question))
+        bench.app.answer(question, isYes: false)
+        #expect(bench.store.notes.isEmpty)
+        #expect(bench.store.trash.count == 1)
+        #expect(!bench.app.windows.isShown(.meeting))
+    }
+
+    @Test func silenceLeavesNoNote() async {
+        let bench = await Bench(speech: ScriptedSpeech(""))
+        #expect(await bench.meet() == nil)
+        #expect(bench.app.notices.text == "No speech heard")
+    }
+
+    @Test func aLostMicrophoneKeepsWhatWasSaid() async {
+        let bench = await Bench()
+        bench.app.notetaker.begin()
+        bench.sounds.sources[.room]?.lose()
+        #expect(await bench.settle { bench.store.notes.count == 1 })
+    }
+
+    @Test func quittingWritesTheNoteDown() async {
+        let bench = await Bench()
+        bench.app.notetaker.begin()
+        await bench.app.finishRecording()
+        #expect(bench.store.notes.count == 1)
+    }
+
+    @Test func theNoteIsNamedAfterTheMeetingInTheCalendar() async {
+        let bench = await Bench()
+        bench.calendar.show([MeetingEvent(id: "a", title: "Weekly", start: Date(), end: Date().addingTimeInterval(900), guests: ["Anna Smit"])])
+        let note = await bench.meet()
+        #expect(note?.title == "Weekly")
+        #expect(note?.guests == ["Anna Smit"])
+    }
+}

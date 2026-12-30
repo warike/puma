@@ -1,0 +1,62 @@
+import Foundation
+
+/// Where sound comes from: the microphone, the Mac's own sound, or a file.
+@MainActor public protocol SoundSource: AnyObject {
+    /// `onSound` is called on the source's own thread. `onLost`: the sound ended by itself, as when a microphone goes away.
+    func start(onSound: @escaping @Sendable ([Float]) -> Void, onLost: @escaping @MainActor () -> Void) throws
+    func stop()
+}
+
+/// The sound sources of this Mac.
+@MainActor public protocol SoundSources: AnyObject {
+    /// `microphone`: the id of the chosen one; nil: whichever macOS uses.
+    func source(for side: Side, microphone: String?) throws -> any SoundSource
+    var microphones: [MicrophoneChoice] { get }
+}
+
+public struct MicrophoneChoice: Sendable, Hashable, Identifiable {
+    public let id: String
+    public let name: String
+
+    public init(id: String, name: String) {
+        self.id = id
+        self.name = name
+    }
+}
+
+/// What to listen for in one recording.
+public struct Listening: Sendable {
+    /// At least one.
+    public let languages: [String]
+    /// The language spoken last: it starts with that one.
+    public let last: String
+    public let began: Date
+
+    public init(languages: [String], last: String, began: Date) {
+        self.languages = languages
+        self.last = last
+        self.began = began
+    }
+}
+
+/// Reads one recording: live words while sound arrives, then one accurate pass over all of it.
+public protocol SpeechReader: Sendable {
+    func push(_ chunk: [Float])
+    func finish() async -> Heard
+}
+
+public protocol SpeechService: Sendable {
+    /// Gets the models ready, the one of the language spoken last first.
+    func load(last: String) async throws
+    func reader(for listening: Listening, onWords: @escaping @MainActor ([Word]) -> Void) -> any SpeechReader
+}
+
+/// Tells voices apart in a finished recording.
+public protocol VoiceSorter: Sendable {
+    func stretches(in sound: [Int16]) async throws -> [VoiceStretch]
+}
+
+/// The other apps that use sound right now.
+public protocol CallSensor: Sendable {
+    func apps() -> [AppSound]
+}

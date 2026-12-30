@@ -1,0 +1,93 @@
+import Foundation
+import Observation
+import PumaCore
+
+/// After a call: who said what, then the summary. The note is saved before this begins, so nothing here can lose it.
+@MainActor @Observable public final class AfterCallModel {
+    public enum Step: Int, Sendable { case transcript = 1, speakers, summary }
+
+    /// What is being made of one note.
+    public struct Work: Equatable, Sendable {
+        public var step: Step
+        /// The summary as it is written.
+        public var draft = ""
+    }
+
+    /// Fewer words than this are not worth telling voices apart.
+    private static let fewestWords = 5
+
+    public private(set) var work: [UUID: Work] = [:]
+    /// Why a note has no summary.
+    public private(set) var troubles: [UUID: String] = [:]
+    @ObservationIgnored private var jobs: [UUID: Task<Void, Never>] = [:]
+
+    private let notes: NotesModel
+    private let preferences: Preferences
+    private let sorter: any VoiceSorter
+    private let service: any WritingService
+
+    init(notes: NotesModel, preferences: Preferences, sorter: any VoiceSorter, service: any WritingService) {
+        self.notes = notes
+        self.preferences = preferences
+        self.sorter = sorter
+        self.service = service
+    }
+
+    func finish(_ sitting: Sitting) {
+        begin(sitting.id, .speakers) { [self] in
+            await sortVoices(sitting)
+            if !Task.isCancelled { await writeSummary(sitting.id) }
+        }
+    }
+
+    public func summarize(_ id: UUID) { begin(id, .summary) { [self] in await writeSummary(id) } }
+
+    func cancel(_ id: UUID) {
+        jobs[id]?.cancel()
+        jobs[id] = nil
+        work[id] = nil
+        troubles[id] = nil
+    }
+
+    private func begin(_ id: UUID, _ step: Step, _ job: @escaping @MainActor () async -> Void) {
+        cancel(id)
+        work[id] = Work(step: step)
+        jobs[id] = Task {
+            await job()
+            if !Task.isCancelled { work[id] = nil }
+        }
+    }
+
+    private func sortVoices(_ sitting: Sitting) async {
+        do {
+            let room = try await stretches(sitting.room), call = try await stretches(sitting.call)
+            let turns = sitting.labelled(room: room, call: call).turns
+            guard !Task.isCancelled, !turns.isEmpty else { return }
+            notes.edit(sitting.id) { note in
+                Names.guess(&note, turns: turns)
+                note.write(turns)
+            }
+        } catch { NSLog("speakers not told apart: \(error)") }  // the note keeps You and Them
+    }
+
+    private func stretches(_ part: Sitting.Part) async throws -> [VoiceStretch] {
+        part.words.count < Self.fewestWords ? [] : try await sorter.stretches(in: part.sound)
+    }
+
+    private func writeSummary(_ id: UUID) async {
+        guard let writer = preferences.writer, let note = notes.note(id), !note.text.isEmpty else { return }
+        work[id] = Work(step: .summary)
+        do {
+            let task = WritingTask.summary(of: Material.meeting(note, me: preferences.me))
+            let full = try await service.write(task, with: writer) { text in
+                if !Task.isCancelled { self.work[id]?.draft = WrittenSummary(text).body }
+            }
+            guard !Task.isCancelled else { return }
+            let summary = WrittenSummary(full)
+            notes.edit(id) { note in
+                note.summary = summary.body
+                if (note.title ?? "").isEmpty { note.title = summary.title }
+            }
+        } catch { if !Task.isCancelled { troubles[id] = error.localizedDescription } }
+    }
+}

@@ -1,0 +1,115 @@
+import PumaCore
+import SwiftUI
+
+/// Everything the person can choose.
+struct SettingsSheet: View {
+    let app: AppModel
+    @Bindable var library: LibraryModel
+    @Bindable var preferences: Preferences
+
+    init(app: AppModel) {
+        self.app = app
+        library = app.library
+        preferences = app.preferences
+    }
+
+    private var page: LibraryModel.Settings { library.settings ?? .general }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: Space.xs) {
+                Text("Settings").textStyle(.caps, .soft).padding(.leading, Space.m).padding(.vertical, Space.m)
+                ForEach(LibraryModel.Settings.allCases) { item in SideRow(title(item), symbol: symbol(item), isSelected: page == item) { library.settings = item } }
+                Spacer()
+                Text("Puma \(app.version)").textStyle(.small, .faint).padding(Space.m)
+            }
+            .padding(Space.s).frame(width: Metrics.settingsSidebar).pane(.side)
+            Hairline(.down)
+            ScrollView {
+                VStack(alignment: .leading, spacing: Space.xl) {
+                    Text(title(page)).textStyle(.sheetTitle)
+                    VStack(spacing: 0) { rows }.padding(.horizontal, Space.l).padding(.vertical, Space.xs).surface(.side)
+                }
+                .padding(Metrics.largeControl)
+            }
+            .overlay(alignment: .topTrailing) { IconButton("xmark", "Close", isTipBelow: true, edge: .trailing) { library.settings = nil }.padding(Space.m) }
+        }
+        .pane(.page).surface(.sheet)
+    }
+
+    private func title(_ page: LibraryModel.Settings) -> String {
+        switch page {
+        case .general: "General"
+        case .notetaker: "Notetaker"
+        case .privacy: "Data and privacy"
+        }
+    }
+
+    private func symbol(_ page: LibraryModel.Settings) -> String {
+        switch page {
+        case .general: "slider.horizontal.3"
+        case .notetaker: "record.circle"
+        case .privacy: "checkmark.shield"
+        }
+    }
+
+    @ViewBuilder private var rows: some View {
+        switch page {
+        case .general: general
+        case .notetaker: notetaker
+        case .privacy: privacy
+        }
+    }
+
+    // MARK: Pages
+
+    @ViewBuilder private var general: some View {
+        let keys = app.shortcuts
+        SettingRow("Shortcuts", about: "Hold \(keys.dictate) and speak, or tap it to start and again to finish. \(keys.notetaker) starts the notetaker.")
+        SettingRow("Microphone", about: "What dictation and the notetaker listen to") {
+            ChoicePicker("Microphone", selection: $preferences.microphone, choices: [(nil, "Same as macOS")] + app.microphones.map { ($0.id, $0.name) })
+        }
+        SettingRow("My languages", about: preferences.languages.map(Language.name(of:)).joined(separator: " · ")) {
+            Menu("Change") {
+                ForEach(Language.all) { language in
+                    Toggle(language.name, isOn: .isMember(preferences.languages.contains(language.code)) { preferences.toggle(language: language.code) })
+                }
+            }
+            .settingWidth()
+        }
+        SettingRow("Theme") { ChoicePicker("Theme", selection: $preferences.theme, choices: Preferences.Theme.allCases.map { ($0, $0.rawValue.capitalized) }) }
+        SettingRow("Live text", about: "Shows the words under the camera while you dictate") { SettingSwitch("Live text", isOn: $preferences.liveText) }
+        SettingRow("Your name", about: "How you are shown in transcripts", isLast: true) {
+            NameField(text: preferences.me) { preferences.me = $0 }.settingWidth()
+        }
+    }
+
+    @ViewBuilder private var notetaker: some View {
+        SettingRow("Hear calls", about: "Writes down the others too, not only your microphone") { SettingSwitch("Hear calls", isOn: $preferences.hearsMac) }
+        SettingRow("Notice meetings", about: "Offers the notetaker when an app starts a call, and stops when the call ends") {
+            SettingSwitch("Notice meetings", isOn: $preferences.noticesCalls)
+        }
+        SettingRow("Calendar", about: app.agenda.isConnected ? "Connected through the calendars on this Mac" : "Names notes and people, and tells you when a meeting starts") {
+            if app.agenda.isConnected { Button("Accounts") { app.openAccounts() }.buttonStyle(.filled()) }
+            else { Button("Connect") { app.agenda.connect() }.buttonStyle(.filled(isMain: true)) }
+        }
+        SettingRow("Summaries and answers", about: whoReads, isLast: true) {
+            ChoicePicker("Summaries and answers", selection: .choice(preferences.writer) { app.choose($0) }, choices: [(.claude, "Claude"), (.mac, "This Mac"), (nil, "Off")])
+        }
+    }
+
+    @ViewBuilder private var privacy: some View {
+        SettingRow("Speech", about: "Turned into text on this Mac. The sound itself is never saved or sent")
+        SettingRow("Voices", about: "Told apart on this Mac, for each meeting on its own. No voice is remembered")
+        SettingRow("Summaries and answers", about: whoReads)
+        SettingRow("Your notes", about: "One file each, on this Mac only", isLast: true) { Button("Show in Finder") { app.open(library.folder) }.buttonStyle(.filled()) }
+    }
+
+    private var whoReads: String {
+        switch preferences.writer {
+        case .claude: Writer.sentToClaude
+        case .mac: app.isReady(.mac) ? "Written on this Mac. Nothing leaves it" : "Needs Apple Intelligence, which is off. Turn it on in System Settings"
+        case nil: "Nobody reads your meetings"
+        }
+    }
+}

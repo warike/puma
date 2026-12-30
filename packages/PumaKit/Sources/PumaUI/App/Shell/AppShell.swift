@@ -1,0 +1,63 @@
+import AppKit
+import SwiftUI
+
+/// Draws the models: the island, the two windows, and the theme.
+@MainActor public final class AppShell {
+    private let app: AppModel
+    private let isUnseen: Bool
+    private let island: IslandWindow
+    private var pages: [WindowsModel.Window: PageWindow] = [:]
+    private var theme: Task<Void, Never>?
+
+    /// `isUnseen`: for a test. Nothing shows and nothing takes a click, but everything is drawn.
+    public init(app: AppModel, isUnseen: Bool = false) {
+        self.app = app
+        self.isUnseen = isUnseen
+        island = IslandWindow(app: app, isUnseen: isUnseen)
+        app.windows.onShow = { [weak self] in self?.show($0, focus: $1) }
+        app.windows.onHide = { [weak self] in self?.pages[$0]?.orderOut(nil) }
+        theme = Task { [app] in
+            for await theme in Observations({ app.preferences.theme }) { NSApp.appearance = Self.appearance(theme) }
+        }
+    }
+
+    /// The windows as they are drawn, for a picture.
+    public var islandPanel: NSWindow { island.panel }
+    public func window(_ window: WindowsModel.Window) -> NSWindow? { pages[window] }
+
+    private static func appearance(_ theme: Preferences.Theme) -> NSAppearance? {
+        switch theme {
+        case .system: nil
+        case .light: NSAppearance(named: .aqua)
+        case .dark: NSAppearance(named: .darkAqua)
+        }
+    }
+
+    /// Comes up without taking the focus from a call, unless it was clicked for.
+    private func show(_ window: WindowsModel.Window, focus: Bool) {
+        let page = pages[window] ?? make(window)
+        pages[window] = page
+        page.orderFrontRegardless()
+        guard focus, !isUnseen else { return }
+        NSApp.activate()
+        page.makeKeyAndOrderFront(nil)
+        // AppKit would select the title, and the next key would replace it.
+        page.makeFirstResponder(nil)
+    }
+
+    private func make(_ window: WindowsModel.Window) -> PageWindow {
+        let onClose = { [app] in app.windows.didHide(window) }
+        switch window {
+        case .library:
+            let page = PageWindow(size: Metrics.library, isUnseen: isUnseen, content: LibraryPage(app: app), onClose: onClose)
+            page.center()
+            return page
+        case .meeting:
+            let page = PageWindow(size: Metrics.meeting, isUnseen: isUnseen, content: MeetingPage(app: app), onClose: onClose)
+            // At the side, so it leaves room for the call.
+            let screen = NSScreen.main?.visibleFrame ?? .zero
+            page.setFrameOrigin(NSPoint(x: screen.maxX - page.frame.width - Space.xl, y: screen.midY - page.frame.height / 2))
+            return page
+        }
+    }
+}

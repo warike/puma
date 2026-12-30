@@ -1,0 +1,133 @@
+import SwiftUI
+
+/// The filled buttons of the windows; `isMain`: the one that matters.
+public struct FilledButtonStyle: ButtonStyle {
+    let isMain: Bool
+    let height: CGFloat
+
+    public func makeBody(configuration: Configuration) -> some View {
+        configuration.label.font(Typeface.button).foregroundStyle(isMain ? Palette.onStrong : Palette.ink)
+            .padding(.horizontal, Space.m).frame(height: height)
+            .background(isMain ? Palette.strong : Palette.edge, in: .rect(cornerRadius: Metrics.controlRadius))
+            .pressed(configuration)
+    }
+}
+
+/// A round button on a bar: a question to ask, Stop, Resume.
+public struct CapsuleButtonStyle: ButtonStyle {
+    let isLarge: Bool
+
+    public func makeBody(configuration: Configuration) -> some View {
+        configuration.label.font(isLarge ? Typeface.strong : Typeface.detailStrong).foregroundStyle(Palette.ink)
+            .padding(.horizontal, isLarge ? Space.l : Space.m).frame(height: isLarge ? Metrics.bar : Metrics.chip)
+            .background(isLarge ? Palette.card : Palette.side, in: .capsule).overlay(Capsule().strokeBorder(Palette.edge))
+            .pressed(configuration)
+    }
+}
+
+/// A whole row that can be clicked and lights up under the pointer.
+public struct RowButtonStyle: ButtonStyle {
+    let height: CGFloat?
+    let isSelected: Bool
+
+    public func makeBody(configuration: Configuration) -> some View {
+        configuration.label.padding(.horizontal, Space.m).frame(maxWidth: .infinity, minHeight: height, alignment: .leading)
+            .hoverHighlight(radius: Metrics.rowRadius, isSelected: isSelected).pressed(configuration)
+    }
+}
+
+/// Words that can be clicked.
+public struct WordButtonStyle: ButtonStyle {
+    let isUnderlined: Bool
+
+    public func makeBody(configuration: Configuration) -> some View {
+        configuration.label.underline(isUnderlined).contentShape(.rect).pressed(configuration)
+    }
+}
+
+extension View {
+    fileprivate func pressed(_ configuration: ButtonStyleConfiguration) -> some View { opacity(configuration.isPressed ? Opacity.pressed : 1).contentShape(.rect) }
+}
+
+extension ButtonStyle where Self == FilledButtonStyle {
+    public static func filled(isMain: Bool = false, height: CGFloat = Metrics.control) -> Self { Self(isMain: isMain, height: height) }
+}
+
+extension ButtonStyle where Self == CapsuleButtonStyle {
+    public static func capsule(isLarge: Bool = false) -> Self { Self(isLarge: isLarge) }
+}
+
+extension ButtonStyle where Self == RowButtonStyle {
+    public static func row(height: CGFloat? = nil, isSelected: Bool = false) -> Self { Self(height: height, isSelected: isSelected) }
+}
+
+extension ButtonStyle where Self == WordButtonStyle {
+    public static func words(isUnderlined: Bool = false) -> Self { Self(isUnderlined: isUnderlined) }
+}
+
+/// A small glyph that lights up and names itself under the pointer.
+public struct IconButton: View {
+    private let symbol: String
+    private let name: String
+    private let isTipBelow: Bool
+    private let edge: HorizontalAlignment
+    private let isFilled: Bool
+    private let act: () -> Void
+
+    public init(_ symbol: String, _ name: String, isTipBelow: Bool = false, edge: HorizontalAlignment = .center, isFilled: Bool = false, act: @escaping () -> Void) {
+        self.symbol = symbol
+        self.name = name
+        self.isTipBelow = isTipBelow
+        self.edge = edge
+        self.isFilled = isFilled
+        self.act = act
+    }
+
+    private var size: CGFloat { isFilled ? Metrics.control : Metrics.iconButton }
+
+    public var body: some View {
+        Button(action: act) {
+            Image(systemName: symbol).font(Typeface.symbol(13)).foregroundStyle(isFilled ? Palette.ink : Palette.soft)
+                .frame(width: size, height: size).hoverHighlight(isSelected: isFilled)
+        }
+        .buttonStyle(.plain).tip(name, isBelow: isTipBelow, edge: edge)
+    }
+}
+
+/// A round glyph button that floats over a page.
+public struct RoundButton: View {
+    private let symbol: String
+    private let name: String
+    private let isMain: Bool
+    private let act: () -> Void
+
+    public init(_ symbol: String, _ name: String, isMain: Bool = false, act: @escaping () -> Void) {
+        self.symbol = symbol
+        self.name = name
+        self.isMain = isMain
+        self.act = act
+    }
+
+    private var size: CGFloat { isMain ? Metrics.iconButton : Metrics.largeControl }
+
+    public var body: some View {
+        Button(action: act) {
+            Image(systemName: symbol).font(Typeface.symbol(13, .semibold)).foregroundStyle(isMain ? Palette.onStrong : Palette.ink)
+                .frame(width: size, height: size).background(isMain ? Palette.strong : Palette.card, in: .circle)
+                .overlay(Circle().strokeBorder(isMain ? .clear : Palette.edge)).castShadow(isMain ? .none : .bar).contentShape(.circle)
+        }
+        .buttonStyle(.plain).tip(name, edge: .trailing)
+    }
+}
+
+/// The three dots, and what else can be done.
+public struct MoreMenu<Items: View>: View {
+    private let items: Items
+    public init(@ViewBuilder items: () -> Items) { self.items = items() }
+
+    public var body: some View {
+        Menu { items } label: { Image(systemName: "ellipsis").font(Typeface.symbol(14, .semibold)) }
+            .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: Metrics.control, height: Metrics.control)
+            .accessibilityLabel("More")
+    }
+}
