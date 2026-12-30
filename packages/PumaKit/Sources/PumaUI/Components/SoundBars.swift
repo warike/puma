@@ -47,14 +47,3 @@ public struct ListeningMark: View {
         Capsule().fill(Palette.hearing).frame(width: Metrics.Island.bar, height: hears ? height : Space.xs)
     }
 }
-
-/// The app's mark: five bars.
-public struct BrandMark: View {
-    private struct Bar: Identifiable { let id: Int, height: CGFloat }
-    private static let bars = [14, 8, 11, 6, 14].enumerated().map { Bar(id: $0, height: $1) }
-    public init() {}
-
-    public var body: some View {
-        HStack(spacing: Space.xxs) { ForEach(Self.bars) { Capsule().fill(Palette.ink).frame(width: Space.xxs, height: $0.height) } }.accessibilityHidden(true)
-    }
-}

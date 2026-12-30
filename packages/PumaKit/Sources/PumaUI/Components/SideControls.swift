@@ -57,7 +57,7 @@ public struct SideButton: View {
         .buttonStyle(.plain).onHover { isPointed = $0 }.accessibilityLabel(name)
         .overlay(alignment: .leading) {
             if isPointed || showsAll {
-                HStack(spacing: Space.xs) {
+                HStack(spacing: Metrics.Side.gap) {
                     Color.clear.frame(width: Metrics.Side.width)
                     SideLabel(name)
                 }
@@ -91,7 +91,7 @@ public struct SideLabel: View {
     public init(words: String) { text = Text(verbatim: words) }
 
     public var body: some View {
-        text.font(Typeface.body).foregroundStyle(Palette.Island.ink).padding(.horizontal, Space.l).padding(.vertical, Space.s)
+        text.font(Typeface.body).foregroundStyle(Palette.Island.ink).padding(.horizontal, Space.l).padding(.vertical, Metrics.Side.labelInset)
             .frame(minHeight: Metrics.Side.label).modifier(SideFill(radius: Metrics.Side.label / 2)).frame(maxWidth: Metrics.Side.words, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true).environment(\.layoutDirection, .leftToRight)
     }

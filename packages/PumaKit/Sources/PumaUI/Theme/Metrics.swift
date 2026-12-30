@@ -23,6 +23,7 @@ public enum Metrics {
     public static let tag: CGFloat = 26
     public static let tip: CGFloat = 32
     public static let glyph: CGFloat = 17
+    public static let brand: CGFloat = 16
     public static let face: CGFloat = 36
     public static let dot: CGFloat = 9
     public static let quoteLine: CGFloat = 2
@@ -62,13 +63,16 @@ public enum Metrics {
         public static let margin: CGFloat = 6
         public static let width: CGFloat = 30
         public static let rest = CGSize(width: 8, height: 40)
-        public static let gap: CGFloat = 2
+        /// Between buttons, and between a button and its name.
+        public static let gap: CGFloat = 4
         public static let microphone: CGFloat = 50
         public static let recording: CGFloat = 102
         public static let noting: CGFloat = 67
         public static let dot: CGFloat = 19
         public static let radius: CGFloat = 15
-        public static let label: CGFloat = 34
+        /// One line of a name is as tall as its button.
+        public static let label = width
+        public static let labelInset: CGFloat = 6
         public static let words: CGFloat = 300
         /// What is being said, beside the pill.
         public static let talk = CGSize(width: 340, height: 250)
