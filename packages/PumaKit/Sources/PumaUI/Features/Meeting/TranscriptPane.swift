@@ -10,8 +10,9 @@ struct TranscriptPane: View {
             bar.surface(.side, radius: Metrics.controlRadius).zIndex(1)
             if let news { note(news) }
             if meeting.turns.isEmpty {
-                Text(meeting.phase == .done ? "Nothing was said" : "Listening…").textStyle(.live, .soft).padding(.top, Space.xl)
-                Spacer()
+                SpreadColumn(spacing: Space.s) {
+                    Text(meeting.phase == .done ? "Nothing was said" : "Listening…").textStyle(.live, .soft).padding(.top, Space.xl)
+                }
             } else {
                 Conversation(meeting.turns, voices: meeting.voices, search: meeting.search ?? "", hit: meeting.hit, offersWayDown: true)
             }
@@ -28,24 +29,24 @@ struct TranscriptPane: View {
     }
 
     private func note(_ text: String) -> some View {
-        HStack {
+        SpreadRow {
             Text(text).textStyle(.body, .soft)
-            Spacer()
+        } trailing: {
             if meeting.phase == .recording { IconButton("xmark", "Close", edge: .trailing) { meeting.showsHint = false } }
         }
         .banner()
     }
 
     private var bar: some View {
-        HStack(spacing: Space.s) {
+        SpreadRow(spacing: Space.s, spreads: meeting.search == nil) {
             if let search = Binding($meeting.search) {
                 SearchField("Search transcript…", text: search, next: meeting.nextHit) { meeting.search = nil }
                 if !search.wrappedValue.isEmpty { Text(found).textStyle(.body, .soft).steadyNumbers() }
             } else {
-                Text(facts).textStyle(.caps, .soft).steadyNumbers()
-                Spacer()
-                IconButton("magnifyingglass", "Search transcript") { meeting.search = "" }
+                SectionHeader(facts).steadyNumbers()
             }
+        } trailing: {
+            if meeting.search == nil { IconButton("magnifyingglass", "Search transcript") { meeting.search = "" } }
             if meeting.phase == .done, !meeting.speakers.isEmpty { IconButton("person.badge.plus", "Assign speakers") { meeting.isAssigning = true } }
             CopyButton("Copy transcript", edge: .trailing) { meeting.transcript }.disabled(meeting.turns.isEmpty)
         }

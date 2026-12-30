@@ -9,7 +9,7 @@ struct MeetingRow: View {
     private var isPointed: Bool { app.library.pointed == note.id }
 
     var body: some View {
-        HStack(spacing: Space.m) {
+        SpreadRow(spacing: Space.m) {
             RowIcon("doc.text", look: .file)
             VStack(alignment: .leading, spacing: Space.xxs) {
                 Text(note.name).textStyle(.row).lineLimit(1)
@@ -20,7 +20,7 @@ struct MeetingRow: View {
                     }
                 }
             }
-            Spacer()
+        } trailing: {
             if isPointed {
                 MoreMenu {
                     Button("Open") { app.open(note) }

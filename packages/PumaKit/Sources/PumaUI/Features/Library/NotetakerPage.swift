@@ -15,7 +15,7 @@ struct NotetakerPage: View {
     }
 
     private var list: some View {
-        ScrollView {
+        PageScroll {
             LazyVStack(alignment: .leading, spacing: 0) {
                 header.padding(.bottom, Space.xl).zIndex(1)
                 UpcomingCard(app: app).padding(.bottom, Space.page)
@@ -23,7 +23,7 @@ struct NotetakerPage: View {
                 Hairline(isStrong: true)
                 if library.meetings.isEmpty { empty }
                 ForEach(library.meetingDays) { day in
-                    Text(day.day.dayTitle).textStyle(.caps, .soft).padding(.top, Space.l).padding(.bottom, Space.s)
+                    SectionHeader(day.day.dayTitle).padding(.top, Space.l).padding(.bottom, Space.s)
                     ForEach(day.notes) { MeetingRow(app: app, note: $0) }
                 }
             }
@@ -39,9 +39,9 @@ struct NotetakerPage: View {
     }
 
     private var header: some View {
-        HStack(spacing: Space.s) {
-            Text("Notetaker").textStyle(.pageTitle)
-            Spacer()
+        SpreadRow(spacing: Space.s) {
+            Title("Notetaker", .page)
+        } trailing: {
             IconButton("gearshape", "Notetaker settings", isTipBelow: true) { library.settings = .notetaker }
             if let search = Binding($library.search) {
                 SearchField("Search notes…", text: search) { library.search = nil }

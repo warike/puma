@@ -25,6 +25,63 @@ public struct SideRow: View {
     }
 }
 
+/// A line with what it is at its start and what can be done with it at its end, and the room between them.
+/// With `spreads` false the two stand side by side, for a line whose start fills it at times.
+public struct SpreadRow<Leading: View, Trailing: View>: View {
+    private let alignment: VerticalAlignment
+    private let spacing: CGFloat?
+    private let spreads: Bool
+    private let leading: Leading
+    private let trailing: Trailing
+
+    public init(alignment: VerticalAlignment = .center, spacing: CGFloat? = nil, spreads: Bool = true,
+                @ViewBuilder _ leading: () -> Leading, @ViewBuilder trailing: () -> Trailing) {
+        self.alignment = alignment
+        self.spacing = spacing
+        self.spreads = spreads
+        self.leading = leading()
+        self.trailing = trailing()
+    }
+
+    public var body: some View {
+        HStack(alignment: alignment, spacing: spacing) {
+            leading
+            if spreads { Spacer() }
+            trailing
+        }
+    }
+}
+
+/// A column with what comes first at its top and the rest at its foot, and the room between them.
+public struct SpreadColumn<Top: View, Bottom: View>: View {
+    private let alignment: HorizontalAlignment
+    private let spacing: CGFloat?
+    private let top: Top
+    private let bottom: Bottom
+
+    public init(alignment: HorizontalAlignment = .center, spacing: CGFloat? = nil, @ViewBuilder _ top: () -> Top, @ViewBuilder bottom: () -> Bottom) {
+        self.alignment = alignment
+        self.spacing = spacing
+        self.top = top()
+        self.bottom = bottom()
+    }
+
+    public var body: some View {
+        VStack(alignment: alignment, spacing: spacing) {
+            top
+            Spacer()
+            bottom
+        }
+    }
+}
+
+extension SpreadColumn where Bottom == EmptyView {
+    /// What it holds at the top, and the room under it.
+    public init(alignment: HorizontalAlignment = .center, spacing: CGFloat? = nil, @ViewBuilder _ top: () -> Top) {
+        self.init(alignment: alignment, spacing: spacing, top, bottom: { EmptyView() })
+    }
+}
+
 /// One thing to choose in Settings: what it is, what it does, and its control.
 public struct SettingRow<Control: View>: View {
     private let title: String
@@ -41,12 +98,12 @@ public struct SettingRow<Control: View>: View {
 
     public var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: Space.xl) {
+            SpreadRow(spacing: Space.xl) {
                 VStack(alignment: .leading, spacing: Space.xs) {
                     Text(title).textStyle(.bodyStrong)
                     if !about.isEmpty { Text(about).textStyle(.body, .soft).fixedSize(horizontal: false, vertical: true) }
                 }
-                Spacer()
+            } trailing: {
                 control.tint(Palette.toggle)
             }
             .padding(.vertical, Space.l)

@@ -10,19 +10,19 @@ struct AssignSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top) {
+            SpreadRow(alignment: .top) {
                 VStack(alignment: .leading, spacing: Space.s) {
-                    Text("Assign speakers").textStyle(.sheetTitle)
+                    Title("Assign speakers", .sheet)
                     Text("Name each voice and we’ll relabel the whole transcript.").textStyle(.body, .soft)
                 }
-                Spacer()
+            } trailing: {
                 IconButton("xmark", "Close", isTipBelow: true, edge: .trailing, act: close)
             }
             .padding(.leading, Space.xxl).padding(.trailing, Space.l).padding(.top, Space.page).padding(.bottom, Space.m).zIndex(1)
             speakers
             Hairline()
-            HStack(spacing: Space.s) {
-                Spacer()
+            SpreadRow(spacing: Space.s) {
+            } trailing: {
                 Button("Cancel", action: close).buttonStyle(.filled(height: Metrics.largeControl))
                 Button("Save names") { meeting.name(typed) }.buttonStyle(.filled(isMain: true, height: Metrics.largeControl)).keyboardShortcut(.defaultAction)
             }
@@ -36,22 +36,19 @@ struct AssignSheet: View {
     }
 
     private var speakers: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: Space.xxl) {
-                    // lint:allow foreach-self-id each speaker is there once
-                    ForEach(meeting.speakers, id: \.self) { who in
-                        SpeakerForm(who: who, quotes: Voices.quotes(of: who, in: meeting.turns), name: typed[who] ?? "", choices: choices(who), isOpen: open == who) {
-                            typed[who] = $0
-                        } onOpen: { isOpen in
-                            if isOpen { open = who } else if open == who { open = nil }
-                        }
-                        .id(who).zIndex(open == who ? 1 : 0)
+        PageScroll(scrollsTo: open) {
+            VStack(alignment: .leading, spacing: Space.xxl) {
+                // lint:allow foreach-self-id each speaker is there once
+                ForEach(meeting.speakers, id: \.self) { who in
+                    SpeakerForm(who: who, quotes: Voices.quotes(of: who, in: meeting.turns), name: typed[who] ?? "", choices: choices(who), isOpen: open == who) {
+                        typed[who] = $0
+                    } onOpen: { isOpen in
+                        if isOpen { open = who } else if open == who { open = nil }
                     }
+                    .id(who).zIndex(open == who ? 1 : 0)
                 }
-                .padding(.horizontal, Space.xxl).padding(.top, Space.l).padding(.bottom, Space.underBar)  // room for the last list of names
             }
-            .onChange(of: open) { if let open { withAnimation { proxy.scrollTo(open, anchor: .center) } } }
+            .padding(.horizontal, Space.xxl).padding(.top, Space.l).padding(.bottom, Space.underBar)  // room for the last list of names
         }
     }
 

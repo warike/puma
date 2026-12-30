@@ -47,7 +47,10 @@ A screen is a file in `PumaUI/Features`. It puts components together and calls m
 | `screen-part` | No modifier, shape, style, layout, protocol or `typealias`, an `extension` only of a type in the same file, and no name in backticks. Also in `App/Shell` |
 | `raw-shape` | No shape, path, `Canvas`, picture, gradient, material, `Font`, `CGFloat`, `EdgeInsets`, `GeometryReader` or `AttributedString` |
 | `raw-motion` | No curve, `.animation`, `withAnimation(curve)` or transition of SwiftUI; motion comes from `Components` |
-| `raw-control` | No `Toggle`, `Picker`, `Slider`, `Menu`, `List`, `Label` or other system control, and no `.help`; menus may hold them |
+| `raw-control` | No `Toggle`, `Picker`, `Slider`, `Menu`, `Label` or other system control, and no `.help`; menus may hold them |
+| `raw-scroll-view` | No `ScrollView`, `ScrollViewReader`, `List` or `Form`: a page that scrolls is a `PageScroll`, and `PageScroll(scrollsTo:)` brings a part to the middle |
+| `raw-section-header` | No text takes a style of a title or a header (`.pageTitle`, `.sheetTitle`, `.noteTitle`, `.heading`, `.readingTitle`, `.brand`, `.caps`): it is a `Title` or a `SectionHeader`. Text with a style of the body stays |
+| `raw-row-line` | No `Spacer`: a line with something at its end is a `SpreadRow`, a column with a foot a `SpreadColumn` |
 | `screen-token` | From the theme only `Metrics` and `Space`; `Palette`, `Typeface`, `Opacity`, `Shadow` and `Motion` stay in `Components` |
 | `screen-size` | A size, room or offset is `Metrics.x`, `Space.x`, a sum of them, or 0. `.padding()` without a size is the system's, so it is found too |
 

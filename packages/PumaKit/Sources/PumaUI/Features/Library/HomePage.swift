@@ -6,12 +6,12 @@ struct HomePage: View {
     let app: AppModel
 
     var body: some View {
-        ScrollView {
+        PageScroll {
             HStack(alignment: .top, spacing: Space.l) {
                 LazyVStack(alignment: .leading, spacing: Space.m) {
-                    HStack {
-                        Text("Welcome back\(app.preferences.firstName.map { ", \($0)" } ?? "")").textStyle(.pageTitle)
-                        Spacer()
+                    SpreadRow {
+                        Title("Welcome back\(app.preferences.firstName.map { ", \($0)" } ?? "")", .page)
+                    } trailing: {
                         StartButton(app: app)
                     }
                     .padding(.bottom, Space.m)
@@ -28,7 +28,7 @@ struct HomePage: View {
         let days = app.library.dictationDays
         if days.isEmpty { Text("No dictations yet. Hold \(app.shortcuts.dictate) and speak.").textStyle(.body, .soft) }
         ForEach(days) { day in
-            Text(day.day.dayTitle).textStyle(.caps, .soft)
+            SectionHeader(day.day.dayTitle)
             VStack(spacing: 0) {
                 ForEach(day.notes) { note in
                     if note.id != day.notes.first?.id { Hairline() }
