@@ -74,6 +74,7 @@ import PumaCore
         meetingTalk = TalkModel(service: services.writing, preferences: preferences) { meeting.material }
         libraryTalk = TalkModel(service: services.writing, preferences: preferences) { Material.allMeetings(notes.saved) }
         agenda.onSoon = { [weak self] in self?.offer($0) }
+        agenda.onAnswer = { [weak windows] in windows?.showLast() }
     }
 
     // MARK: Starting and quitting

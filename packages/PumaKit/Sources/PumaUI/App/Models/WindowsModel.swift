@@ -6,6 +6,8 @@ import Observation
     public enum Window: Sendable { case meeting, library }
 
     public private(set) var shown: Set<Window> = []
+    /// The window the person was in last.
+    @ObservationIgnored private var last: Window?
     /// `focus`: the person clicked for it, so it may take the keyboard.
     @ObservationIgnored var onShow: (_ window: Window, _ focus: Bool) -> Void = { _, _ in }
     @ObservationIgnored var onHide: (Window) -> Void = { _ in }
@@ -16,7 +18,17 @@ import Observation
 
     public func show(_ window: Window, focus: Bool = false) {
         shown.insert(window)
+        if focus { last = window }
         onShow(window, focus)
+    }
+
+    /// Brings back the window the person was in, after macOS put another app in front of it.
+    func showLast() { if let last, isShown(last) { show(last, focus: true) } }
+
+    /// The person clicked into it, or brought it back from the Dock.
+    func didBecomeKey(_ window: Window) {
+        shown.insert(window)
+        last = window
     }
 
     public func hide(_ window: Window) {

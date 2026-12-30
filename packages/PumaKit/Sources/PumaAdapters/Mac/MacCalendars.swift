@@ -19,10 +19,13 @@ public final class MacCalendars: CalendarSource {
         refresh()
     }
 
-    public func connect() {
+    public func connect(onAnswer: @escaping @MainActor () -> Void) {
         guard EKEventStore.authorizationStatus(for: .event) != .denied else { return access.open(.calendars) }
         store.requestFullAccessToEvents { [weak self] isAllowed, _ in
-            DispatchQueue.main.async { if isAllowed, let self, let onChange = self.onChange { self.start(onChange: onChange) } }
+            DispatchQueue.main.async {
+                if isAllowed, let self, let onChange = self.onChange { self.start(onChange: onChange) }
+                onAnswer()
+            }
         }
     }
 
