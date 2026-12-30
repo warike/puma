@@ -33,4 +33,4 @@ macOS asks for the microphone, for the sound of other apps, and for Accessibilit
 
 ## Licence
 
-MIT. The work of others that Puma is built on is in [NOTICE.md](NOTICE.md).
+[WTFPL](LICENSE): do what the fuck you want to. The work of others that Puma is built on keeps its own licences, in [NOTICE.md](NOTICE.md).
