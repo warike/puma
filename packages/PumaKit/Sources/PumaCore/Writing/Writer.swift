@@ -1,11 +1,20 @@
 import Foundation
 
 /// The language model behind summaries and answers. None is used until the person picks one.
+/// The raw values are what Preferences keeps: they never change.
 public enum Writer: String, Sendable, CaseIterable {
-    case mac, claude
+    case mac, claude, chatgpt
 
-    /// What the person must know before they pick Claude, in the same words wherever it can be picked. `Material` is what is sent.
-    public static let sentToClaude = "Your meetings go to Anthropic through the Claude Code on this Mac: their words, titles, guests and your own notes"
+    /// The company it goes to; nil: it stays on this Mac.
+    public var provider: Provider? {
+        switch self {
+        case .mac: nil
+        case .claude: .claude
+        case .chatgpt: .chatgpt
+        }
+    }
+
+    public var name: String { provider?.name ?? "This Mac" }
 }
 
 /// What a model is asked to write, and what it may read for it.

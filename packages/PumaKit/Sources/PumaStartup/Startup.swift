@@ -10,7 +10,7 @@ import PumaUI
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         let services = Services(speech: SpeechEngine(models: models), sounds: MacSound(), sorter: VoiceSorting(models: models.appendingPathComponent("speakers")),
                                 writing: MacWriting(), store: NoteFolder(support.appendingPathComponent("Puma/notes")), calendar: MacCalendars(access: access),
-                                calls: AppSounds(), typer: CursorTyper(), keys: MacShortcuts(), access: access)
+                                calls: AppSounds(), typer: CursorTyper(), keys: MacShortcuts(), access: access, signIn: CLISignIn())
         return AppModel(services: services, preferences: Preferences(store: store))
     }
 

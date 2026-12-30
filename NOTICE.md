@@ -17,5 +17,7 @@ The models that tell speakers apart are by pyannote (Community-1), WeSpeaker and
 
 The mountain in the app's icon is the mark of Warike. `apps/macos/Icon/Puma.svg` is the drawing that `Puma.icns` was made from.
 
+Claude is a trademark of Anthropic, and ChatGPT and Codex are trademarks of OpenAI. Puma is not affiliated with either, and names them in words only: it reaches them through their own command lines on this Mac.
+
 The models are fetched when the app is built and are not in this repository.
 The built app carries the licences: of the fonts in `Resources/fonts`, of the models for speakers beside them, and of the rest in `Resources/licences`.

@@ -5,7 +5,7 @@ A Mac app that writes down what you say and what is said in your calls. It is a 
 - **Dictate.** Hold `fn`, speak, let go. The text is pasted where your cursor is.
 - **Take notes in calls.** Puma notices a call, offers to write it down, and shows You and Them live.
 - **Know who spoke.** Voices are told apart after the call. You give them names, with the guests in your calendar as suggestions.
-- **Get a summary.** Written by Claude or by the Mac, once you choose one. Nobody reads your notes before that.
+- **Get a summary.** Written by Claude, by ChatGPT through Codex on this Mac, or by the Mac itself, once you choose one. Nobody reads your notes before that.
 
 | | |
 | --- | --- |
@@ -20,7 +20,7 @@ Speech becomes text with [TinyASR](https://huggingface.co/TelegramMessenger/Tiny
 
 Sound becomes text on the Mac itself. The sound is never saved and never sent. Notes are files in `~/Library/Application Support/Puma/notes`.
 
-One thing can send your words out: choosing Claude for summaries and answers. From then on every meeting goes to Anthropic when it ends, through the Claude Code you are signed in to: its words, title, guests and what you typed. A question about all your meetings sends their summaries. Choose This Mac or Off, and Puma sends nothing.
+One thing can send your words out: connecting Claude or ChatGPT for summaries and answers. From then on every meeting goes to Anthropic through the Claude Code on this Mac, or to OpenAI through Codex, when it ends: its words, title, guests and what you typed. A question about all your meetings sends their summaries. Puma signs in only through those command lines and keeps no key. Choose This Mac or Off, or disconnect, and Puma sends nothing.
 
 Names you give to speakers are remembered in Puma's preferences, to suggest them next time. A deleted note goes to the Trash.
 

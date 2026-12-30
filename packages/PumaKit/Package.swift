@@ -29,7 +29,7 @@ let package = Package(
         // The speech library, compiled from source by tools/native/vendor.sh.
         .binaryTarget(name: "CTinyASR", path: "Vendor/CTinyASR.xcframework"),
         .testTarget(name: "PumaCoreTests", dependencies: ["PumaCore"]),
-        .testTarget(name: "PumaAdaptersTests", dependencies: ["PumaAdapters", "PumaCore"]),
+        .testTarget(name: "PumaAdaptersTests", dependencies: ["PumaAdapters", "PumaCore", "PumaMocks"]),
         .testTarget(name: "PumaUITests", dependencies: ["PumaUI", "PumaCore", "PumaMocks"]),
     ],
     swiftLanguageModes: [.v6]

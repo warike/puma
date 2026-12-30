@@ -6,7 +6,7 @@ import PumaCore
 @MainActor @Observable public final class LibraryModel {
     public enum Page: Sendable { case home, notetaker }
     public enum Settings: String, CaseIterable, Identifiable, Sendable {
-        case general, notetaker, privacy
+        case general, notetaker, summaries, privacy
         public var id: Self { self }
     }
 

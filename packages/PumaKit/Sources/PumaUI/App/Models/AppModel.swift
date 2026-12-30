@@ -14,9 +14,11 @@ import PumaCore
     let typer: any TextTyper
     let keys: any ShortcutKeys
     let access: any MacAccess
+    let signIn: any SignInTool
 
     public init(speech: any SpeechService, sounds: any SoundSources, sorter: any VoiceSorter, writing: any WritingService, store: any NoteStore,
-                calendar: any CalendarSource, calls: any CallSensor, typer: any TextTyper, keys: any ShortcutKeys, access: any MacAccess) {
+                calendar: any CalendarSource, calls: any CallSensor, typer: any TextTyper, keys: any ShortcutKeys, access: any MacAccess,
+                signIn: any SignInTool) {
         self.speech = speech
         self.sounds = sounds
         self.sorter = sorter
@@ -27,6 +29,7 @@ import PumaCore
         self.typer = typer
         self.keys = keys
         self.access = access
+        self.signIn = signIn
     }
 }
 
@@ -45,6 +48,7 @@ import PumaCore
     public let notetaker: NotetakerModel
     public let meetingTalk: TalkModel
     public let libraryTalk: TalkModel
+    public let connections: ConnectionsModel
     let notices: Notices
     let services: Services
 
@@ -77,6 +81,9 @@ import PumaCore
                                    notices: notices, preferences: preferences, calls: services.calls)
         meetingTalk = TalkModel(service: services.writing, preferences: preferences) { meeting.material }
         libraryTalk = TalkModel(service: services.writing, preferences: preferences) { Material.allMeetings(notes.saved) }
+        connections = ConnectionsModel(tool: services.signIn, preferences: preferences, access: services.access)
+        connections.onConnect = { [weak self] in self?.connected($0) }
+        connections.onDisconnect = { [weak self] in if self?.preferences.writer == $0.writer { self?.choose(nil) } }
         agenda.onSoon = { [weak self] in self?.offer($0) }
         agenda.onAnswer = { [weak windows] in windows?.showLast() }
     }
@@ -88,6 +95,7 @@ import PumaCore
         bindKeys()
         services.access.askEarly { [weak self] in self?.bindKeys() }
         agenda.start()
+        connections.refresh()
         watching = Task { [weak self, calls = services.calls] in
             for await apps in calls.changes() {
                 self?.sounding = apps
@@ -197,9 +205,20 @@ import PumaCore
 
     // MARK: Who writes
 
-    public func isReady(_ writer: Writer) -> Bool { services.writing.isReady(writer) }
+    /// It can write now: This Mac has Apple Intelligence on, or the person connected the provider.
+    public func isReady(_ writer: Writer) -> Bool {
+        guard let provider = writer.provider else { return services.writing.isReady(writer) }
+        return connections.isConnected(provider)
+    }
 
+    /// A provider that is not connected yet is connected first, on its page in Settings; then it is the writer.
     public func choose(_ writer: Writer?) {
+        if let provider = writer?.provider, !preferences.connected.contains(provider) {
+            openLibrary(settings: .summaries)
+            return connections.connect(provider)
+        }
+        // A sign-in left running would make its provider the writer again when it ends.
+        for provider in Provider.allCases where provider.writer != writer { connections.cancel(provider) }
         preferences.choose(writer)
         if writer == .mac, !isReady(.mac) { services.access.open(.appleIntelligence) }
         meetingTalk.writerChosen()
@@ -207,6 +226,11 @@ import PumaCore
         guard meeting.phase == .done, let id = meeting.id else { return }
         if writer == nil { if meeting.tab == .summary { meeting.tab = .transcript } }
         else if meeting.step == nil, meeting.note.summary == nil, windows.isShown(.meeting) { after.summarize(id) }
+    }
+
+    private func connected(_ provider: Provider) {
+        windows.showLast()
+        choose(provider.writer)
     }
 
     public func openAccounts() { services.access.open(.accounts) }

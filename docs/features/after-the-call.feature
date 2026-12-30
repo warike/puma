@@ -11,14 +11,20 @@ Feature: After the call
 
   Scenario: Nobody reads the note before a choice
     Given no writer was chosen
-    Then the note asks to choose Claude or This Mac
+    Then the note asks to choose Claude, ChatGPT or This Mac
+    And each choice says what is sent before it is made
     And no word has left the Mac
 
-  Scenario: What Claude gets
-    Given Claude was chosen
+  Scenario: What a provider gets
+    Given Claude or ChatGPT was chosen
     Then each new meeting is summarised when it ends
-    And its words, title, guests and typed notes go to Anthropic
-    And a question about all meetings sends their summaries, or the start of their words
+    And its words, title, guests and typed notes go to Anthropic through Claude Code, or to OpenAI through Codex
+    And a question about all meetings sends their summaries, or the start of their words, and says how many do not fit
+
+  Scenario: A summary that cannot be written
+    When the writer is signed out, has no network, stops halfway or writes nothing
+    Then the note says why, and offers to write it again
+    And the note itself is kept
 
   Scenario: Ask about the meeting
     Given a writer was chosen

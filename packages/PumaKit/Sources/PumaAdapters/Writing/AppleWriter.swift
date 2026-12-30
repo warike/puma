@@ -16,9 +16,9 @@ enum AppleWriter {
 
     static func write(_ task: WritingTask, onText: @escaping @MainActor (String) -> Void) async throws -> String {
         guard isReady else {
-            throw WritingError(errorDescription: "Apple Intelligence is off on this Mac. Turn it on in System Settings, or pick Claude in Settings, Notetaker.")
+            throw WritingError(errorDescription: "Apple Intelligence is off on this Mac. Turn it on in System Settings, or choose another writer in Settings, Summaries and answers.")
         }
-        let material = try await shortened(task.material)
+        let material = try await shortened(task.material) { try await LanguageModelSession(instructions: boilDown).respond(to: $0).content }
         var written = ""
         for try await part in LanguageModelSession(instructions: task.instructions).streamResponse(to: material) {
             written = part.content
@@ -27,19 +27,22 @@ enum AppleWriter {
         return written
     }
 
-    /// A long meeting is first boiled down piece by piece.
-    private static func shortened(_ material: String) async throws -> String {
-        var text = material
-        while text.count > limit {
+    /// A long meeting is first boiled down, every piece of it in turn, until it fits. What stands before the transcript (the
+    /// meeting, its guests, the person's own notes and who is who) is kept as it is.
+    static func shortened(_ material: String, boil: (String) async throws -> String) async throws -> String {
+        let mark = material.range(of: Material.transcriptMark), split = mark.flatMap { material[$0.upperBound...].firstIndex(of: "\n") }
+        let head = split.map { String(material[...$0]) } ?? ""
+        var text = split.map { String(material[material.index(after: $0)...]) } ?? material
+        while head.count + text.count > limit {
             var notes: [String] = []
-            for piece in pieces(of: text, size: piece) {
-                notes.append(try await LanguageModelSession(instructions: boilDown).respond(to: piece).content)
-            }
+            for piece in pieces(of: text, size: piece) { notes.append(try await boil(piece)) }
             let shorter = notes.joined(separator: "\n")
-            guard shorter.count < text.count else { break }
+            guard shorter.count < text.count else {
+                throw WritingError(errorDescription: "This meeting is too long for Apple's model. Choose Claude or ChatGPT in Settings, Summaries and answers.")
+            }
             text = shorter
         }
-        return text
+        return head + text
     }
 
     /// Cuts between lines, and inside a line only when it is longer than a piece.

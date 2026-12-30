@@ -57,19 +57,37 @@ public struct ScriptedVoices: VoiceSorter {
     public func stretches(in sound: [Int16]) async throws -> [VoiceStretch] { stretches }
 }
 
-/// Writes the same text whatever it is asked, bit by bit.
-public struct ScriptedWriting: WritingService {
+/// Writes the same text whatever it is asked, bit by bit, and keeps what each writer was asked. `lock` guards what it keeps.
+public final class ScriptedWriting: WritingService, @unchecked Sendable {
     private let summary: String
     private let answer: String
     private let pause: Duration
+    private let ready: Set<Writer>
+    /// Guards `asked`: tasks write from any thread.
+    private let lock = NSLock()
+    private var asked: [(Writer, WritingTask)] = []
+    private var why: String?
 
-    public init(summary: String = "# Pricing\nThe page is ready.", answer: String = "You promised Anna the pricing page.", pause: Duration = .zero) {
+    public init(summary: String = "# Pricing\nThe page is ready.", answer: String = "You promised Anna the pricing page.", pause: Duration = .zero,
+                ready: Set<Writer> = [.mac]) {
         self.summary = summary
         self.answer = answer
         self.pause = pause
+        self.ready = ready
     }
 
+    /// Who was asked to write, and what, in order.
+    public var tasks: [(writer: Writer, task: WritingTask)] { lock.withLock { asked.map { (writer: $0.0, task: $0.1) } } }
+
+    /// From now on each writer fails, and says this; nil: it writes again.
+    public func fail(saying why: String?) { lock.withLock { self.why = why } }
+
     public func write(_ task: WritingTask, with writer: Writer, onText: @escaping @MainActor (String) -> Void) async throws -> String {
+        let why = lock.withLock {
+            asked.append((writer, task))
+            return self.why
+        }
+        if let why { throw ScriptedTrouble(errorDescription: why) }
         guard task.instructions.hasPrefix("You write the notes") else { return answer }
         for part in [0.3, 0.7] {
             await onText(String(summary.prefix(Int(Double(summary.count) * part))))
@@ -78,7 +96,46 @@ public struct ScriptedWriting: WritingService {
         return summary
     }
 
-    public func isReady(_ writer: Writer) -> Bool { writer == .claude }
+    public func isReady(_ writer: Writer) -> Bool { ready.contains(writer) }
+}
+
+struct ScriptedTrouble: LocalizedError { let errorDescription: String? }
+
+/// A command line that says what it is told to: a login, then the steps of a sign-in.
+public final class ScriptedSignIn: SignInTool {
+    public var logins: [Provider: Login]
+    /// What each sign-in says, one after the other.
+    public var script: [Provider: [SignInEvent]]
+    /// Said once a code comes.
+    public var answer: SignInEvent = .accepted(Account(isOwnLogin: false))
+    public private(set) var codes: [String] = []
+    public private(set) var started: [Provider] = []
+    public private(set) var cancelled: [Provider] = []
+    private var listeners: [Provider: @MainActor (SignInEvent) -> Void] = [:]
+
+    public init(logins: [Provider: Login] = [:], script: [Provider: [SignInEvent]] = [:]) {
+        self.logins = logins
+        self.script = script
+    }
+
+    public func status(of provider: Provider) async -> Login { logins[provider] ?? .signedOut }
+
+    public func start(_ provider: Provider, onEvent: @escaping @MainActor (SignInEvent) -> Void) {
+        started.append(provider)
+        listeners[provider] = onEvent
+        script[provider, default: []].forEach(onEvent)
+    }
+
+    public func send(code: String, to provider: Provider) {
+        codes.append(code)
+        listeners[provider]?(answer)
+    }
+
+    /// A late word of a cancelled sign-in still reaches its listener, as it can from a real one.
+    public func cancel(_ provider: Provider) { cancelled.append(provider) }
+
+    /// The command line says something more.
+    public func say(_ event: SignInEvent, for provider: Provider) { listeners[provider]?(event) }
 }
 
 /// Notes that are gone when the test is.
