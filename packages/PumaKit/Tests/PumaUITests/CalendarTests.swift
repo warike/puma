@@ -17,6 +17,17 @@ import Testing
         #expect(bench.app.agenda.isConnected == allows)
     }
 
+    @Test func aWindowBroughtBackFromTheDockComesBackToo() async {
+        let bench = await Bench()
+        bench.app.windows.show(.library, focus: true)
+        bench.app.windows.didHide(.library)
+        bench.app.windows.didBecomeKey(.library)
+        var shown: [WindowsModel.Window] = []
+        bench.app.windows.onShow = { if $1 { shown.append($0) } }
+        bench.app.agenda.connect()
+        #expect(shown == [.library])
+    }
+
     @Test func aConnectedCalendarAsksNothing() async {
         let bench = await Bench()
         bench.app.agenda.connect()
