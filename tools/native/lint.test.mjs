@@ -42,6 +42,7 @@ const FIXTURES = {
   'state-init-call': [SCREEN, 'struct Page: View {\n  @State private var model = PageModel()\n}', 'struct Page: View {\n  let model: PageModel\n}'],
   'no-onappear-task': [SCREEN, view('Text("a").onAppear { Task { await load() } }'), view('Text("a").task { await load() }')],
   'inline-binding': [SCREEN, view('Toggle("a", isOn: Binding(get: { on }, set: { on = $0 }))'), view('Toggle("a", isOn: $model.on)')],
+  'unwrapped-binding': [COMPONENT, 'struct Page: View {\n  var body: some View { if let name = Binding($model.name) { NameField(text: name) } }\n}', 'struct Page: View {\n  var body: some View { if let name = model.name { NameField(text: name) { model.name = $0 } } }\n}'],
   'global-defaults': [MODEL, inClass('UserDefaults.standard.set(1, forKey: "a")'), inClass('store.set(1, forKey: "a")')],
   'stream-buffer': [ADAPTER, inClass('let stream = AsyncStream<Int> { _ in }'), inClass('let stream = AsyncStream<Int>(bufferingPolicy: .bufferingNewest(1)) { _ in }')],
   'detached-task': [ADAPTER, inClass('Task { await run() }'), inClass('running = Task { await run() }')],

@@ -2,6 +2,10 @@ Feature: The main window
   Scenario: Find a note
     Then dictations are on Home and meetings are on Notetaker, by day
 
+  Scenario: Search
+    When the person opens the search and closes it with its cross or Escape
+    Then every meeting is listed again
+
   Scenario: In the Dock
     Given Puma runs
     Then its icon is in the Dock
