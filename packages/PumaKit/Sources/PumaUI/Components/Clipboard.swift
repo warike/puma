@@ -1,0 +1,36 @@
+import AppKit
+import SwiftUI
+
+@MainActor public enum Clipboard {
+    public static func copy(_ text: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+    }
+}
+
+/// Copies, and shows for a moment that it did.
+public struct CopyButton: View {
+    private let name: String
+    private let edge: HorizontalAlignment
+    private let text: () -> String
+    @State private var copied = 0
+    @State private var showsCheck = false
+
+    public init(_ name: String, edge: HorizontalAlignment = .center, text: @escaping () -> String) {
+        self.name = name
+        self.edge = edge
+        self.text = text
+    }
+
+    public var body: some View {
+        IconButton(showsCheck ? "checkmark" : "square.on.square", showsCheck ? "Copied" : name, edge: edge) {
+            Clipboard.copy(text())
+            copied += 1
+        }
+        .task(id: copied) {
+            showsCheck = copied > 0
+            try? await Task.sleep(for: .seconds(1.2))
+            showsCheck = false
+        }
+    }
+}

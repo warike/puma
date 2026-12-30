@@ -1,0 +1,17 @@
+{
+  "name": "puma",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24 <27" },
+  "scripts": {
+    "lint": "node tools/native/lint.mjs && node tools/privacy-lint/check.mjs && npm run copies",
+    "copies": "jscpd --min-tokens 50 --format swift --exit-code 1 --reporters console packages/PumaKit/Sources apps/macos/Sources",
+    "test": "node --liftoff-only --test tools/native/lint.test.mjs tools/privacy-lint/check.test.mjs"
+  },
+  "devDependencies": {
+    "jscpd": "5.4.1",
+    "tree-sitter-wasms": "0.1.13",
+    "web-tree-sitter": "0.20.8"
+  },
+  "license": "MIT"
+}

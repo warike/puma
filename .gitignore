@@ -9,3 +9,4 @@ vendor/
 xcuserdata/
 .claude/worktrees/
 .claude/settings.local.json
+Vendor/

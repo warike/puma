@@ -1,0 +1,142 @@
+import Foundation
+import Observation
+import PumaCore
+
+/// What the black shape around the camera shows. It holds the cards and the pointer; the rest it reads from the models
+/// that own it.
+@MainActor @Observable public final class IslandModel {
+    /// What stands beside the camera.
+    public enum Wings: Equatable, Sendable { case none, rest, dictating, working, noting }
+
+    /// What stands under it.
+    public enum Panel: Equatable, Sendable {
+        case none, choices, talk
+        /// The key that finishes a dictation.
+        case hint(key: String)
+        case words(String)
+        case notice(String)
+        case card(Card)
+    }
+
+    public enum Card: Equatable, Sendable {
+        case call(CallOffer)
+        case stopped
+        case question(Question)
+    }
+
+    /// Another app is in a call, or a meeting is about to start.
+    public struct CallOffer: Equatable, Sendable {
+        public let title: String
+        public let when: String
+        /// Where to join; the button then does both.
+        public let link: URL?
+
+        public init(title: String, when: String, link: URL? = nil) {
+            self.title = title
+            self.when = when
+            self.link = link
+        }
+    }
+
+    public enum Question: Equatable, Sendable {
+        /// Only a few words were captured. Keep this note?
+        case keep(UUID)
+        /// It sounded like this language, which is not one of the chosen.
+        case add(language: String)
+    }
+
+    public static let secondsToResume = 7.0
+    private static let secondsToAnswer = 15.0
+    private static let secondsToLeave = 0.35
+    private static let longestWords = 130
+
+    /// Opens the menu. The shell knows how.
+    @ObservationIgnored var onMore: () -> Void = {}
+    public private(set) var isPointed = false
+    public private(set) var card: Card?
+    @ObservationIgnored private var leaving: Task<Void, Never>?
+    @ObservationIgnored private var expiring: Task<Void, Never>?
+
+    private let recorder: Recorder
+    private let notices: Notices
+    private let windows: WindowsModel
+    private let preferences: Preferences
+    private let keys: any ShortcutKeys
+
+    init(recorder: Recorder, notices: Notices, windows: WindowsModel, preferences: Preferences, keys: any ShortcutKeys) {
+        self.recorder = recorder
+        self.notices = notices
+        self.windows = windows
+        self.preferences = preferences
+        self.keys = keys
+    }
+
+    public var wings: Wings {
+        if card != nil, notices.text == nil { return .none }
+        switch recorder.mode {
+        case .idle: return isPointed || notices.text != nil ? .none : .rest
+        case .dictating: return .dictating
+        case .noting: return .noting
+        case .finishing: return .working
+        }
+    }
+
+    public var panel: Panel {
+        if let text = notices.text { return .notice(text) }
+        if let card { return .card(card) }
+        switch recorder.mode {
+        case .idle: return isPointed ? .choices : .none
+        case .dictating where preferences.liveText: return .words(words)
+        case .dictating: return isPointed ? .hint(key: keys.names.dictate) : .none
+        case .noting: return isPointed && !windows.isShown(.meeting) ? .talk : .none
+        case .finishing: return .none
+        }
+    }
+
+    private var words: String {
+        let text = Word.join(recorder.live[.room] ?? []).replacingOccurrences(of: "\n", with: " ")
+        return text.isEmpty ? "Listening…" : text.count > Self.longestWords ? "…" + text.suffix(Self.longestWords) : text
+    }
+
+    // MARK: The pointer
+
+    /// Leaves a moment to come back, and time to read a card while the pointer is on it.
+    public func point(isInside: Bool) {
+        leaving?.cancel()
+        guard isInside != isPointed else { return }
+        guard !isInside else {
+            isPointed = true
+            expiring?.cancel()
+            return
+        }
+        leaving = later(.seconds(Self.secondsToLeave)) { [weak self] in
+            self?.isPointed = false
+            self?.expire()
+        }
+    }
+
+    // MARK: Cards
+
+    public func show(_ card: Card) {
+        notices.clear()
+        self.card = card
+        expire()
+    }
+
+    public func closeCard() {
+        expiring?.cancel()
+        card = nil
+    }
+
+    /// A question waits; an offer goes away by itself.
+    private func expire() {
+        expiring?.cancel()
+        let seconds: Double? = switch card {
+        case .call: Self.secondsToAnswer
+        case .stopped: Self.secondsToResume
+        case .question, nil: nil
+        }
+        guard let seconds else { return }
+        expiring = later(.seconds(seconds)) { [weak self] in self?.card = nil }
+    }
+}

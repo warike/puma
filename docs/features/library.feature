@@ -1,0 +1,16 @@
+Feature: The main window
+  Scenario: Find a note
+    Then dictations are on Home and meetings are on Notetaker, by day
+
+  Scenario: Connect the calendar
+    Given no calendar is connected
+    Then Notetaker and Settings offer to connect one
+    And after that the next meeting is shown with its time
+
+  Scenario: Delete a note
+    When the person deletes a note
+    Then its file is in the Trash
+
+  Scenario: Settings
+    Then the person can choose the microphone, languages, theme, live text and who writes summaries
+    And there is always at least one language

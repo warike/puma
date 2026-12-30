@@ -1,0 +1,90 @@
+import AppKit
+import PumaAdapters
+import PumaCore
+import PumaMocks
+import PumaStartup
+import PumaUI
+
+/// Walks through the real app, unseen: real models, real windows and real clicks, with files as the microphone and the
+/// call. Checks what comes out and takes a picture of each step.
+@MainActor final class Walk {
+    private static let summary = """
+        # Pricing and design
+        The team moved the review to Thursday and agreed on the pricing page.
+        ## Design
+        - Review moves to **Thursday at three**
+        - Speaker 1 thinks it is fine
+        ## Next steps
+        - You: send Anna the pricing page
+        """
+
+    let sounds: FileSounds
+    let room: URL, call: URL, two: URL
+    let calendar = ScriptedCalendar()
+    let keys = HandKeys()
+    let board = NSPasteboard(name: .init("puma-check"))
+    let app: AppModel
+    private let shell: AppShell
+    private let pictures: Pictures
+    private var failed = 0
+
+    init(room: String, call: String, two: String, out: String) {
+        self.room = URL(fileURLWithPath: room)
+        self.call = URL(fileURLWithPath: call)
+        self.two = URL(fileURLWithPath: two)
+        sounds = FileSounds(room: self.room)
+        let out = URL(fileURLWithPath: out), suite = "tech.warike.puma.check.walk"
+        pictures = Pictures(folder: out)
+        UserDefaults.standard.removePersistentDomain(forName: suite)
+        let preferences = Preferences(store: UserDefaults(suiteName: suite) ?? .standard, name: "Sam Rivera")
+        preferences.theme = .light
+        let services = Services(
+            speech: SpeechEngine(models: Startup.models), sounds: sounds, sorter: VoiceSorting(models: Startup.models.appendingPathComponent("speakers")),
+            writing: ScriptedWriting(summary: Self.summary, pause: .seconds(0.6)), store: NoteFolder(out.appendingPathComponent("notes-\(UUID().uuidString)")),
+            calendar: calendar, calls: ScriptedCalls(), typer: CursorTyper(board: board, canType: { false }), keys: keys, access: OpenAccess())
+        app = AppModel(services: services, preferences: preferences)
+        shell = AppShell(app: app, isUnseen: true)
+    }
+
+    func run() async {
+        app.start()
+        await app.recorder.load()
+        check("the models load", app.recorder.isReady)
+        await island()
+        await dictation()
+        await meeting()
+        await twoVoices()
+        await library()
+        await loudspeaker()
+        guard failed == 0 else { fail("\(failed) checks") }
+        print("PASS")
+    }
+
+    // MARK: Tools
+
+    func check(_ name: String, _ isRight: Bool) {
+        print("\(isRight ? "ok  " : "FAIL") \(name)")
+        if !isRight { failed += 1 }
+    }
+
+    func pause(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
+
+    func wait(_ seconds: Double, until isDone: () -> Bool) async -> Bool {
+        let end = Date().addingTimeInterval(seconds)
+        while !isDone(), Date() < end { await pause(0.05) }
+        return isDone()
+    }
+
+    func picture(_ name: String) { check("picture \(name)", pictures.take(name, of: shell.islandPanel, over: .systemIndigo)) }
+    func picture(_ name: String, _ window: WindowsModel.Window) { check("picture \(name)", pictures.take(name, of: shell.window(window))) }
+
+    /// A click on the island: so far from its middle, and so far below the edge of the screen.
+    func click(across: Double, down: Double) {
+        let panel = shell.islandPanel, at = NSPoint(x: panel.frame.width / 2 + across, y: panel.frame.height - down)
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            let event = NSEvent.mouseEvent(with: type, location: at, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                           windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)
+            if let event { panel.sendEvent(event) }
+        }
+    }
+}

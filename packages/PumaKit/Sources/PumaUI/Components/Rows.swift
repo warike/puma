@@ -1,0 +1,149 @@
+import SwiftUI
+
+/// A place to go, in the column at the side.
+public struct SideRow: View {
+    private let title: String
+    private let symbol: String
+    private let isSelected: Bool
+    private let go: () -> Void
+
+    public init(_ title: String, symbol: String, isSelected: Bool = false, go: @escaping () -> Void) {
+        self.title = title
+        self.symbol = symbol
+        self.isSelected = isSelected
+        self.go = go
+    }
+
+    public var body: some View {
+        Button(action: go) {
+            HStack(spacing: Space.m) {
+                Image(systemName: symbol).font(Typeface.symbol(13)).frame(width: Metrics.glyph)
+                Text(title).textStyle(.bodyStrong)
+            }
+        }
+        .buttonStyle(.row(height: Metrics.control, isSelected: isSelected)).accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+/// One thing to choose in Settings: what it is, what it does, and its control.
+public struct SettingRow<Control: View>: View {
+    private let title: String
+    private let about: String
+    private let isLast: Bool
+    private let control: Control
+
+    public init(_ title: String, about: String = "", isLast: Bool = false, @ViewBuilder control: () -> Control = { EmptyView() }) {
+        self.title = title
+        self.about = about
+        self.isLast = isLast
+        self.control = control()
+    }
+
+    public var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: Space.xl) {
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    Text(title).textStyle(.bodyStrong)
+                    if !about.isEmpty { Text(about).textStyle(.body, .soft).fixedSize(horizontal: false, vertical: true) }
+                }
+                Spacer()
+                control.tint(Palette.toggle)
+            }
+            .padding(.vertical, Space.l)
+            if !isLast { Hairline() }
+        }
+    }
+}
+
+/// A row's glyph on a square.
+public struct RowIcon: View {
+    public enum Look { case file, calendar }
+    private let symbol: String
+    private let look: Look
+
+    public init(_ symbol: String, look: Look) {
+        self.symbol = symbol
+        self.look = look
+    }
+
+    public var body: some View {
+        Image(systemName: symbol).font(Typeface.symbol(14, .regular)).foregroundStyle(look == .calendar ? Palette.calendar : Palette.ink)
+            .frame(width: Metrics.rowIcon, height: Metrics.rowIcon).surface(look == .calendar ? .card : .quiet, radius: Metrics.controlRadius).accessibilityHidden(true)
+    }
+}
+
+/// The first letter of a name on a disc, or a plus for a new one.
+public struct Face: View {
+    private let name: String?
+    public init(_ name: String?) { self.name = name }
+
+    public var body: some View {
+        Group {
+            if let name { Text(name.prefix(1).uppercased()).font(Typeface.initial).foregroundStyle(Palette.onFace) }
+            else { Image(systemName: "plus").font(Typeface.symbol(13)).foregroundStyle(Palette.mine) }
+        }
+        .frame(width: Metrics.face, height: Metrics.face).background(name == nil ? Palette.myBubble : Palette.face, in: .circle).accessibilityHidden(true)
+    }
+}
+
+/// The line before a meeting: green while it goes on.
+public struct EventMark: View {
+    private let isNow: Bool
+    public init(isNow: Bool) { self.isNow = isNow }
+
+    public var body: some View {
+        Capsule().fill(isNow ? Palette.hearing : Palette.faint).frame(width: Metrics.Island.timeLeft, height: Metrics.iconButton).accessibilityHidden(true)
+    }
+}
+
+/// Stop while it records, Resume afterwards.
+public struct RecordMark: View {
+    private let isRecording: Bool
+    public init(isRecording: Bool) { self.isRecording = isRecording }
+
+    public var body: some View {
+        Image(systemName: isRecording ? "stop.fill" : "record.circle").font(Typeface.symbol(isRecording ? 14 : 16)).foregroundStyle(Palette.recording).accessibilityHidden(true)
+    }
+}
+
+extension View {
+    /// Words someone else said, with a line beside them.
+    public func quoted() -> some View {
+        padding(.leading, Space.l).overlay(alignment: .leading) { Rectangle().fill(Palette.edge).frame(width: Metrics.quoteLine) }
+    }
+
+    /// A small fact in a box, such as a day.
+    public func tagged() -> some View { padding(.horizontal, Space.s).frame(height: Metrics.tag).surface(.card, radius: Metrics.rowRadius) }
+
+    /// A quiet message over a list.
+    public func banner() -> some View { padding(.horizontal, Space.m).frame(height: Metrics.transcriptBar).surface(.quiet, radius: Metrics.controlRadius) }
+}
+
+/// One of the pages of a note.
+public struct TabTitle<Mark: View>: View {
+    private let title: String
+    private let isSelected: Bool
+    private let isWorking: Bool
+    private let mark: Mark
+    private let go: () -> Void
+
+    public init(_ title: String, isSelected: Bool, isWorking: Bool = false, go: @escaping () -> Void, @ViewBuilder mark: () -> Mark = { EmptyView() }) {
+        self.title = title
+        self.isSelected = isSelected
+        self.isWorking = isWorking
+        self.go = go
+        self.mark = mark()
+    }
+
+    public var body: some View {
+        Button(action: go) {
+            HStack(spacing: Space.xs) {
+                mark
+                Text(title).textStyle(.rowStrong, isSelected ? .ink : .soft).shimmer(isWorking)
+            }
+            .padding(.bottom, Space.m)
+            .overlay(alignment: .bottom) { Rectangle().fill(isSelected ? Palette.ink : .clear).frame(height: Metrics.focusLine) }
+        }
+        .buttonStyle(.words()).accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}

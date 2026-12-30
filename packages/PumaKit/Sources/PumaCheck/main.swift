@@ -1,0 +1,85 @@
+import AppKit
+import PumaAdapters
+import PumaCore
+import PumaStartup
+
+// A developer's tool. Run it from the bundle that `app.sh check` puts together, where the models are.
+//
+// PumaCheck transcribe a.wav b.wav        what the models hear in each file, live and after
+// PumaCheck voices a.wav                  who speaks when in it
+// PumaCheck hear 5                        is the Mac's own sound coming in?
+// PumaCheck write claude|mac meeting.txt  the summary of the meeting in it
+// PumaCheck walk room.wav call.wav two.wav out   clicks through the real app, unseen, with a picture of each step
+let arguments = Array(CommandLine.arguments.dropFirst())
+let command = arguments.first ?? "", rest = Array(arguments.dropFirst())
+setvbuf(stdout, nil, _IOLBF, 0)
+
+func fail(_ message: String) -> Never {
+    print("FAIL \(message)")
+    exit(1)
+}
+
+func sound(_ path: String) -> [Float] {
+    guard let sound = try? SoundFile.read(URL(fileURLWithPath: path)) else { fail("cannot read \(path)") }
+    return sound
+}
+
+@MainActor func transcribe(_ paths: [String]) async throws {
+    let engine = SpeechEngine(models: Startup.models), clock = ContinuousClock()
+    try await engine.load(last: "en")
+    for path in paths {
+        let all = sound(path)
+        var live: [Word] = []
+        // Began in the future: sound that comes faster than real time leaves no gap to fill.
+        let reader = engine.reader(for: Listening(languages: Language.usual, last: "en", began: .distantFuture)) { live = $0 }
+        for start in stride(from: 0, to: all.count, by: 1_600) { reader.push(Array(all[start..<min(start + 1_600, all.count)])) }
+        var heard: Heard?
+        let time = await clock.measure { heard = await reader.finish() }
+        guard let heard else { continue }
+        let other = heard.otherLanguage.map { ", sounds like \($0)" } ?? "", name = URL(fileURLWithPath: path).lastPathComponent
+        print("\(name) [\(heard.language)\(other)] \(Int(heard.seconds)) s read in \(time)\n  \(Word.join(heard.words))\n  live: \(Word.join(live))")
+    }
+}
+
+func voices(_ path: String) async throws {
+    let sorter = VoiceSorting(models: Startup.models.appendingPathComponent("speakers"))
+    for part in try await sorter.stretches(in: Sound.samples(sound(path))) { print(String(format: "%6.1f - %6.1f  %@", part.start, part.end, part.id)) }
+}
+
+@MainActor func hear(_ seconds: Double) async throws {
+    let mac = SystemSound(), peak = Peak()
+    try mac.start(onSound: { chunk in Task { await peak.take(chunk) } }, onLost: {})
+    try await Task.sleep(for: .seconds(seconds))
+    mac.stop()
+    let loudest = await peak.value
+    print("peak \(loudest), other apps playing: \(AppSounds().apps().contains(where: \.plays) ? "yes" : "no")")
+    if loudest == 0 { exit(2) }
+}
+
+actor Peak {
+    private(set) var value: Float = 0
+    func take(_ chunk: [Float]) { value = max(value, chunk.map(abs).max() ?? 0) }
+}
+
+func write(_ writer: Writer, _ path: String) async throws {
+    let meeting = try String(contentsOfFile: path, encoding: .utf8)
+    print(try await MacWriting().write(.summary(of: meeting), with: writer) { _ in })
+}
+
+let work = Task { @MainActor in
+    do {
+        switch command {
+        case "transcribe" where !rest.isEmpty: try await transcribe(rest)
+        case "voices" where rest.count == 1: try await voices(rest[0])
+        case "hear": try await hear(rest.first.flatMap(Double.init) ?? 5)
+        case "write" where rest.count == 2:
+            guard let writer = Writer(rawValue: rest[0]) else { fail("no writer is called \(rest[0])") }
+            try await write(writer, rest[1])
+        case "walk" where rest.count == 4: await Walk(room: rest[0], call: rest[1], two: rest[2], out: rest[3]).run()
+        default: fail("commands: transcribe, voices, hear, write, walk")
+        }
+        exit(0)
+    } catch { fail(error.localizedDescription) }
+}
+NSApplication.shared.setActivationPolicy(.accessory)
+NSApplication.shared.run()

@@ -1,0 +1,158 @@
+import Foundation
+import PumaCore
+
+/// Reads nothing: hands out the words it is given.
+public struct ScriptedSpeech: SpeechService {
+    private let heard: Heard
+
+    public init(_ text: String, seconds: Double = 5, language: String = "en", otherLanguage: String? = nil) {
+        let words = text.split(separator: " ").enumerated().map { Word(String($1), start: Double($0) * 0.3, end: Double($0) * 0.3 + 0.25) }
+        heard = Heard(words: words, sound: [Int16](repeating: 0, count: Sound.count(seconds)), language: language, otherLanguage: otherLanguage)
+    }
+
+    public func load(last: String) async throws {}
+
+    public func reader(for listening: Listening, onWords: @escaping @MainActor ([Word]) -> Void) -> any SpeechReader { Reader(heard: heard, onWords: onWords) }
+
+    private struct Reader: SpeechReader {
+        let heard: Heard
+        let onWords: @MainActor ([Word]) -> Void
+        func push(_ chunk: [Float]) { DispatchQueue.main.async { onWords(heard.words) } }
+        func finish() async -> Heard { heard }
+    }
+}
+
+/// Sound that a test plays by hand.
+public final class HandSounds: SoundSources {
+    public final class Source: SoundSource {
+        private var onSound: (@Sendable ([Float]) -> Void)?
+        private var onLost: (@MainActor () -> Void)?
+        public private(set) var isOn = false
+
+        public func start(onSound: @escaping @Sendable ([Float]) -> Void, onLost: @escaping @MainActor () -> Void) {
+            self.onSound = onSound
+            self.onLost = onLost
+            isOn = true
+        }
+
+        public func stop() { isOn = false }
+        public func play(_ level: Float = 0.3) { onSound?([Float](repeating: level, count: Sound.rate / 10)) }
+        public func lose() { onLost?() }
+    }
+
+    public private(set) var sources: [Side: Source] = [:]
+    public let microphones = [MicrophoneChoice(id: "desk", name: "Desk microphone")]
+    public init() {}
+
+    public func source(for side: Side, microphone: String?) -> any SoundSource {
+        let source = Source()
+        sources[side] = source
+        return source
+    }
+}
+
+public struct ScriptedVoices: VoiceSorter {
+    private let stretches: [VoiceStretch]
+    public init(_ stretches: [VoiceStretch] = []) { self.stretches = stretches }
+    public func stretches(in sound: [Int16]) async throws -> [VoiceStretch] { stretches }
+}
+
+/// Writes the same text whatever it is asked, bit by bit.
+public struct ScriptedWriting: WritingService {
+    private let summary: String
+    private let answer: String
+    private let pause: Duration
+
+    public init(summary: String = "# Pricing\nThe page is ready.", answer: String = "You promised Anna the pricing page.", pause: Duration = .zero) {
+        self.summary = summary
+        self.answer = answer
+        self.pause = pause
+    }
+
+    public func write(_ task: WritingTask, with writer: Writer, onText: @escaping @MainActor (String) -> Void) async throws -> String {
+        guard task.instructions.hasPrefix("You write the notes") else { return answer }
+        for part in [0.3, 0.7] {
+            await onText(String(summary.prefix(Int(Double(summary.count) * part))))
+            try await Task.sleep(for: pause)
+        }
+        return summary
+    }
+
+    public func isReady(_ writer: Writer) -> Bool { writer == .claude }
+}
+
+/// Notes that are gone when the test is.
+public final class MemoryNotes: NoteStore {
+    public let folder = URL(fileURLWithPath: "/tmp/puma-notes")
+    public private(set) var notes: [UUID: Note]
+    public private(set) var trash: [UUID] = []
+
+    public init(_ notes: [Note] = []) { self.notes = Dictionary(uniqueKeysWithValues: notes.map { ($0.id, $0) }) }
+
+    public func all() -> [Note] { notes.values.sorted { $0.date > $1.date } }
+    public func save(_ note: Note) { notes[note.id] = note }
+
+    public func delete(_ id: UUID, toTrash: Bool) {
+        if notes.removeValue(forKey: id) != nil, toTrash { trash.append(id) }
+    }
+}
+
+public final class ScriptedCalendar: CalendarSource {
+    private var onChange: (@MainActor (CalendarReading) -> Void)?
+    private var reading: CalendarReading?
+
+    /// Nil: the person has not connected a calendar.
+    public init(_ reading: CalendarReading? = nil) { self.reading = reading }
+
+    public func start(onChange: @escaping @MainActor (CalendarReading) -> Void) {
+        self.onChange = onChange
+        refresh()
+    }
+
+    public func connect() { show([]) }
+    public func refresh() { if let reading { onChange?(reading) } }
+
+    public func show(_ events: [MeetingEvent], hasAccount: Bool = true) {
+        reading = CalendarReading(hasAccount: hasAccount, events: events)
+        refresh()
+    }
+}
+
+/// The apps a test says are using sound.
+public struct ScriptedCalls: CallSensor {
+    private let sounds: [AppSound]
+    public init(_ sounds: [AppSound] = []) { self.sounds = sounds }
+    public func apps() -> [AppSound] { sounds }
+}
+
+public final class PaperTyper: TextTyper {
+    public private(set) var typed: [String] = []
+    private let canType: Bool
+    public init(canType: Bool = true) { self.canType = canType }
+
+    public func type(_ text: String) -> Bool {
+        typed.append(text)
+        return canType
+    }
+}
+
+public final class HandKeys: ShortcutKeys {
+    public let names = ShortcutNames()
+    public private(set) var actions: ShortcutActions?
+    public private(set) var escape: (@MainActor () -> Void)?
+    public init() {}
+    public func bind(_ actions: ShortcutActions) { self.actions = actions }
+    public func catchEscape(_ action: (@MainActor () -> Void)?) { escape = action }
+}
+
+/// Allows what the test says, and remembers what was opened.
+public final class OpenAccess: MacAccess {
+    public private(set) var panes: [SettingsPane] = []
+    public private(set) var links: [URL] = []
+    public let microphone: Permission
+    public init(microphone: Permission = .granted) { self.microphone = microphone }
+    public func askForMicrophone() async -> Bool { true }
+    public func askEarly(onTyping: @escaping @MainActor () -> Void) {}
+    public func open(_ pane: SettingsPane) { panes.append(pane) }
+    public func open(_ url: URL) { links.append(url) }
+}
