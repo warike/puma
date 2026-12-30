@@ -24,9 +24,15 @@ struct Tip: ViewModifier {
     }
 }
 
+// A key by hand, not `@Entry`: its macro comes with Xcode only, and the app also builds with the Command Line Tools.
+private struct ShowsAllTips: EnvironmentKey { static let defaultValue = false }
+
 extension EnvironmentValues {
     /// For a picture of a page with every label out.
-    @Entry public var showsAllTips = false
+    public var showsAllTips: Bool {
+        get { self[ShowsAllTips.self] }
+        set { self[ShowsAllTips.self] = newValue }
+    }
 }
 
 extension View {

@@ -24,7 +24,29 @@ if [ ! -f "$FRAMEWORK/$TINYASR_COMMIT" ]; then
   cp "$TINYASR/include/tinyasr.h" "$TINYASR/include/tinylid.h" "$headers/"
   printf 'module CTinyASR {\n  header "tinyasr.h"\n  header "tinylid.h"\n  export *\n}\n' > "$headers/module.modulemap"
   rm -rf "$FRAMEWORK"
-  xcodebuild -create-xcframework -library "$TINYASR/target/release/libtinyasr.a" -headers "$headers" -output "$FRAMEWORK" >/dev/null
+  if xcodebuild -version >/dev/null 2>&1; then
+    xcodebuild -create-xcframework -library "$TINYASR/target/release/libtinyasr.a" -headers "$headers" -output "$FRAMEWORK" >/dev/null
+  else
+    # Only the Command Line Tools: the same layout xcodebuild writes, for the one slice there is.
+    slice="$FRAMEWORK/macos-arm64"
+    mkdir -p "$slice" && cp "$TINYASR/target/release/libtinyasr.a" "$slice/" && cp -R "$headers" "$slice/Headers"
+    sed 's/^    //' > "$FRAMEWORK/Info.plist" <<'PLIST'
+    <?xml version="1.0" encoding="UTF-8"?>
+    <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+    <plist version="1.0"><dict>
+      <key>AvailableLibraries</key><array><dict>
+        <key>BinaryPath</key><string>libtinyasr.a</string>
+        <key>HeadersPath</key><string>Headers</string>
+        <key>LibraryIdentifier</key><string>macos-arm64</string>
+        <key>LibraryPath</key><string>libtinyasr.a</string>
+        <key>SupportedArchitectures</key><array><string>arm64</string></array>
+        <key>SupportedPlatform</key><string>macos</string>
+      </dict></array>
+      <key>CFBundlePackageType</key><string>XFWK</string>
+      <key>XCFrameworkFormatVersion</key><string>1.0</string>
+    </dict></plist>
+PLIST
+  fi
   touch "$FRAMEWORK/$TINYASR_COMMIT"  # written last: the framework is complete
 fi
 [ "$what" = library ] && exit 0
