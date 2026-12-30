@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <title>Puma, with the mountain of Warike</title>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="#0b0c10"/>
+  <rect x="102" y="102" width="820" height="820" rx="184" fill="none" stroke="#fbfaf8" stroke-opacity=".14" stroke-width="4"/>
+  <path d="m8 3 4 8 5-5 5 15H2L8 3z" fill="none" stroke="#fbfaf8" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" transform="translate(224 224) scale(24)"/>
+</svg>
