@@ -26,6 +26,10 @@ Feature: The main window
   Scenario: Settings
     Then the person can choose the microphone, languages, theme, live text and who writes summaries
     And there is always at least one language
+    And the window opens tall enough that every page of Settings shows whole, with nothing to scroll
+    And a page that does not fit makes the window taller until it shows whole
+    And on a screen too small for that the window fits the screen, and Settings scrolls
+    And Settings scrolls too when the person drags the window smaller while it shows
 
   Scenario: Opening Settings
     When the person opens Settings, or the sheet to name the voices of a note

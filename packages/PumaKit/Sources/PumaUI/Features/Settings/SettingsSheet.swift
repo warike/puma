@@ -36,6 +36,7 @@ struct SettingsSheet: View {
                 }
                 .padding(Metrics.largeControl)
             }
+            .growsWindowToShowAll()
             .overlay(alignment: .topTrailing) { IconButton("xmark", "Close", isTipBelow: true, edge: .trailing) { library.settings = nil }.padding(Space.m) }
         }
         .pane(.page).surface(.sheet)

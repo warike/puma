@@ -45,7 +45,8 @@ public final class PageWindow: NSWindow, NSWindowDelegate {
         let fitting = NSSize(width: min(size.width, room.width - Metrics.screenMargin), height: min(size.height, room.height - Metrics.screenMargin))
         super.init(contentRect: NSRect(origin: .zero, size: fitting), styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView],
                    backing: .buffered, defer: false)
-        let host = NSHostingController(rootView: content.scrollEdgeEffectHidden(true, for: .all))
+        let grow = GrowWindow { [weak self] more in self?.grow(by: more) }
+        let host = NSHostingController(rootView: content.scrollEdgeEffectHidden(true, for: .all).environment(\.growWindow, grow))
         host.safeAreaRegions = []  // with a margin for the title bar macOS blurs what scrolls near it
         contentViewController = host
         setContentSize(fitting)
@@ -59,9 +60,46 @@ public final class PageWindow: NSWindow, NSWindowDelegate {
         delegate = self
     }
 
+    /// Taller by so much, as far as the screen lets it. Its top stays where it is. Not while the person drags it smaller.
+    private func grow(by more: CGFloat) {
+        guard more > 0, !inLiveResize, let room = screen?.visibleFrame else { return }
+        let height = min(frame.height + more, room.height - Metrics.screenMargin)
+        guard height > frame.height else { return }
+        setFrame(NSRect(x: frame.minX, y: max(room.minY, frame.maxY - height), width: frame.width, height: height), display: true)
+    }
+
     public func windowWillClose(_ notification: Notification) { onClose() }
     public func windowDidMiniaturize(_ notification: Notification) { onClose() }
     public func windowDidBecomeKey(_ notification: Notification) { onKey() }
+}
+
+/// Makes the page's window taller.
+struct GrowWindow: Sendable {
+    let grow: @MainActor @Sendable (CGFloat) -> Void
+}
+
+// A key by hand, not `@Entry`: its macro comes with Xcode only.
+private struct GrowWindowKey: EnvironmentKey { static let defaultValue = GrowWindow { _ in } }
+
+extension EnvironmentValues {
+    var growWindow: GrowWindow {
+        get { self[GrowWindowKey.self] }
+        set { self[GrowWindowKey.self] = newValue }
+    }
+}
+
+/// Makes the window of a scroll view taller, as far as the screen lets it, until all it holds shows.
+private struct ShowsAll: ViewModifier {
+    @Environment(\.growWindow) private var window
+
+    func body(content: Content) -> some View {
+        content.onScrollGeometryChange(for: CGFloat.self) { $0.contentSize.height - $0.containerSize.height } action: { window.grow($1) }
+    }
+}
+
+extension View {
+    /// On a scroll view: its window grows, as far as the screen lets it, until all it holds shows.
+    public func growsWindowToShowAll() -> some View { modifier(ShowsAll()) }
 }
 
 /// A menu item that knows what to do.
