@@ -11,19 +11,28 @@ import AppKit
 
     /// `behind`: what the window floats over. False: there was nothing to draw.
     func take(_ name: String, of window: NSWindow?, over behind: NSColor? = nil) -> Bool {
-        guard let view = window?.contentView, let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return false }
+        guard let view = window?.contentView, let drawn = sharp(view.bounds.size), let whole = sharp(view.bounds.size) else { return false }
         hideScrollBlur(in: view)
-        view.cacheDisplay(in: view.bounds, to: bitmap)
-        let image = NSImage(size: view.bounds.size, flipped: false) { area in
-            if let behind {
-                behind.setFill()
-                area.fill()
-            }
-            return bitmap.draw(in: area, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+        view.cacheDisplay(in: view.bounds, to: drawn)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: whole)
+        if let behind {
+            behind.setFill()
+            view.bounds.fill()
         }
-        let whole = image.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:))
-        guard let png = whole?.representation(using: .png, properties: [:]) else { return false }
+        drawn.draw(in: view.bounds, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+        NSGraphicsContext.restoreGraphicsState()
+        guard let png = whole.representation(using: .png, properties: [:]) else { return false }
         return (try? png.write(to: folder.appendingPathComponent(name + ".png"))) != nil
+    }
+
+    /// Two pixels for a point, also on a Mac without such a screen.
+    private func sharp(_ size: CGSize) -> NSBitmapImageRep? {
+        let bitmap = NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: Int(size.width) * 2, pixelsHigh: Int(size.height) * 2, bitsPerSample: 8, samplesPerPixel: 4,
+            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
+        bitmap?.size = size
+        return bitmap
     }
 
     /// macOS lays a blur over the edge of scrolling text. Drawn into a picture it wipes out what is under it.

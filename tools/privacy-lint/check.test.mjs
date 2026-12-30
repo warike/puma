@@ -18,9 +18,11 @@ for (const rule of Object.keys(RULES)) {
   });
 }
 
-test('a picture or a recording is refused, a font is not', () => {
+test('a picture or a recording is refused, a font and the pictures of the README are not', () => {
   assert.equal(check('docs/note.png', '')[0].rule, 'recording');
   assert.equal(check('call.wav', '')[0].rule, 'recording');
+  assert.equal(check('docs/pictures/call.mov', '')[0].rule, 'recording');
+  assert.deepEqual(check('docs/pictures/home.png', ''), []);
   assert.deepEqual(check('Figtree.ttf', ''), []);
 });
 

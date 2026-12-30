@@ -2,7 +2,7 @@
 KIT := packages/PumaKit
 STRICT := -Xswiftc -warnings-as-errors -Xswiftc -Xfrontend -Xswiftc -warn-long-function-bodies=300 -Xswiftc -Xfrontend -Xswiftc -warn-long-expression-type-checking=300
 
-.PHONY: help install library build run lint test-lint lint-swift test walk check
+.PHONY: help install library build run lint test-lint lint-swift test walk pictures check
 help: ## This list
 	@awk -F ':.*## ' '/^[a-z-]+:.*## / { printf "  %-11s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 
@@ -33,5 +33,8 @@ test: library ## Run the Swift tests
 walk: ## Walk through the real app, unseen, with spoken voices. Four minutes, on a Mac
 	bash tools/native/app.sh check
 	bash tools/native/walk.sh
+
+pictures: walk ## Renew the pictures in the README
+	bash tools/native/pictures.sh
 
 check: lint test-lint lint-swift test build ## All that CI checks

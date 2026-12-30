@@ -7,6 +7,13 @@ A Mac app that writes down what you say and what is said in your calls. It is a 
 - **Know who spoke.** Voices are told apart after the call. You give them names, with the guests in your calendar as suggestions.
 - **Get a summary.** Written by Claude or by the Mac, once you choose one. Nobody reads your notes before that.
 
+| | |
+| --- | --- |
+| ![Three buttons at the side of the screen: Dictate, Start Notetaker, Notes](docs/pictures/pill.png) | ![A pill with sound bars, and the words: press fn to finish and paste](docs/pictures/dictating.png) |
+| ![A card that offers to write down the call that began](docs/pictures/call.png) | ![The same buttons in a black shape that hangs from the notch](docs/pictures/notch.png) |
+| ![A transcript with the name of each speaker](docs/pictures/transcript.png) | ![A summary with next steps, and an answer to a question](docs/pictures/summary.png) |
+| ![The list of notes, with the next meeting above it](docs/pictures/notetaker.png) | ![The home page in the dark theme](docs/pictures/home.png) |
+
 Speech becomes text with [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR), by Telegram. It reads English, Spanish, Italian, Portuguese, Dutch, Swedish, Norwegian, Danish, Icelandic and Afrikaans.
 
 ## What leaves your Mac
