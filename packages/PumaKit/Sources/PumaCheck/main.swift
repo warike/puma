@@ -10,6 +10,7 @@ import PumaStartup
 // PumaCheck hear 5                        is the Mac's own sound coming in?
 // PumaCheck write claude|mac meeting.txt  the summary of the meeting in it
 // PumaCheck walk room.wav call.wav two.wav out   clicks through the real app, unseen, with a picture of each step
+// PumaCheck idle 30 [unloaded]             what the real app, unseen, costs at rest; `unloaded`: without the speech models
 let arguments = Array(CommandLine.arguments.dropFirst())
 let command = arguments.first ?? "", rest = Array(arguments.dropFirst())
 setvbuf(stdout, nil, _IOLBF, 0)
@@ -76,7 +77,8 @@ let work = Task { @MainActor in
             guard let writer = Writer(rawValue: rest[0]) else { fail("no writer is called \(rest[0])") }
             try await write(writer, rest[1])
         case "walk" where rest.count == 4: await Walk(room: rest[0], call: rest[1], two: rest[2], out: rest[3]).run()
-        default: fail("commands: transcribe, voices, hear, write, walk")
+        case "idle": await Idle.run(seconds: rest.first.flatMap(Double.init) ?? 30, loaded: !rest.contains("unloaded"))
+        default: fail("commands: transcribe, voices, hear, write, walk, idle")
         }
         exit(0)
     } catch { fail(error.localizedDescription) }

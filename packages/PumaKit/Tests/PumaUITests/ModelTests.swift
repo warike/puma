@@ -96,6 +96,12 @@ import Testing
         #expect(bench.app.island.card == nil)
     }
 
+    @Test func anAppInACallForTwoSecondsIsOffered() async {
+        let bench = await Bench(calls: [AppSound(pid: 7, usesMicrophone: true, plays: true)])
+        #expect(bench.app.island.card == nil)
+        #expect(await bench.settle(seconds: 3) { bench.app.island.card == .call(.init(title: "Meeting detected", when: "Now")) })
+    }
+
     @Test func aMeetingThatIsAboutToStartIsAnnouncedOnce() async {
         let bench = await Bench()
         let start = Date().addingTimeInterval(90), link = URL(string: "https://meet.google.com/abc")

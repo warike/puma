@@ -91,6 +91,12 @@ import Testing
 
     @Test func theAppItselfIsNoOtherApp() { #expect(!AppSounds().apps().contains { $0.pid == getpid() }) }
 
+    @Test func changesBeginWithTheAppsOfNow() async {
+        var changes = AppSounds().changes().makeAsyncIterator()
+        let first = await changes.next()
+        #expect(first?.contains { $0.pid == getpid() } == false)
+    }
+
     @Test func aCalendarNobodyAllowedGivesNoMeetings() {
         let calendars = MacCalendars(access: SystemAccess(store: store))
         var readings = 0

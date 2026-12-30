@@ -50,6 +50,10 @@ import PumaCore
 
     @ObservationIgnored private var detector = CallDetector()
     @ObservationIgnored private var watching: Task<Void, Never>?
+    /// The apps that used sound when last told.
+    @ObservationIgnored private var sounding: [AppSound] = []
+    /// Armed only while a rule of the detector waits.
+    @ObservationIgnored private var waking: Task<Void, Never>?
 
     public init(services: Services, preferences: Preferences) {
         self.services = services
@@ -84,7 +88,12 @@ import PumaCore
         bindKeys()
         services.access.askEarly { [weak self] in self?.bindKeys() }
         agenda.start()
-        watching = every(.seconds(2)) { [weak self] in self?.lookForCall() }
+        watching = Task { [weak self, calls = services.calls] in
+            for await apps in calls.changes() {
+                self?.sounding = apps
+                self?.lookForCall()
+            }
+        }
     }
 
     public var isRecording: Bool { recorder.mode != .idle }
@@ -110,7 +119,10 @@ import PumaCore
     // MARK: Calls
 
     private func lookForCall() {
-        switch detector.look(at: services.calls.apps()) {
+        let now = ContinuousClock.now, news = detector.look(at: sounding, at: now)
+        waking?.cancel()
+        waking = detector.wake.map { later($0 - now) { [weak self] in self?.lookForCall() } }
+        switch news {
         case .started: callStarted()
         case .ended: notetaker.callEnded()
         case nil: break

@@ -4,33 +4,62 @@ import Testing
 
 @Suite struct CallDetectorTests {
     private let call = [AppSound(pid: 7, usesMicrophone: true, plays: true)]
+    private let muted = [AppSound(pid: 7, usesMicrophone: false, plays: true)]
+    private let start = ContinuousClock.now
 
-    @Test func oneCallIsNoticedOnce() {
+    /// Looks at `apps` at each of `seconds`, and gives what it said.
+    private func look(_ detector: inout CallDetector, at apps: [AppSound], _ seconds: [Double]) -> [CallDetector.News] {
+        seconds.compactMap { detector.look(at: apps, at: start + .seconds($0)) }
+    }
+
+    @Test func oneCallIsNoticedOnceAfterTwoSeconds() {
         var detector = CallDetector()
-        #expect((0..<6).compactMap { _ in detector.look(at: call) } == [.started])
+        #expect(look(&detector, at: call, [0, 1.9]).isEmpty)
+        #expect(detector.wake == start + .seconds(2), "it looks again when the two seconds are up")
+        #expect(look(&detector, at: call, [2, 3, 60]) == [.started])
+        #expect(detector.wake == nil, "a call that goes on needs no looking")
     }
 
     @Test func aShortSilenceDoesNotEndIt() {
         var detector = CallDetector()
-        let news = ([call, call] + Array(repeating: [], count: 4)).compactMap { detector.look(at: $0) }
-        #expect(news == [.started])
-        #expect(detector.look(at: []) == .ended)
-        #expect([call, call].compactMap { detector.look(at: $0) } == [.started], "the next call is noticed again")
+        _ = look(&detector, at: call, [0, 2])
+        #expect(look(&detector, at: [], [3, 12.9]).isEmpty)
+        #expect(detector.wake == start + .seconds(13))
+        #expect(look(&detector, at: [], [13]) == [.ended])
+        #expect(detector.wake == nil, "with no app using sound nothing wakes")
+        #expect(look(&detector, at: call, [20, 22]) == [.started], "the next call is noticed again")
+    }
+
+    @Test func soundAgainKeepsTheCall() {
+        var detector = CallDetector()
+        _ = look(&detector, at: call, [0, 2])
+        _ = look(&detector, at: [], [3])
+        #expect(look(&detector, at: call, [9]).isEmpty)
+        #expect(detector.wake == nil)
+        #expect(look(&detector, at: [], [14, 23.9]).isEmpty, "the silence counts from when it began again")
     }
 
     @Test func aMutedMinuteIsStillTheSameCall() {
         var detector = CallDetector()
-        let muted = [AppSound(pid: 7, usesMicrophone: false, plays: true)]
-        _ = [call, call].map { detector.look(at: $0) }
-        #expect((0..<29).compactMap { _ in detector.look(at: muted) }.isEmpty)
-        #expect(detector.look(at: call) == nil)
-        _ = (0..<30).map { _ in detector.look(at: muted) }
-        #expect(detector.look(at: call) == .started)
+        _ = look(&detector, at: call, [0, 2])
+        #expect(look(&detector, at: muted, [3]).isEmpty)
+        #expect(detector.wake == nil, "muted, nothing needs to look until it changes")
+        #expect(look(&detector, at: call, [62.9]).isEmpty)
+        _ = look(&detector, at: muted, [70])
+        #expect(look(&detector, at: call, [130]) == [.started])
     }
 
     @Test func musicIsNoCall() {
         var detector = CallDetector()
-        #expect((0..<4).compactMap { _ in detector.look(at: [AppSound(pid: 9, usesMicrophone: false, plays: true)]) }.isEmpty)
+        #expect(look(&detector, at: [AppSound(pid: 9, usesMicrophone: false, plays: true)], [0, 2, 4, 60]).isEmpty)
+        #expect(detector.wake == nil)
+    }
+
+    @Test func anotherAppStartsItsOwnTwoSeconds() {
+        var detector = CallDetector()
+        _ = look(&detector, at: call, [0])
+        #expect(look(&detector, at: [AppSound(pid: 8, usesMicrophone: true, plays: true)], [1, 2.5]).isEmpty)
+        #expect(look(&detector, at: [AppSound(pid: 8, usesMicrophone: true, plays: true)], [3]) == [.started])
     }
 }
 
