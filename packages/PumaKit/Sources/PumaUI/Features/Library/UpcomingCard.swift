@@ -10,7 +10,7 @@ struct UpcomingCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
-            Text("Upcoming").textStyle(.caps)
+            SectionHeader("Upcoming", tone: .ink)
             if !agenda.isConnected { offer("Connect your calendar", "Names your notes and the people in them, and tells you when a meeting starts", "Connect") { agenda.connect() } }
             else if !agenda.hasAccount { offer("Add your calendar to this Mac", "Google or Outlook, in System Settings, Internet Accounts", "Add") { app.openAccounts() } }
             else if agenda.upcoming.isEmpty { Text("Nothing more today or tomorrow").textStyle(.body, .soft) }
@@ -20,25 +20,25 @@ struct UpcomingCard: View {
     }
 
     private func offer(_ title: String, _ about: String, _ action: String, act: @escaping () -> Void) -> some View {
-        HStack(spacing: Space.m) {
+        SpreadRow(spacing: Space.m) {
             RowIcon("calendar", look: .calendar)
             VStack(alignment: .leading, spacing: Space.xxs) {
                 Text(title).textStyle(.row)
                 Text(about).textStyle(.detail, .soft)
             }
-            Spacer()
+        } trailing: {
             Button(action, action: act).buttonStyle(.filled(isMain: true))
         }
     }
 
     private func row(_ event: MeetingEvent) -> some View {
-        HStack(spacing: Space.m) {
+        SpreadRow(spacing: Space.m) {
             EventMark(isNow: event.start <= Date())
             VStack(alignment: .leading, spacing: Space.xxs) {
                 Text(event.title).textStyle(.row).lineLimit(1)
                 Text(about(event)).textStyle(.detail, .soft).lineLimit(1)
             }
-            Spacer()
+        } trailing: {
             if let link = event.link { Button("Join") { app.open(link) }.buttonStyle(.filled(height: Metrics.chip)) }
         }
     }

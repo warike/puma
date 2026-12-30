@@ -8,9 +8,9 @@ struct MeetingBar: View {
     private var meeting: MeetingModel { app.meeting }
 
     var body: some View {
-        HStack(spacing: Space.xs) {
+        SpreadRow(spacing: Space.xs) {
             IconButton("chevron.left", "All notes", isTipBelow: true, edge: .leading, isFilled: true) { app.openLibrary() }
-            Spacer()
+        } trailing: {
             MoreMenu {
                 Button("Copy transcript") { Clipboard.copy(meeting.transcript) }.disabled(meeting.turns.isEmpty)
                 Button("Copy summary") { Clipboard.copy(meeting.note.summary ?? "") }.disabled(meeting.note.summary == nil)

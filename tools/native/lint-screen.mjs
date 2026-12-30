@@ -10,6 +10,9 @@ export const SCREEN_RULES = {
   'screen-size': 'A size on a screen is a token from Metrics or Space, or 0',
   'screen-part': 'A screen declares no modifier, shape, style, layout, protocol or alias, and extends only its own types',
   'screen-view': 'A file in Features holds one view, named as the file and open to its page, that only composes',
+  'raw-scroll-view': 'A screen does not scroll by itself: a page that scrolls is a PageScroll',
+  'raw-section-header': 'A screen gives no text the look of a title or a header: use Title or SectionHeader',
+  'raw-row-line': 'A screen holds no Spacer: a line with something at its end is a SpreadRow, a column with a foot a SpreadColumn',
 };
 
 /** Names a screen never writes. A colour is reported as `raw-color`. */
@@ -30,9 +33,14 @@ const CURVES = new Set(['easeIn', 'easeOut', 'easeInOut', 'linear', 'smooth', 's
 const TRANSITIONS = new Set(['opacity', 'scale', 'slide', 'move', 'push', 'offset', 'asymmetric', 'identity', 'blurReplace', 'combined', 'modifier', 'symbolEffect']);
 
 const CONTROLS = new Set(['Toggle', 'Picker', 'Slider', 'Stepper', 'ProgressView', 'DatePicker', 'MultiDatePicker', 'ColorPicker', 'Gauge', 'GroupBox',
-  'Form', 'List', 'Table', 'OutlineGroup', 'DisclosureGroup', 'ControlGroup', 'TabView', 'LabeledContent', 'Label', 'Menu', 'NavigationLink']);
+  'Table', 'OutlineGroup', 'DisclosureGroup', 'ControlGroup', 'TabView', 'LabeledContent', 'Label', 'Menu', 'NavigationLink']);
 /** Where the system draws the items itself, as rows of a menu. */
 const MENUS = new Set(['Menu', 'MoreMenu', 'contextMenu']);
+
+/** What scrolls, and the lists and forms of the system that scroll by themselves. */
+const SCROLLS = new Set(['ScrollView', 'ScrollViewReader', 'List', 'Form']);
+/** The styles of TextStyle that make a title or a header over a group. */
+const TITLE_STYLES = new Set(['noteTitle', 'sheetTitle', 'pageTitle', 'heading', 'readingTitle', 'brand', 'caps']);
 
 const SIZE_LABELS = new Set(['width', 'height', 'minWidth', 'idealWidth', 'maxWidth', 'minHeight', 'idealHeight', 'maxHeight', 'radius',
   'cornerRadius', 'spacing', 'minLength', 'length', 'x', 'y', 'lineWidth', 'horizontalSpacing', 'verticalSpacing']);
@@ -49,7 +57,11 @@ export function checkFeatureNode(node, report) {
     if (COLOUR_NAME.test(node.text)) report(node, 'raw-color', node.text);
     else if (DRAWN.has(node.text) || DRAWN_KIND.test(node.text)) report(node, 'raw-shape', node.text);
     if (THEME_LOOKS.has(node.text)) report(node, 'screen-token', node.text);
+    if (SCROLLS.has(node.text)) report(node, 'raw-scroll-view', node.text);
+    if (node.text === 'Spacer') report(node, 'raw-row-line', node.text);
   }
+  const isMember = node.parent?.type === 'navigation_suffix' || (node.parent?.type === 'prefix_expression' && node.parent.text.startsWith('.'));
+  if (isName(node) && isMember && TITLE_STYLES.has(node.text)) report(node, 'raw-section-header', `.${node.text}`);
   if (node.type === 'prefix_expression' && node.text.startsWith('.')) {
     const member = node.namedChildren.at(-1)?.text ?? '';
     if (COLOUR_MEMBERS.has(member)) report(node, 'raw-color', `.${member}`);

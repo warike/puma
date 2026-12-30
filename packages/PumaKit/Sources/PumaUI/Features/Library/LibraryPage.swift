@@ -10,8 +10,8 @@ struct LibraryPage: View {
     var body: some View {
         ZStack {
             VStack(spacing: 0) {
-                HStack {
-                    Spacer()
+                SpreadRow {
+                } trailing: {
                     IconButton(scheme == .dark ? "sun.max" : "moon", scheme == .dark ? "Light" : "Dark", isTipBelow: true, edge: .trailing) {
                         app.preferences.theme = scheme == .dark ? .light : .dark
                     }
@@ -38,15 +38,15 @@ struct LibraryPage: View {
     }
 
     private var sidebar: some View {
-        VStack(alignment: .leading, spacing: Space.xs) {
+        SpreadColumn(alignment: .leading, spacing: Space.xs) {
             HStack(spacing: Space.s) {
                 BrandMark()
-                Text("Puma").textStyle(.brand)
+                Title("Puma", .app)
             }
             .padding(.leading, Space.m).padding(.top, Space.s).padding(.bottom, Space.l)
             SideRow("Home", symbol: "square.grid.2x2", isSelected: library.page == .home) { library.page = .home }
             SideRow("Notetaker", symbol: "record.circle", isSelected: library.page == .notetaker) { library.page = .notetaker }
-            Spacer()
+        } bottom: {
             Hairline().padding(.vertical, Space.s)
             SideRow("Settings", symbol: "gearshape") { library.settings = .general }
         }

@@ -17,17 +17,17 @@ struct SettingsSheet: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: Space.xs) {
-                Text("Settings").textStyle(.caps, .soft).padding(.leading, Space.m).padding(.vertical, Space.m)
+            SpreadColumn(alignment: .leading, spacing: Space.xs) {
+                SectionHeader("Settings").padding(.leading, Space.m).padding(.vertical, Space.m)
                 ForEach(LibraryModel.Settings.allCases) { item in SideRow(title(item), symbol: symbol(item), isSelected: page == item) { library.settings = item } }
-                Spacer()
+            } bottom: {
                 Text("Puma \(app.version)").textStyle(.small, .faint).padding(Space.m)
             }
             .padding(Space.s).frame(width: Metrics.settingsSidebar).pane(.side)
             Hairline(.down)
-            ScrollView {
+            PageScroll {
                 VStack(alignment: .leading, spacing: Space.xl) {
-                    Text(title(page)).textStyle(.sheetTitle)
+                    Title(title(page), .sheet)
                     VStack(spacing: 0) { rows }.padding(.horizontal, Space.l).padding(.vertical, Space.xs).surface(.side)
                 }
                 .padding(Metrics.largeControl)

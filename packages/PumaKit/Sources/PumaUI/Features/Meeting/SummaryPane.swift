@@ -7,7 +7,7 @@ struct SummaryPane: View {
     let meeting: MeetingModel
 
     var body: some View {
-        ScrollView {
+        PageScroll {
             VStack(alignment: .leading, spacing: Space.xl) {
                 if let step = meeting.step { StepCard(title(of: step), step: step.rawValue, of: 3) }
                 content
