@@ -10,7 +10,7 @@ Feature: The pill at the side
     Then the mark grows into three buttons: dictate, notetaker and notes, each a moment after the one above, with a small swing
     And the button under the pointer shows its name and its key beside it, sliding out from behind the button
     And when the pointer moves to another button the name travels there instead of blinking
-    And when the pointer leaves everything shuts at once
+    And when the pointer leaves, even while it keeps moving, everything shuts at once
     And with Reduce Motion on, the buttons and the name only fade
 
   Scenario: While recording
