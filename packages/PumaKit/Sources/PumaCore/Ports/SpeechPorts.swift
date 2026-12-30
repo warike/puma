@@ -56,7 +56,10 @@ public protocol VoiceSorter: Sendable {
     func stretches(in sound: [Int16]) async throws -> [VoiceStretch]
 }
 
-/// The other apps that use sound right now.
+/// The other apps that use sound.
 public protocol CallSensor: Sendable {
+    /// The ones using it right now.
     func apps() -> [AppSound]
+    /// The apps using sound each time that changes, the first time at once. Only the latest waits to be read.
+    func changes() -> AsyncStream<[AppSound]>
 }

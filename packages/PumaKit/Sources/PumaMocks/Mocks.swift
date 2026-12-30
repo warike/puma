@@ -123,6 +123,10 @@ public struct ScriptedCalls: CallSensor {
     private let sounds: [AppSound]
     public init(_ sounds: [AppSound] = []) { self.sounds = sounds }
     public func apps() -> [AppSound] { sounds }
+
+    public func changes() -> AsyncStream<[AppSound]> {
+        AsyncStream(bufferingPolicy: .bufferingNewest(1)) { $0.yield(sounds) }
+    }
 }
 
 public final class PaperTyper: TextTyper {

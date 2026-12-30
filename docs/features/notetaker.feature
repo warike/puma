@@ -1,8 +1,18 @@
 Feature: Notetaker
   Scenario: A call is noticed
-    When another app starts to use the microphone for a call
+    When another app uses the microphone and plays sound for two seconds
     Then the island offers Start Notetaker for fifteen seconds
     And does nothing unless it is clicked
+
+  Scenario: Muting is the same call
+    Given the app of the call let go of the microphone
+    When it takes the microphone again within a minute
+    Then nothing new is offered
+    And after a longer pause it is offered as a new call
+
+  Scenario: Puma rests while no call can begin
+    Given no app uses the microphone and plays sound at the same time
+    Then Puma does not look again until macOS says an app started or stopped using sound
 
   Scenario: You and Them
     Given the notetaker is running
@@ -14,7 +24,7 @@ Feature: Notetaker
     Then what the others say is written down once
 
   Scenario: The call ends
-    When the call ends or the person clicks the red square
+    When the app of the call is silent for ten seconds, or the person clicks the red square
     Then the island offers Resume for seven seconds
     And Resume goes on in the same note
 
