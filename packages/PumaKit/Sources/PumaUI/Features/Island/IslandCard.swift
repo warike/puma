@@ -14,6 +14,9 @@ struct IslandCard: View {
         case .question(let question):
             let words = Self.words(of: question)
             QuestionCard(title: words.title, about: words.about, no: words.no, yes: words.yes) { app.answer(question, isYes: $0) }
+        case .microphone(let new):
+            MicrophoneCard(title: "\(new.choice.name)\(new.choice.link == .bluetooth ? " (Bluetooth)" : "") detected", seconds: app.island.secondsToAnswer,
+                           isHeld: app.island.isPointed, close: app.island.closeCard) { app.answer(new, isYes: $0) }
         }
     }
 

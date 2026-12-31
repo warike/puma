@@ -81,7 +81,7 @@ import Testing
         let areas = { (wings: IslandModel.Wings, panel: IslandModel.Panel) in SideLayout.areas(wings: wings, panel: panel) }
         let room = CGRect(x: 0, y: -Metrics.Side.window.height / 2, width: Metrics.Side.window.width, height: Metrics.Side.window.height)
         for wings in [IslandModel.Wings.none, .rest, .dictating, .noting, .working] {
-            for panel in [IslandModel.Panel.none, .choices, .talk, .card(.stopped), .card(.question(.add(language: "nl")))] {
+            for panel in [IslandModel.Panel.none, .choices, .talk, .card(.stopped), .card(.question(.add(language: "nl"))), .card(Bench.microphoneCard)] {
                 #expect(areas(wings, panel).allSatisfy(room.contains))
             }
         }
@@ -141,7 +141,7 @@ import Testing
     }
 
     @Test func everyFormHasRoomForTheCamera() {
-        let panels: [IslandModel.Panel] = [.none, .choices, .talk, .hint(key: "fn"), .words("a"), .notice("a"), .card(.stopped), .card(.question(.add(language: "it")))]
+        let panels: [IslandModel.Panel] = [.none, .choices, .talk, .hint(key: "fn"), .words("a"), .notice("a"), .card(.stopped), .card(.question(.add(language: "it"))), .card(Bench.microphoneCard)]
         for notch in [160.0, 185, 210] {
             for panel in panels { #expect(IslandLayout.outline(wings: .noting, panel: panel, pointed: 0, notch: notch).content >= notch + 80) }
         }

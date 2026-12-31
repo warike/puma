@@ -17,7 +17,7 @@ public struct CallCard: View {
 
     public var body: some View {
         HStack(spacing: Space.m) {
-            CallMark()
+            IslandMark(.call)
             VStack(alignment: .leading, spacing: Space.xxs) {
                 Text(title).textStyle(.strong, .island).lineLimit(1)
                 Text(when).textStyle(.detail, .islandSoft)
@@ -70,7 +70,7 @@ public struct QuestionCard: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
-            Text(title).textStyle(.strong, .island)
+            Text(title).textStyle(.strong, .island).lineLimit(1).truncationMode(.middle)
             Text(about).textStyle(.detail, .islandSoft)
             Spacer(minLength: 0)
             HStack(spacing: Space.s) {
@@ -80,6 +80,36 @@ public struct QuestionCard: View {
             }
         }
         .padding(.horizontal, Space.l).padding(.top, Space.xs).padding(.bottom, Space.l)
+    }
+}
+
+/// A microphone that was just connected: use it? The card closes by itself, and with the cross.
+public struct MicrophoneCard: View {
+    private let title: String
+    private let seconds: Double
+    private let isHeld: Bool
+    private let close: () -> Void
+    private let answer: (_ isYes: Bool) -> Void
+
+    /// `isHeld`: the time to answer stands still.
+    public init(title: String, seconds: Double, isHeld: Bool, close: @escaping () -> Void, answer: @escaping (_ isYes: Bool) -> Void) {
+        self.title = title
+        self.seconds = seconds
+        self.isHeld = isHeld
+        self.close = close
+        self.answer = answer
+    }
+
+    public var body: some View {
+        VStack(spacing: Space.s) {
+            HStack {
+                IslandMark(.microphone)
+                Spacer()
+                CloseRing(seconds: seconds, isHeld: isHeld, close: close)
+            }
+            .padding(.horizontal, Space.l).padding(.top, Space.m)
+            QuestionCard(title: title, about: "Would you like to use this mic for Puma?", no: "Don't Switch", yes: "Switch", answer: answer)
+        }
     }
 }
 

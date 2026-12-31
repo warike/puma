@@ -92,6 +92,7 @@ public enum Metrics {
         public static let callCard = CGSize(width: 404, height: 76)
         public static let stoppedCard = CGSize(width: 330, height: 78)
         public static let questionCard = CGSize(width: 372, height: 126)
+        public static let microphoneCard = CGSize(width: 372, height: 170)
     }
 
     /// The black shape that holds the camera.
@@ -123,6 +124,8 @@ public enum Metrics {
         public static let loudBar: CGFloat = 14
         public static let spinner: CGFloat = 15
         public static let spinnerLine: CGFloat = 2
+        /// The round cross of a card, with the time left around it.
+        public static let close: CGFloat = 28
         public static let timeLeft: CGFloat = 3
         /// How far outside its edge the pointer still counts as on it.
         public static let reach: CGFloat = 4
@@ -150,5 +153,6 @@ public enum Metrics {
         public static let callCard = Form(width: 416, depth: 100, softness: 11, content: 404)
         public static let stoppedCard = Form(width: 380, depth: 98, softness: 11, content: 360)
         public static let questionCard = Form(width: 392, depth: 152, softness: 12, content: 372)
+        public static let microphoneCard = Form(width: 412, depth: 210, softness: 12, content: 372)
     }
 }

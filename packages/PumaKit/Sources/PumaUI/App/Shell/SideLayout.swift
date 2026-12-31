@@ -8,6 +8,7 @@ enum SideLayout {
         case .call: Metrics.Side.callCard
         case .stopped: Metrics.Side.stoppedCard
         case .question: Metrics.Side.questionCard
+        case .microphone: Metrics.Side.microphoneCard
         }
     }
 
