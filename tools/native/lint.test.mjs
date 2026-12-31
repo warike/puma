@@ -162,6 +162,8 @@ test('edge-token finds no room at all inside a shape, and leaves room outside it
   const found = async (chain) => (await ui.lintFile(view(chain), COMPONENT)).map((finding) => finding.rule);
   assert.ok((await found('Image(systemName: "mic").padding(0).background(Palette.card, in: .circle)')).includes('edge-token'));
   assert.ok((await found('Image(systemName: "mic").padding(6).clipShape(.circle)')).includes('edge-token'));
+  assert.ok((await found('Image(systemName: "mic").modifier(Tinted()).padding(0).clipShape(.circle)')).includes('edge-token'));
+  assert.ok((await found('Image(systemName: "mic").padding(.horizontal, 0).clipShape(.circle)')).includes('edge-token'));
   assert.ok(!(await found('Image(systemName: "mic").padding(8).background(Palette.card, in: .circle).padding(0)')).includes('edge-token'));
 });
 
