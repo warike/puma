@@ -165,3 +165,50 @@ public struct MoreMenu<Items: View>: View {
             .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: Metrics.control, height: Metrics.control).edgeIcon("More")
     }
 }
+
+/// One line of a `MoreMenu`: what can be done with a note, with its sign, the same wherever the note stands.
+public struct MenuItem: View {
+    public enum Kind {
+        case open, copyTranscript, copySummary, moveToTrash
+
+        var name: String {
+            switch self {
+            case .open: "Open"
+            case .copyTranscript: "Copy transcript"
+            case .copySummary: "Copy summary"
+            case .moveToTrash: "Move to Trash"
+            }
+        }
+
+        var symbol: String {
+            switch self {
+            case .open: "arrow.up.forward.square"
+            case .copyTranscript: "doc.on.doc"
+            case .copySummary: "text.quote"
+            case .moveToTrash: "trash"
+            }
+        }
+
+        var role: ButtonRole? { self == .moveToTrash ? .destructive : nil }
+    }
+
+    private let kind: Kind
+    private let act: () -> Void
+
+    public init(_ kind: Kind, act: @escaping () -> Void) {
+        self.kind = kind
+        self.act = act
+    }
+
+    public var body: some View {
+        Button(role: kind.role, action: act) {
+            // lint:allow edge-icon AppKit draws the lines of a menu, and their signs
+            Label { name } icon: { Image(systemName: kind.symbol) }
+        }
+    }
+
+    /// macOS draws the line in the colour of its title, and leaves `role` to VoiceOver: what destroys gets the alarm.
+    @ViewBuilder private var name: some View {
+        if kind.role == .destructive { Text(kind.name).foregroundStyle(Palette.alarm) } else { Text(kind.name) }
+    }
+}

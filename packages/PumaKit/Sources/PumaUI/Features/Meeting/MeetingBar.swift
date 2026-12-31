@@ -12,9 +12,9 @@ struct MeetingBar: View {
             IconButton("chevron.left", "All notes", isTipBelow: true, edge: .leading, isFilled: true) { app.openLibrary() }
         } trailing: {
             MoreMenu {
-                Button("Copy transcript") { Clipboard.copy(meeting.transcript) }.disabled(meeting.turns.isEmpty)
-                Button("Copy summary") { Clipboard.copy(meeting.note.summary ?? "") }.disabled(meeting.note.summary == nil)
-                Section { Button("Move to Trash", role: .destructive) { app.delete(meeting.note.id) }.disabled(meeting.phase != .done) }
+                MenuItem(.copyTranscript) { Clipboard.copy(meeting.transcript) }.disabled(meeting.turns.isEmpty)
+                MenuItem(.copySummary) { Clipboard.copy(meeting.note.summary ?? "") }.disabled(meeting.note.summary == nil)
+                Section { MenuItem(.moveToTrash) { app.delete(meeting.note.id) }.disabled(meeting.phase != .done) }
             }
             if !app.agenda.isConnected { Button("Connect calendar", systemImage: "calendar") { app.agenda.connect() }.buttonStyle(.filled()) }
             ShareLink(item: meeting.shared) { Text("Share") }.buttonStyle(.filled()).disabled(meeting.phase != .done)

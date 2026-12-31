@@ -39,6 +39,11 @@ Feature: The main window
     And after the person answers macOS's question, yes or no, the window they were in comes back to the front
     And after that the next meeting is shown with its time
 
+  Scenario: What else can be done with a note
+    When the person opens the ••• of a note, in the list or in its window
+    Then it is the menu of macOS, and every line has its sign: the same sign wherever it stands
+    And Move to Trash stands last, below a line, in red
+
   Scenario: Delete a note
     When the person deletes a note
     Then its file is in the Trash

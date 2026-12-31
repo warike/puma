@@ -24,9 +24,9 @@ struct MeetingRow: View {
         } trailing: {
             if isPointed {
                 MoreMenu {
-                    Button("Open") { app.open(note) }
-                    Button("Copy transcript") { Clipboard.copy(note.text) }
-                    Section { Button("Move to Trash", role: .destructive) { app.delete(note.id) } }
+                    MenuItem(.open) { app.open(note) }
+                    MenuItem(.copyTranscript) { Clipboard.copy(note.text) }
+                    Section { MenuItem(.moveToTrash) { app.delete(note.id) } }
                 }
             }
         }
