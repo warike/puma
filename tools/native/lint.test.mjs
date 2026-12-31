@@ -20,6 +20,7 @@ const FIXTURES = {
   'spacing-token': [COMPONENT, view('HStack(spacing: 8) { Text("a") }'), view('HStack(spacing: Space.s) { Text("a").padding(0) }')],
   'edge-token': [COMPONENT, view('Image(systemName: "mic").font(Typeface.body).padding(Space.xs).background(Palette.card, in: .circle)'),
     view('Image(systemName: "mic").font(Typeface.body).padding(Space.edge).background(Palette.card, in: .circle).padding(.trailing, Space.xs)')],
+  'edge-icon': [COMPONENT, view('Image(systemName: "mic").font(Typeface.body)'), view('Image(systemName: "mic").font(Typeface.body).edgeIcon("Dictate")')],
   'radius-token': [COMPONENT, view('RoundedRectangle(cornerRadius: 8)'), view('RoundedRectangle(cornerRadius: Metrics.radius)')],
   'opacity-token': [COMPONENT, view('Text("a").opacity(0.4)'), view('Text("a").opacity(isOn ? Opacity.pressed : 1)')],
   'effect-token': [COMPONENT, view('Text("a").shadow(radius: 4)'), view('Text("a").shadow(radius: Shadow.card)')],
@@ -167,6 +168,8 @@ test('edge-token finds no room at all inside a shape, and leaves room outside it
   assert.ok(!(await found('Image(systemName: "mic").padding(8).background(Palette.card, in: .circle).padding(0)')).includes('edge-token'));
   assert.ok(!(await found('Image(systemName: "mic").padding(Space.xs).modifier(Tinted())')).includes('edge-token'));
   assert.ok(!(await found('Image(systemName: "mic").padding(0).padding(Space.edge).background(Palette.card)')).includes('edge-token'));
+  assert.ok(!(await found('Image(systemName: "mic").padding(Space.xs).frame(width: Metrics.control, height: Metrics.control).background(Palette.card, in: .circle)')).includes('edge-token'));
+  assert.ok((await found('Image(systemName: "mic")')).includes('edge-icon'));
 });
 
 test('a waiver covers its own line and the next, and only the rule it names', async () => {

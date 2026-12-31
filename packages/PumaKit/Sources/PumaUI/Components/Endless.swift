@@ -44,7 +44,7 @@ public struct TurningStar: View {
 
     public var body: some View {
         EndlessView(round: Motion.turn, isOn: isTurning) { part in
-            Image(systemName: "sparkle").font(Typeface.symbol(11, .bold)).rotationEffect(.degrees(part * 360))
+            Image(systemName: "sparkle").font(Typeface.symbol(11, .bold)).edgeIcon("Summary").rotationEffect(.degrees(part * 360))
         }
     }
 }

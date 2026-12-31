@@ -8,6 +8,7 @@ export const RULES = {
   'font-token': 'Font sizes belong in Typeface',
   'spacing-token': 'Room between things belongs in Space',
   'edge-token': 'An icon keeps Space.edge from the border of the shape it sits in: a glyph padded inside its shape gets Space.edge or more',
+  'edge-icon': 'Every glyph is measured: an Image(systemName:) carries .edgeIcon(...), so the walk measures its room in the shape it sits in',
   'radius-token': 'Corner radii belong in Metrics',
   'opacity-token': 'Opacities belong in Opacity',
   'effect-token': 'Shadows and blurs belong in Shadow and Space',
@@ -151,14 +152,16 @@ function checkTokens(call, report) {
 
 /** A glyph padded with less room than `Space.edge` inside the shape it is then given, as
  * `Image(systemName: "mic").padding(Space.xs).background(Palette.card, in: .circle)`. Only the clear case: one padding
- * between the glyph and its shape. Padding outside the shape is room between controls; paddings that add up, and shapes
- * from a modifier, are left to the walk, which measures every icon at rest. */
+ * between the glyph, or a frame it is set in, and its shape. Padding outside the shape is room between controls; paddings
+ * that add up, and shapes from a modifier, are left to the walk, which measures every glyph: each carries `.edgeIcon`. */
 function checkEdge(call, report) {
   if (call.parent?.type === 'navigation_expression') return;
-  const chain = chainOf(call), base = chain.length > 0 ? callee(chain[0]).receiver : null;
+  const chain = chainOf(call), base = chain.length > 0 ? callee(chain[0]).receiver : call;
   if (base?.type !== 'call_expression' || callee(base).name !== 'Image' || !argumentsOf(base).some(({ label }) => label === 'systemName')) return;
+  if (!chain.some((link) => callee(link).name === 'edgeIcon')) report(callee(base).node, 'edge-icon');
   const shaped = chain.findIndex((link) => SHAPED.has(callee(link).name));
-  const paddings = chain.slice(0, Math.max(shaped, 0)).filter((link) => callee(link).name === 'padding');
+  const inner = chain.slice(0, Math.max(shaped, 0)), framed = inner.findLastIndex((link) => callee(link).name === 'frame');
+  const paddings = inner.slice(framed + 1).filter((link) => callee(link).name === 'padding');
   if (paddings.length !== 1) return;
   const amount = argumentsOf(paddings[0]).at(-1)?.value, number = numberIn(amount);
   if (NARROW.has(amount?.text.replace(/\s+/g, '')) || (number !== null && number < EDGE)) report(callee(paddings[0]).node, 'edge-token', amount.text);
