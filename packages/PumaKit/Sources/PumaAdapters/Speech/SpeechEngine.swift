@@ -141,8 +141,13 @@ final class SpeechSession {
     init(_ pointer: OpaquePointer) { self.pointer = pointer }
     deinit { tinyasr_session_free(pointer) }
 
-    func push(_ sound: [Float]) -> [WireEvent] {
-        guard let json = tinyasr_session_push(pointer, sound, sound.count) else { return [] }
+    func push(_ sound: [Float]) -> [WireEvent] { events(tinyasr_session_push(pointer, sound, sound.count)) }
+
+    /// The end of the sound: the sentence still open is read with all of its context, and every word is final.
+    func finish() -> [WireEvent] { events(tinyasr_session_finish(pointer)) }
+
+    private func events(_ json: UnsafePointer<CChar>?) -> [WireEvent] {
+        guard let json else { return [] }
         return (try? JSONDecoder().decode([WireEvent].self, from: Data(String(cString: json).utf8))) ?? []
     }
 }

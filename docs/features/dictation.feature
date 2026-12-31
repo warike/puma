@@ -16,6 +16,11 @@ Feature: Dictation
     Given a known dictation app is running
     Then Puma leaves fn to it and listens to Option and D
 
+  Scenario: The words come soon after letting go
+    When the person lets go
+    Then the words heard while they spoke stand, and only the sentence still open is read again
+    And the language is not listened for again when the last check while they spoke heard the one it writes in
+
   Scenario: Cancel
     When the person presses Escape or clicks the cross
     Then nothing is pasted and nothing is kept

@@ -28,6 +28,8 @@ final class LiveReader: SpeechReader, @unchecked Sendable {
     private var accurate = AccuratePass()
     /// What the first minute sounds like, listened to once it is there: the language of a recording with no change.
     private var first: (code: String?, other: String?)?
+    /// The last check, less than a second of speech before now, heard the language it reads in and no other.
+    private var sure = false
 
     /// Where in `sound` the language spoken now began.
     private var begin: Int { spoken.last?.from ?? 0 }
@@ -106,7 +108,9 @@ final class LiveReader: SpeechReader, @unchecked Sendable {
     private func followLanguage() -> Bool {
         guard chosen.count > 1, sounded >= listenAt, let library = engine.library else { return false }
         listenAt = sounded + Sound.rate
-        let heard = library.listen(floats(max(0, sound.count - 3 * Sound.rate)..<sound.count), chosen: chosen).code
+        let listened = library.listen(floats(max(0, sound.count - 3 * Sound.rate)..<sound.count), chosen: chosen)
+        let heard = listened.code
+        sure = heard == code && listened.other == nil
         defer { maybe = heard == code ? nil : heard }
         guard let heard, heard != code, heard == maybe || sounded < 4 * Sound.rate else { return false }
         change(to: heard, from: start(of: heard, library))
@@ -134,6 +138,10 @@ final class LiveReader: SpeechReader, @unchecked Sendable {
         open()
     }
 
+    private func hole(_ range: Range<Int>, _ library: SpeechLibrary) -> [Word] {
+        AccuratePass.sounds(sound[range]) ? library.hole(sound[range], not: code, among: chosen) : []
+    }
+
     private func placed(_ words: [Word]) -> [Word] { words.map { $0.later(by: Sound.seconds(begin)) } }
     private func floats(_ range: Range<Int>) -> [Float] { Sound.floats(sound[range]) }
 
@@ -149,9 +157,19 @@ final class LiveReader: SpeechReader, @unchecked Sendable {
 
     private func reread() -> Heard {
         guard let library = engine.library else { return Heard(words: [], sound: sound, language: code) }
-        let (plan, other) = plan(library)
+        // Sure of the language it reads in: it is not listened for again.
+        let (plan, other) = sure && spoken.count == 1 ? (AccuratePlan(spoken: spoken, chosen: chosen), nil) : plan(library)
         spoken = plan.spoken
-        let words = accurate.finish(sound, plan: plan, using: library)
+        let words: [Word]
+        if spoken.count == 1, spoken[0].code == code, let session {
+            // The language it read live in: those words stand, and only the sentence still open is read again, with
+            // all of its context.
+            session.finish().forEach(take)
+            let live = placed(committed + partial).map { $0.marked(unsure: false) }
+            words = chosen.count > 1 ? AccuratePass.filled(live, 0..<sound.count) { hole($0, library) } : live
+        } else {
+            words = accurate.finish(sound, plan: plan, using: library)
+        }
         return Heard(words: words, sound: sound, language: LanguageChange.longest(of: spoken, in: sound.count) ?? code, otherLanguage: other)
     }
 

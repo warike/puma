@@ -163,12 +163,17 @@ public struct AccuratePass {
     /// Someone who says a few sentences in another language comes out as nothing at all. So where there is sound and
     /// there are no words, it listens again in the language of just that part.
     private mutating func filled(_ words: [Word], _ part: Range<Int>, _ code: String, _ sound: [Int16], _ library: some AccurateReading) -> [Word] {
+        Self.filled(words, part) { hole(sound, $0, code, library) }
+    }
+
+    /// The words of `part`, with what `hole` hears in each gap of a second or more between them where there is sound.
+    public static func filled(_ words: [Word], _ part: Range<Int>, hole: (Range<Int>) -> [Word]) -> [Word] {
         var out = words, from = part.lowerBound
         let spans = words.map { (Sound.count($0.start), Sound.count($0.end)) } + [(part.upperBound, part.upperBound)]
         for (start, end) in spans {
             defer { from = max(from, min(end, part.upperBound)) }
             guard start - from > Sound.rate, start <= part.upperBound else { continue }
-            out += hole(sound, from..<start, code, library)
+            out += hole(from..<start)
         }
         return out.count == words.count ? words : out.sorted { $0.start < $1.start }
     }
@@ -177,8 +182,11 @@ public struct AccuratePass {
         let key = Hole(code: code, range: range)
         if let known = holes[key] { return known }
         let part = sound[range]
-        let heard = part.lazy.filter { abs(Int($0)) > 650 }.count > Sound.rate / 8 ? library.hole(part, not: code, among: plan.chosen) : []
+        let heard = Self.sounds(part) ? library.hole(part, not: code, among: plan.chosen) : []
         holes[key] = heard
         return heard
     }
+
+    /// More than an eighth of a second of it is not silence.
+    public static func sounds(_ part: ArraySlice<Int16>) -> Bool { part.lazy.filter { abs(Int($0)) > 650 }.count > Sound.rate / 8 }
 }
