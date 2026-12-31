@@ -8,7 +8,7 @@ import Testing
 /// stops the tests; the last line that was printed names it.
 @MainActor @Suite(.serialized) struct ButtonTests {
     enum Place: String, CaseIterable, Sendable {
-        case home, notetaker, pointedNote, emptyNotetaker, noAccount, writtenNote, noteWithoutSummary, recording, finishing
+        case home, notetaker, pointedNote, emptyNotetaker, noAccount, writtenNote, noteWithoutSummary, chosenWriter, recording, finishing
         case sideChoices, notchChoices, sideDictating, notchDictating, sideNoting, notchNoting, call, meetingSoon, stopped, keep, language
         case summaries, claudeWaiting, wrongCode, chatgptWaiting, toolMissing, noNetwork, connected
         case opening, tookTooLong, codeExpired, refused, signedOut, notChosen, macOff
@@ -36,6 +36,14 @@ import Testing
         }
         #expect(!here.isEmpty)
         if place == .pointedNote { #expect(here.isSuperset(of: ["Open", "Copy transcript", "Move to Trash", "Write the summary"].map { Button(name: $0, number: 0) })) }
+    }
+
+    /// Write it again is there only while someone may write.
+    @Test func writeItAgainOnlyWhileSomeoneMayWrite() async {
+        let again = Button(name: "Write it again", number: 0), nobody = await Stage(.writtenNote), mac = await Stage(.chosenWriter)
+        await nobody.press(Button(name: "Summary", number: 0))
+        #expect(!nobody.buttons().contains(again))
+        #expect(mac.buttons().contains(again))
     }
 
     /// Share is not pressed: it would open a panel of macOS. What it hands over is the meeting, with its summary and its words.
@@ -114,7 +122,8 @@ struct Button: Hashable {
         case .noAccount:
             bench.calendar.show([], hasAccount: false)
             app.openLibrary(page: .notetaker)
-        case .writtenNote, .noteWithoutSummary:
+        case .writtenNote, .noteWithoutSummary, .chosenWriter:
+            if place == .chosenWriter { app.choose(.mac) }
             if let note = app.notes.saved.first(where: { $0.kind == .notetaker && ($0.summary == nil) == (place == .noteWithoutSummary) }) { app.open(note) }
             app.meeting.tab = place == .writtenNote ? .transcript : .summary
         case .recording:
@@ -193,10 +202,10 @@ struct Button: Hashable {
         if case .leaves(_, let isSo) = expected { wasSo = isSo(app) } else { wasSo = false }
         await press(button)
         let changes = { let now = look(); return Change.allCases.filter { before[$0] != now[$0] } }, said = "\(place.rawValue): \(button.name)\(isOff ? " (off)" : "")"
-        switch (expected, isOff || wasSo) {
+        switch (expected, isOff) {
         case (nil, _): Issue.record("\(said) has no expectation; it changed \(changes().map(\.rawValue))")
-        case (.nothing, _), (.changes, true): #expect(changes().isEmpty, "\(said) should change nothing, changed \(changes().map(\.rawValue))")
-        case (.leaves(let wanted, _), true): #expect(Set(changes()).isSubset(of: wanted), "\(said) is so already; it changed \(changes().map(\.rawValue))")
+        case (.nothing, _), (_, true): #expect(changes().isEmpty, "\(said) should change nothing, changed \(changes().map(\.rawValue))")
+        case (.leaves(let wanted, _), false) where wasSo: #expect(Set(changes()).isSubset(of: wanted), "\(said) is so already; it changed \(changes().map(\.rawValue))")
         case (.changes(let wanted), false):
             let isSeen = await bench.settle(seconds: 1) { !Set(changes()).isDisjoint(with: wanted) }
             #expect(isSeen, "\(said) should change \(wanted.map(\.rawValue)), changed \(changes().map(\.rawValue))")
@@ -207,7 +216,7 @@ struct Button: Hashable {
     }
 
     /// Turned on: a press can do something.
-    func isOn(_ button: Button) -> Bool { nodes()[button].flatMap { Self.isTrue($0, "isAccessibilityEnabled") } != false }
+    func isOn(_ button: Button) -> Bool { nodes()[button].map { Self.isTrue($0, "isAccessibilityEnabled") != false } ?? false }
 
     /// What Share would hand over.
     var shared: String { bench.app.meeting.shared }

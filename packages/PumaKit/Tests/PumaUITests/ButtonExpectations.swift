@@ -6,8 +6,8 @@ extension ButtonTests {
     /// that is not here fails, so a new one cannot arrive untested.
     static let expected: [String: Expected] = [
         "AXButton": .nothing(because: "the arrows of a scroll bar of macOS, turned off while everything fits"),
-        "Home": .leaves { $0.library.page == .home }, "Notetaker": .leaves { $0.library.page == .notetaker || $0.library.settings == .notetaker },
-        "notchChoices: Notetaker": .changes([.recording]), "Settings": .leaves { $0.library.settings != nil },
+        "Home": .leaves { $0.library.page == .home }, "Notetaker": .leaves { $0.library.settings.map { $0 == .notetaker } ?? ($0.library.page == .notetaker) },
+        "notchChoices: Notetaker": .changes([.recording]), "Settings": .leaves { $0.library.settings == .general },
         "Notetaker settings": .leaves { $0.library.settings == .notetaker }, "General": .leaves { $0.library.settings == .general },
         "Data and privacy": .leaves { $0.library.settings == .privacy }, "Summaries and answers": .leaves { $0.library.settings == .summaries },
         "Transcript": .leaves { $0.meeting.tab == .transcript }, "Summary": .leaves { $0.meeting.tab == .summary },
@@ -38,7 +38,8 @@ extension ButtonTests {
             .picks(.chatgpt),
         "This Mac": .leaves { $0.preferences.writer == .mac }, "This Mac, Private. Nothing leaves this Mac.": .leaves { $0.preferences.writer == .mac },
         "This Mac, Private. Needs Apple Intelligence, which is off: turn it on in System Settings.": .leaves { $0.preferences.writer == .mac },
-        "No summaries": .leaves { $0.preferences.writer == nil }, "Off": .leaves { $0.preferences.writer == nil },
+        "No summaries": .leaves { $0.preferences.writer == nil && $0.preferences.hasChosenWriter },
+        "Off": .leaves { $0.preferences.writer == nil && $0.preferences.hasChosenWriter },
         "Light": .leaves { $0.preferences.theme == .light }, "Dark": .leaves { $0.preferences.theme == .dark }, "System": .leaves { $0.preferences.theme == .system },
         "Side of the screen": .leaves { $0.preferences.place == .side }, "Notch": .leaves { $0.preferences.place == .notch },
         "Desk microphone": .leaves { $0.preferences.microphone == "desk" }, "Same as macOS": .leaves { $0.preferences.microphone == nil },
