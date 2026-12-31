@@ -41,7 +41,7 @@ public final class SystemAccess: MacAccess {
         guard built != store.string(forKey: Self.asked) else { return }
         store.set(built, forKey: Self.asked)
         let sound = SystemSound()
-        try? sound.start(onSound: { _ in }, onLost: {})
+        try? sound.start(onSound: { _, _ in }, onLost: {})
         try? await Task.sleep(for: .seconds(1))
         sound.stop()
     }

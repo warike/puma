@@ -140,8 +140,8 @@ import PumaCore
         let source = try sounds.source(for: side, microphone: preferences.microphone)
         let listening = Listening(languages: preferences.languages, last: preferences.lastLanguage, began: began)
         let reader = speech.reader(for: listening) { [weak self] words in if self?.startedAt == began { self?.live[side] = words } }
-        try source.start(onSound: { [weak self] chunk in
-            reader.push(chunk)
+        try source.start(onSound: { [weak self] chunk, heardAt in
+            reader.push(chunk, heardAt: heardAt)
             let level = Sound.loudness(chunk)
             Task { @MainActor in self?.hear(level, on: side) }
         }, onLost: onLost)

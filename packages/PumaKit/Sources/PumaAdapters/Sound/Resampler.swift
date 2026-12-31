@@ -32,6 +32,20 @@ final class Resampler: @unchecked Sendable {
     }
 }
 
+extension Date {
+    /// When the first frame of a buffer was heard: its host time on the audio clock, or, without one, its arrival less
+    /// its length.
+    init(heard hostTime: UInt64?, frames: AVAudioFrameCount, rate: Double) {
+        guard let hostTime else {
+            self.init(timeIntervalSinceNow: -Double(frames) / rate)
+            return
+        }
+        let now = mach_absolute_time()
+        let ago = hostTime <= now ? AVAudioTime.seconds(forHostTime: now - hostTime) : -AVAudioTime.seconds(forHostTime: hostTime - now)
+        self.init(timeIntervalSinceNow: -ago)
+    }
+}
+
 /// A recording on disk, read whole.
 public enum SoundFile {
     public static func read(_ url: URL) throws -> [Float] {

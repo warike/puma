@@ -20,14 +20,14 @@ public final class SystemSound: SoundSource {
     }
 
     /// The Mac's sound never ends by itself, so there is no `onLost` to call.
-    public func start(onSound: @escaping @Sendable ([Float]) -> Void, onLost: @escaping @MainActor () -> Void) throws {
+    public func start(onSound: @escaping @Sendable ([Float], Date) -> Void, onLost: @escaping @MainActor () -> Void) throws {
         do { try open(onSound) } catch {
             stop()
             throw error
         }
     }
 
-    private func open(_ onSound: @escaping @Sendable ([Float]) -> Void) throws {
+    private func open(_ onSound: @escaping @Sendable ([Float], Date) -> Void) throws {
         let description = CATapDescription(monoGlobalTapButExcludeProcesses: [])
         description.name = Self.name
         description.isPrivate = true
@@ -51,11 +51,11 @@ public final class SystemSound: SoundSource {
     }
 
     /// Made off the main actor: the block runs on the source's own queue.
-    private nonisolated static func reader(_ format: AVAudioFormat, _ resample: Resampler, _ onSound: @escaping @Sendable ([Float]) -> Void) -> AudioDeviceIOBlock {
-        { _, data, _, _, _ in
+    private nonisolated static func reader(_ format: AVAudioFormat, _ resample: Resampler, _ onSound: @escaping @Sendable ([Float], Date) -> Void) -> AudioDeviceIOBlock {
+        { _, data, time, _, _ in
             guard let buffer = AVAudioPCMBuffer(pcmFormat: format, bufferListNoCopy: data, deallocator: nil) else { return }
-            let sound = resample(buffer)
-            if !sound.isEmpty { onSound(sound) }
+            let sound = resample(buffer), host = time.pointee.mFlags.contains(.hostTimeValid) ? time.pointee.mHostTime : nil
+            if !sound.isEmpty { onSound(sound, Date(heard: host, frames: buffer.frameLength, rate: format.sampleRate)) }
         }
     }
 

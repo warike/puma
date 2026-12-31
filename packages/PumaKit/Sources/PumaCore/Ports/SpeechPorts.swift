@@ -2,8 +2,10 @@ import Foundation
 
 /// Where sound comes from: the microphone, the Mac's own sound, or a file.
 @MainActor public protocol SoundSource: AnyObject {
-    /// `onSound` is called on the source's own thread. `onLost`: the sound ended by itself, as when a microphone goes away.
-    func start(onSound: @escaping @Sendable ([Float]) -> Void, onLost: @escaping @MainActor () -> Void) throws
+    /// `onSound` is called on the source's own thread, with when the first of its samples was heard: the time of the
+    /// sound itself, not of its arrival, which a busy Mac can hold back. `onLost`: the sound ended by itself, as when a
+    /// microphone goes away.
+    func start(onSound: @escaping @Sendable ([Float], Date) -> Void, onLost: @escaping @MainActor () -> Void) throws
     func stop()
 }
 
@@ -41,7 +43,8 @@ public struct Listening: Sendable {
 
 /// Reads one recording: live words while sound arrives, then one accurate pass over all of it.
 public protocol SpeechReader: Sendable {
-    func push(_ chunk: [Float])
+    /// `heardAt`: when the first sample of `chunk` was heard.
+    func push(_ chunk: [Float], heardAt: Date)
     func finish() async -> Heard
 }
 

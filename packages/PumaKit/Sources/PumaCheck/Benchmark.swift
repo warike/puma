@@ -24,7 +24,7 @@ import PumaUI
     let idleSeconds: Double
     let dictations: [Clip], two: Clip, long: Clip
     private let shell: AppShell
-    private let out: URL
+    let out: URL
     private let made = Date()
 
     /// `clips`: said one after the other, each as a dictation. `two`: two voices, to be told apart. `long`: a call.

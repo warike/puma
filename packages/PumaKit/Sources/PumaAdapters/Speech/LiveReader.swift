@@ -6,12 +6,13 @@ import PumaCore
 final class LiveReader: SpeechReader, @unchecked Sendable {
     private let engine: SpeechEngine
     private let chosen: [String]
-    private let began: Date
     private let onWords: @MainActor ([Word]) -> Void
 
     private var code: String
     private var session: SpeechSession?
     private var sound: [Int16] = []
+    /// When the sound so far ended, by the clock of the source: the next sound is due then.
+    private var due: Date
     private var committed: [Word] = []
     private var partial: [Word] = []
     /// What was heard before the last change of language.
@@ -30,7 +31,7 @@ final class LiveReader: SpeechReader, @unchecked Sendable {
         self.engine = engine
         self.onWords = onWords
         chosen = listening.languages
-        began = listening.began
+        due = listening.began
         code = chosen.contains(listening.last) ? listening.last : chosen.first ?? listening.last
         spoken = [LanguageChange(from: 0, code: code)]
         engine.queue.async { self.open() }
@@ -43,10 +44,10 @@ final class LiveReader: SpeechReader, @unchecked Sendable {
         engine.queue.async { _ = last }
     }
 
-    func push(_ chunk: [Float]) {
-        let elapsed = Date().timeIntervalSince(began)
+    func push(_ chunk: [Float], heardAt: Date) {
         engine.queue.async { [self] in
-            let gap = Sound.gap(before: chunk.count, after: sound.count, elapsed: elapsed)
+            let gap = Sound.gap(from: due, to: heardAt)
+            due = heardAt + Sound.seconds(chunk.count)
             read([Float](repeating: 0, count: gap) + chunk)
         }
     }

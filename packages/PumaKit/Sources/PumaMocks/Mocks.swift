@@ -17,7 +17,7 @@ public struct ScriptedSpeech: SpeechService {
     private struct Reader: SpeechReader {
         let heard: Heard
         let onWords: @MainActor ([Word]) -> Void
-        func push(_ chunk: [Float]) { DispatchQueue.main.async { onWords(heard.words) } }
+        func push(_ chunk: [Float], heardAt: Date) { DispatchQueue.main.async { onWords(heard.words) } }
         func finish() async -> Heard { heard }
     }
 }
@@ -25,18 +25,18 @@ public struct ScriptedSpeech: SpeechService {
 /// Sound that a test plays by hand.
 public final class HandSounds: SoundSources {
     public final class Source: SoundSource {
-        private var onSound: (@Sendable ([Float]) -> Void)?
+        private var onSound: (@Sendable ([Float], Date) -> Void)?
         private var onLost: (@MainActor () -> Void)?
         public private(set) var isOn = false
 
-        public func start(onSound: @escaping @Sendable ([Float]) -> Void, onLost: @escaping @MainActor () -> Void) {
+        public func start(onSound: @escaping @Sendable ([Float], Date) -> Void, onLost: @escaping @MainActor () -> Void) {
             self.onSound = onSound
             self.onLost = onLost
             isOn = true
         }
 
         public func stop() { isOn = false }
-        public func play(_ level: Float = 0.3) { onSound?([Float](repeating: level, count: Sound.rate / 10)) }
+        public func play(_ level: Float = 0.3) { onSound?([Float](repeating: level, count: Sound.rate / 10), Date()) }
         public func lose() { onLost?() }
     }
 
@@ -49,6 +49,31 @@ public final class HandSounds: SoundSources {
         sources[side] = source
         return source
     }
+}
+
+/// Plays sound at the speed of real sound, a tenth of a second at a time, then silence. Off the main actor, like a
+/// microphone: work on the main actor must not hold the sound back, or the reader takes the delay for a gap and puts
+/// silence into the speech.
+public final class PlayedSound: SoundSource {
+    private let sound: [Float]
+    private var player: Task<Void, Never>?
+
+    public init(_ sound: [Float]) { self.sound = sound }
+
+    public func start(onSound: @escaping @Sendable ([Float], Date) -> Void, onLost: @escaping @MainActor () -> Void) {
+        let step = Sound.rate / 10, heard = Date()
+        player = Task.detached { [sound] in
+            let clock = ContinuousClock(), began = clock.now
+            for part in 0... {
+                try? await clock.sleep(until: began + .milliseconds(100 * (part + 1)))
+                if Task.isCancelled { return }
+                let start = min(part * step, sound.count), piece = sound[start..<min(start + step, sound.count)]
+                onSound(piece + [Float](repeating: 0, count: step - piece.count), heard + Sound.seconds(part * step))
+            }
+        }
+    }
+
+    public func stop() { player?.cancel() }
 }
 
 public struct ScriptedVoices: VoiceSorter {
