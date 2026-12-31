@@ -126,6 +126,23 @@ import Testing
         #expect(await bench.settle { bench.signIn.started == [.claude] })
     }
 
+    @Test func anOldLookThatEndsAfterAReconnectChangesNothing() async {
+        let bench = await Bench()
+        bench.app.connections.connect(.claude)
+        #expect(await bench.settle { bench.app.connections.isConnected(.claude) })
+        bench.signIn.logins[.claude] = .signedOut
+        bench.signIn.lookTakes = .milliseconds(300)
+        bench.app.connections.refresh()
+        try? await Task.sleep(for: .milliseconds(50))
+        bench.signIn.logins[.claude] = .signedIn(claudePro)
+        bench.signIn.lookTakes = .zero
+        bench.app.connections.disconnect(.claude)
+        bench.app.connections.connect(.claude)
+        #expect(await bench.settle { bench.app.connections.isConnected(.claude) })
+        try? await Task.sleep(for: .milliseconds(400))
+        #expect(bench.app.connections.step(.claude) == .signedIn(claudePro))
+    }
+
     @Test func aSummaryThatTakesTooLongStopsSaysWhyAndTheNoteStays() async {
         let bench = await Bench(writing: ScriptedWriting(pause: .seconds(60)))
         bench.app.preferences.choose(.mac)

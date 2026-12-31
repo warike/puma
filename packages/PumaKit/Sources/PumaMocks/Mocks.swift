@@ -147,7 +147,14 @@ public final class ScriptedSignIn: SignInTool {
         self.script = script
     }
 
-    public func status(of provider: Provider) async -> Login { logins[provider] ?? .signedOut }
+    /// How long a look at the login takes: what it says is what was there when it was asked.
+    public var lookTakes: Duration = .zero
+
+    public func status(of provider: Provider) async -> Login {
+        let login = logins[provider] ?? .signedOut
+        if lookTakes > .zero { try? await Task.sleep(for: lookTakes) }
+        return login
+    }
 
     public func start(_ provider: Provider, onEvent: @escaping @MainActor (SignInEvent) -> Void) {
         started.append(provider)

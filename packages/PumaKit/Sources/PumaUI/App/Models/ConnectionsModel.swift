@@ -10,6 +10,8 @@ import PumaCore
     @ObservationIgnored var onDisconnect: @MainActor (Provider) -> Void = { _ in }
     @ObservationIgnored private var deadlines: [Provider: Task<Void, Never>] = [:]
     @ObservationIgnored private var asking: Set<Provider> = []
+    /// How many times the person pressed Connect or Disconnect: a look asked before the last press is out of date.
+    @ObservationIgnored private var presses: [Provider: Int] = [:]
     /// How long the command line may take to show its page before the sign-in stops.
     @ObservationIgnored var openingPatience: Duration = .seconds(60)
 
@@ -33,11 +35,12 @@ import PumaCore
     public func refresh() {
         for provider in preferences.connected where !step(provider).isRunning && !asking.contains(provider) {
             asking.insert(provider)
+            let asked = presses[provider, default: 0]
             Task {
                 let login = await tool.status(of: provider)
                 asking.remove(provider)
-                // Disconnected while it asked: the card stays as Disconnect left it.
-                if !step(provider).isRunning, preferences.connected.contains(provider) { handle(.found(login), for: provider) }
+                // Connect or Disconnect was pressed while it asked: the card stays as that left it.
+                if !step(provider).isRunning, asked == presses[provider, default: 0] { handle(.found(login), for: provider) }
             }
         }
     }
@@ -45,6 +48,7 @@ import PumaCore
     /// Connect, Try again, Start again and Get a new code: a login there already connects at once.
     public func connect(_ provider: Provider) {
         guard !step(provider).isRunning else { return }
+        presses[provider, default: 0] += 1
         // One sign-in at a time: the last one asked for is the one that becomes the writer.
         for other in Provider.allCases where other != provider { cancel(other) }
         handle(.connect, for: provider)
@@ -71,6 +75,7 @@ import PumaCore
 
     /// Puma stops using it. The person stays signed in to the command line: Puma never signs anyone out.
     public func disconnect(_ provider: Provider) {
+        presses[provider, default: 0] += 1
         preferences.disconnect(provider)
         handle(.disconnect, for: provider)
         onDisconnect(provider)
