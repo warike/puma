@@ -28,6 +28,7 @@ import PumaUI
     }
 }
 
+Startup.startAsOpened()
 let delegate = AppDelegate()
 NSApplication.shared.delegate = delegate
 NSApplication.shared.run()
