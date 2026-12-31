@@ -9,15 +9,20 @@ what="${1:-all}"
 
 TINYASR=vendor/tinyasr
 TINYASR_COMMIT=c2e03f26442ab2e4b9e14c3919a85eede2f86d84  # in full: a short one could be taken over by a tag
+# Big blocks asked for in size classes (src/classes.rs): a long call's peak is lower by the system's cache of freed blocks.
+TINYASR_PATCH=tools/native/tinyasr.patch
+TINYASR_BUILT="$TINYASR_COMMIT-$(shasum -a 256 "$TINYASR_PATCH" | cut -c1-16)"
 FRAMEWORK=packages/PumaKit/Vendor/CTinyASR.xcframework
 if [ ! -d "$TINYASR/.git" ]; then
   git clone -q --filter=blob:none --no-checkout https://github.com/dkaraush/tinyasr "$TINYASR"
 fi
-if [ ! -f "$FRAMEWORK/$TINYASR_COMMIT" ]; then
+if [ ! -f "$FRAMEWORK/$TINYASR_BUILT" ]; then
   git -C "$TINYASR" sparse-checkout set --no-cone /src/ /include/ /Cargo.toml /LICENSE \
     /models/en-es-it-pt.tzf.gz /models/nl-sv-no-da-is-af.tzf.gz \
     /models/silero_vad.onnx.gz /models/tinylid.bin.gz /models/tinypar.tpar.gz
-  git -C "$TINYASR" checkout -q "$TINYASR_COMMIT"
+  git -C "$TINYASR" checkout -q -f "$TINYASR_COMMIT"
+  git -C "$TINYASR" clean -q -f -- src
+  git -C "$TINYASR" apply "$PWD/$TINYASR_PATCH"
   MACOSX_DEPLOYMENT_TARGET=26.0 cargo build -q --release --features c-api --manifest-path "$TINYASR/Cargo.toml"
   headers="$TINYASR/target/headers"
   mkdir -p "$headers" "$(dirname "$FRAMEWORK")"
@@ -47,7 +52,7 @@ if [ ! -f "$FRAMEWORK/$TINYASR_COMMIT" ]; then
     </dict></plist>
 PLIST
   fi
-  touch "$FRAMEWORK/$TINYASR_COMMIT"  # written last: the framework is complete
+  touch "$FRAMEWORK/$TINYASR_BUILT"  # written last: the framework is complete
 fi
 [ "$what" = library ] && exit 0
 

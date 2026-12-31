@@ -1,0 +1,91 @@
+diff --git a/src/classes.rs b/src/classes.rs
+new file mode 100644
+index 0000000..b5d8913
+--- /dev/null
++++ b/src/classes.rs
+@@ -0,0 +1,72 @@
++//! The C library's allocator: the system's, but a block of `BIG` bytes or more is asked for in a size class, an eighth
++//! of its power of two. A pass asks for blocks of 128 KiB-35 MiB that grow a little with each push (a longer
++//! re-decode), and the system's cache of freed large blocks fills with sizes no one asks for again. In classes, the next
++//! ask fits a block the last one freed.
++#![allow(unsafe_code)]
++
++use core::alloc::{GlobalAlloc, Layout};
++use std::alloc::System;
++
++/// Smaller blocks are asked for as they are.
++const BIG: usize = 128 << 10;
++/// Classes in each power of two.
++const STEPS: usize = 8;
++
++struct Classes;
++
++#[global_allocator]
++static ALLOCATOR: Classes = Classes;
++
++/// The bytes a block of `n` is asked for with.
++fn class(n: usize) -> usize {
++    if n < BIG {
++        return n;
++    }
++    let step = n.next_power_of_two() / STEPS;
++    n.div_ceil(step) * step
++}
++
++fn classed(layout: Layout) -> Layout {
++    // SAFETY: the size only grows, to at most an eighth more, with the alignment asked for.
++    unsafe { Layout::from_size_align_unchecked(class(layout.size()), layout.align()) }
++}
++
++// SAFETY: every block is the system's, of at least the size asked for, and freed with the layout it was made with.
++unsafe impl GlobalAlloc for Classes {
++    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
++        unsafe { System.alloc(classed(layout)) }
++    }
++
++    unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
++        unsafe { System.alloc_zeroed(classed(layout)) }
++    }
++
++    unsafe fn dealloc(&self, p: *mut u8, layout: Layout) {
++        unsafe { System.dealloc(p, classed(layout)) }
++    }
++
++    unsafe fn realloc(&self, p: *mut u8, layout: Layout, size: usize) -> *mut u8 {
++        let (from, to) = (class(layout.size()), class(size));
++        if from == to {
++            return p;
++        }
++        unsafe { System.realloc(p, classed(layout), to) }
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::class;
++
++    #[test]
++    fn blocks_that_differ_by_a_little_are_asked_for_in_one_size() {
++        assert_eq!(class(5_000_000), class(5_100_000));
++        assert!(class(5_000_000) >= 5_100_000 && class(5_000_000) <= 5_000_000 + 5_000_000 / 8 + 1);
++    }
++
++    #[test]
++    fn small_blocks_are_asked_for_as_they_are() {
++        assert_eq!(class(4096), 4096);
++        assert_eq!(class((128 << 10) - 1), (128 << 10) - 1);
++    }
++}
+diff --git a/src/lib.rs b/src/lib.rs
+index 1928d30..fd576e3 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -50,6 +50,8 @@ pub mod lid;
+ mod model;
+ #[cfg(feature = "c-api")]
+ mod ffi;
++#[cfg(all(feature = "c-api", feature = "std"))]
++mod classes;
+ mod file;
+ // a static library without std carries its allocator (the host's malloc) and panic handler
+ #[cfg(all(not(feature = "std"), not(target_arch = "wasm32"), not(test)))]
