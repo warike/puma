@@ -76,10 +76,9 @@ const COLOURS = new Set(['white', 'black', 'red', 'green', 'blue', 'gray', 'oran
 const SIZES = new Set(['width', 'height', 'minWidth', 'minHeight', 'maxWidth', 'maxHeight', 'idealWidth', 'idealHeight']);
 const ANIMATIONS = new Set(['easeIn', 'easeOut', 'easeInOut', 'linear', 'smooth', 'snappy', 'bouncy', 'spring']);
 const STACKS = new Set(['HStack', 'VStack', 'LazyVStack', 'LazyHStack']);
-/** Modifiers that give a view the shape whose border an icon in it keeps its room from. A `.modifier(...)` may: room
- * before one is measured, but it does not end the glyph's own chain, as it may only tint it. */
-const SHAPES = new Set(['background', 'clipShape', 'surface', 'hoverHighlight']);
-const SHAPED = new Set([...SHAPES, 'modifier']);
+/** Modifiers that give a view the shape whose border an icon in it keeps its room from. A `.modifier(...)` may or may
+ * only tint it: one that shapes, as `SideFill`, is left to the walk, which measures every icon at rest. */
+const SHAPED = new Set(['background', 'clipShape', 'surface', 'hoverHighlight']);
 /** `Space.edge`, and the room smaller than it. */
 const EDGE = 8;
 const NARROW = new Set(['Space.xxs', 'Space.xs']);
@@ -158,7 +157,7 @@ function checkEdge(call, report) {
   const chain = chainOf(call), base = chain.length > 0 ? callee(chain[0]).receiver : null;
   if (base?.type !== 'call_expression' || callee(base).name !== 'Image' || !argumentsOf(base).some(({ label }) => label === 'systemName')) return;
   for (const [index, link] of chain.entries()) {
-    if (SHAPES.has(callee(link).name)) return;
+    if (SHAPED.has(callee(link).name)) return;
     if (callee(link).name !== 'padding' || !chain.slice(index + 1).some((later) => SHAPED.has(callee(later).name))) continue;
     const amount = argumentsOf(link).at(-1)?.value, number = numberIn(amount);
     if (NARROW.has(amount?.text.replace(/\s+/g, '')) || (number !== null && number < EDGE)) report(callee(link).node, 'edge-token', amount.text);
