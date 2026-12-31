@@ -7,8 +7,11 @@ Feature: The pill at the side
 
   Scenario: Pointing at it
     When the pointer goes onto the mark
-    Then it becomes three buttons: dictate, notetaker and notes
-    And the button under the pointer shows its name and its key beside it
+    Then the mark grows into three buttons: dictate, notetaker and notes, each a moment after the one above, with a small swing
+    And the button under the pointer shows its name and its key beside it, sliding out from behind the button
+    And when the pointer moves to another button the name travels there instead of blinking
+    And when the pointer leaves everything shuts at once
+    And with Reduce Motion on, the buttons and the name only fade
 
   Scenario: While recording
     Then the pill is a capsule with moving bars

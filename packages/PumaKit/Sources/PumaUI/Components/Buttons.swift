@@ -32,7 +32,9 @@ public struct RowButtonStyle: ButtonStyle {
 
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label.padding(.horizontal, Space.m).frame(maxWidth: .infinity, minHeight: height, alignment: .leading)
-            .hoverHighlight(radius: Metrics.rowRadius, isSelected: isSelected).pressed(configuration)
+            // The chosen row's ground is its own mark, so that it can slide to the next one; the pointer lights the others.
+            .modifier(Highlight(radius: Metrics.rowRadius, lit: isSelected ? .clear : Palette.edge.opacity(Opacity.quiet), rest: .clear, onPoint: { _ in }))
+            .background { if isSelected { SelectionMark(look: .ground) } }.pressed(configuration)
     }
 }
 

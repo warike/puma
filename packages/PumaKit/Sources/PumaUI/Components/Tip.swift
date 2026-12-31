@@ -17,7 +17,7 @@ struct Tip: ViewModifier {
                     Text(text).font(Typeface.body).foregroundStyle(Palette.onTip).padding(.horizontal, Space.m).frame(height: Metrics.tip)
                         .background(Palette.tip, in: .rect(cornerRadius: Metrics.controlRadius))
                         .overlay(RoundedRectangle(cornerRadius: Metrics.controlRadius).strokeBorder(Palette.tipEdge))
-                        .fixedSize().offset(y: (Metrics.tip + Space.s) * (isBelow ? 1 : -1)).allowsHitTesting(false)
+                        .fixedSize().offset(y: (Metrics.tip + Space.s) * (isBelow ? 1 : -1)).allowsHitTesting(false).arrives(.veil)
                 }
             }
             .zIndex(isShown ? 1 : 0).accessibilityLabel(text)

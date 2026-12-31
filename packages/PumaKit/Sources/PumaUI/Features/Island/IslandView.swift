@@ -52,10 +52,10 @@ struct IslandView: View {
     @ViewBuilder private var panel: some View {
         switch island.panel {
         case .none, .choices: EmptyView()
-        case .talk: IslandTalk(app: app).transition(.veil)
-        case .hint(let key): Text.finishHint(key: key).textStyle(.detail, .island).padding(.top, Space.s).transition(.veil)
-        case .words(let text), .notice(let text): line(text).transition(.veil)
-        case .card(let card): IslandCard(app: app, card: card).padding(.top, Space.s).transition(.veil)
+        case .talk: IslandTalk(app: app).arrives(.veil)
+        case .hint(let key): Text.finishHint(key: key).textStyle(.detail, .island).padding(.top, Space.s).arrives(.veil)
+        case .words(let text), .notice(let text): line(text).arrives(.veil)
+        case .card(let card): IslandCard(app: app, card: card).padding(.top, Space.s).arrives(.veil)
         }
     }
 

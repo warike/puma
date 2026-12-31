@@ -31,12 +31,19 @@ public enum Motion {
     public static let appear = 0.18
     public static let wait = 0.08
     public static let leave = 0.07
+    /// The notch's opening feel: a spring with a little overshoot that settles in about 0.4 s. Closing is `leave`.
+    public static let swing = Animation.interpolatingSpring(stiffness: 240, damping: 20)
+    /// Between one button of the pill and the next as they grow out of the mark.
+    public static let stagger = 0.03
     public static let recolour = 0.3
     /// One run of the light over what is still being made.
     public static let shimmer = 1.8
     public static let turn = 2.4
     public static let spin = 0.8
     public static let frame = 1.0 / 30
+
+    /// How a selection moves to its new row: with the swing, or at once for someone who asked for less motion.
+    public static func slide(isStill: Bool) -> Animation? { isStill ? nil : swing }
 }
 
 /// Radius and drop of a shadow.

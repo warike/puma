@@ -37,7 +37,7 @@ public struct Conversation: View {
             .fadingEdges([.top, .bottom])
             .overlay(alignment: .bottomTrailing) {
                 if offersWayDown, isAway {
-                    RoundButton("arrow.down", "Jump to bottom") { withAnimation { proxy.scrollTo(Self.end, anchor: .bottom) } }.padding(.bottom, Space.l)
+                    RoundButton("arrow.down", "Jump to bottom") { withAnimation { proxy.scrollTo(Self.end, anchor: .bottom) } }.padding(.bottom, Space.l).arrives(.veil)
                 }
             }
             .task(id: hit) {

@@ -117,6 +117,6 @@ public struct Wings<Left: View, Right: View>: View {
             Spacer(minLength: 0)
             HStack(spacing: Space.s) { right }.frame(width: Metrics.Island.wing)
         }
-        .transition(.veil)
+        .arrives(.veil)
     }
 }

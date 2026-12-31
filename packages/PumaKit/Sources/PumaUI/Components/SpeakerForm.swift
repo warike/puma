@@ -31,7 +31,7 @@ struct SpeakerForm: View {
             // lint:allow foreach-self-id each quote is there once
             ForEach(quotes, id: \.self) { Text("“\($0)”").textStyle(.body, .soft).lineLimit(3).quoted() }
             NameField(text: name, isLarge: true, edit: onName, onFocus: onOpen)
-                .overlay(alignment: .topLeading) { if isOpen { list.offset(y: Metrics.nameField + Space.xs) } }.padding(.top, Space.xs)
+                .overlay(alignment: .topLeading) { if isOpen { list.offset(y: Metrics.nameField + Space.xs).arrives(.veil) } }.padding(.top, Space.xs)
         }
     }
 

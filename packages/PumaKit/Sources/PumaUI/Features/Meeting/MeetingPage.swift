@@ -20,11 +20,10 @@ struct MeetingPage: View {
                 Text(meeting.note.date.dayTitle).textStyle(.body).tagged().padding(.horizontal, Space.xxl).padding(.top, Space.s)
                 tabs.padding(.horizontal, Space.xxl).padding(.top, Space.xl)
                 Hairline()
-                page
+                PageSwitch(meeting.tab) { page }
                 footer
             }
-            if meeting.isAssigning {
-                Scrim()
+            SheetLayer(isShown: meeting.isAssigning) {
                 AssignSheet(meeting: meeting).frame(maxWidth: Metrics.assignSheet.width, maxHeight: Metrics.assignSheet.height).padding(.horizontal, Space.m).padding(.vertical, Space.xl)
             }
         }
@@ -32,16 +31,20 @@ struct MeetingPage: View {
     }
 
     private var tabs: some View {
-        HStack(spacing: Space.xl) {
-            TabTitle("My thoughts", isSelected: meeting.tab == .thoughts) { meeting.tab = .thoughts }
-            TabTitle("Transcript", isSelected: meeting.tab == .transcript, isWorking: meeting.step == .transcript || meeting.step == .speakers) {
-                meeting.tab = .transcript
-            } mark: {
-                if meeting.phase == .recording { ListeningMark(hears: meeting.hears) }
-            }
-            TabTitle("Summary", isSelected: meeting.tab == .summary, isWorking: meeting.step != nil) { meeting.tab = .summary } mark: {
-                TurningStar(isTurning: meeting.step != nil)
-            }
+        SelectionGroup(meeting.tab) {
+            HStack(spacing: Space.xl) { tabTitles }
+        }
+    }
+
+    @ViewBuilder private var tabTitles: some View {
+        TabTitle("My thoughts", isSelected: meeting.tab == .thoughts) { meeting.tab = .thoughts }
+        TabTitle("Transcript", isSelected: meeting.tab == .transcript, isWorking: meeting.step == .transcript || meeting.step == .speakers) {
+            meeting.tab = .transcript
+        } mark: {
+            if meeting.phase == .recording { ListeningMark(hears: meeting.hears) }
+        }
+        TabTitle("Summary", isSelected: meeting.tab == .summary, isWorking: meeting.step != nil) { meeting.tab = .summary } mark: {
+            TurningStar(isTurning: meeting.step != nil)
         }
     }
 
