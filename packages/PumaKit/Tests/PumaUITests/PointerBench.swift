@@ -24,7 +24,7 @@ private let runs = Int(ProcessInfo.processInfo.environment["PUMA_POINTER_BENCH"]
     private func run(place: Preferences.Place, stream: Stream) async throws {
         let bench = await Bench()
         bench.app.preferences.place = place
-        let window = IslandWindow(app: bench.app, isUnseen: true)
+        let window = IslandWindow(app: bench.app, isUnseen: true, room: nil)
         defer { window.panel.close() }
         try await Task.sleep(for: .milliseconds(200))
         let points = Moves(frame: window.panel.frame, place: place).make(1_000, nearEvery: stream == .far ? nil : 10)
