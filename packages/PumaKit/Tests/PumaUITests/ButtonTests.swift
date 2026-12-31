@@ -146,7 +146,9 @@ struct Button: Hashable {
         app.openLibrary(settings: .summaries)
         guard ![.summaries, .macOff].contains(place) else { return }
         app.connections.connect(provider)
-        _ = await bench.settle(seconds: place == .opening ? 0.1 : 2) { !app.connections.step(provider).isRunning || app.connections.step(provider).isWaiting }
+        // Opening never ends here: it waits until the sign-in runs. The others wait until it asks or stops.
+        let step = { app.connections.step(provider) }
+        _ = await bench.settle { place == .opening ? step().isRunning : !step().isRunning || step().isWaiting }
         if place == .wrongCode { app.connections.paste("old-code-0123456789abc#state-1234", isAsked: true) }
         if place == .notChosen { app.choose(.mac) }
         if place == .signedOut {

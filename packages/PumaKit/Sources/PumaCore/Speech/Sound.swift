@@ -11,16 +11,12 @@ public enum Sound {
     public static func samples(_ floats: [Float]) -> [Int16] { floats.map { Int16(max(-1, min(1, $0)) * 32_767) } }
     public static func floats(_ samples: some Sequence<Int16>) -> [Float] { samples.map { Float($0) / 32_767 } }
 
+    /// Louder than this is a voice; quieter is a pause.
+    public static let voice: Float = 0.012
+
     /// How loud a bit of sound is, 0 to 1.
     public static func loudness(_ chunk: [Float]) -> Float {
         guard !chunk.isEmpty else { return 0 }
         return (chunk.reduce(0) { $0 + $1 * $1 } / Float(chunk.count)).squareRoot()
-    }
-
-    /// The silence to put before sound heard at `heard`, when the sound before it ended at `due`. A source can pause:
-    /// a microphone is swapped, or starts late. Sound that only arrives late was heard on time, and gets none.
-    public static func gap(from due: Date, to heard: Date) -> Int {
-        let missing = Int((heard.timeIntervalSince(due) * Double(rate)).rounded())
-        return missing > rate / 4 ? missing : 0
     }
 }

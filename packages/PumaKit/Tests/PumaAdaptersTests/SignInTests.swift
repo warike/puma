@@ -10,7 +10,8 @@ import Testing
     }
 
     private func until(_ isDone: () -> Bool) async -> Bool {
-        for _ in 0..<400 where !isDone() { try? await Task.sleep(for: .milliseconds(10)) }
+        // 30 s, a limit only to fail by.
+        for _ in 0..<3_000 where !isDone() { try? await Task.sleep(for: .milliseconds(10)) }
         return isDone()
     }
 
@@ -111,8 +112,7 @@ import Testing
         let pid = Int32(fake.read("login.pid").trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
         #expect(pid > 0 && kill(pid, 0) == 0)
         signIn.cancel(.claude)
-        try await Task.sleep(for: .milliseconds(200))
-        #expect(kill(pid, 0) != 0, "the sign-in still runs")
+        #expect(await until { kill(pid, 0) != 0 }, "the sign-in still runs")
         #expect(heard.events.count == 1)
         #expect(await signIn.status(of: .claude) == .signedOut)
     }

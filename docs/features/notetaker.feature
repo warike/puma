@@ -36,3 +36,8 @@ Feature: Notetaker
     Given the Mac is so busy that the sound arrives late
     Then every word is written down whole
     And when the microphone is swapped, the time it was away stays silent, so the sides stay together
+
+  Scenario: A long call
+    Given one side loses a moment of sound now and then, each too short to notice
+    Then the moments it lost are filled with silence in its next pause, never in a word
+    And after two hours both sides still keep time with each other

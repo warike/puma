@@ -31,8 +31,6 @@ import PumaCore
         case finishing(Task<Void, Never>)
     }
 
-    private static let voice: Float = 0.012
-
     private var state = State.loading
     /// How loud the latest bits of sound were, 0 to 1, the newest last.
     public private(set) var levels = [Double](repeating: 0, count: 10)
@@ -157,7 +155,7 @@ import PumaCore
         }
         let loudest = max(level, callLevel)
         levels = levels.dropFirst() + [Double(min(1, loudest.squareRoot() * 2.4))]
-        if loudest > Self.voice { heardAt = Date() }
+        if loudest > Sound.voice { heardAt = Date() }
         let isHeard = Date().timeIntervalSince(heardAt) < 1.5
         if hears != isHeard { hears = isHeard }
     }

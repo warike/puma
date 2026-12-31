@@ -32,9 +32,9 @@ import PumaMocks
         await app.recorder.load()
     }
 
-    /// Lets the work that was started run, until `isDone`. False: it never was.
-    func settle(seconds: Double = 2, until isDone: () -> Bool) async -> Bool {
-        for _ in 0..<Int(seconds * 200) where !isDone() { try? await Task.sleep(for: .milliseconds(5)) }
+    /// Lets the work that was started run, until `isDone`. False: it never was, in 30 s, a limit only to fail by.
+    func settle(until isDone: () -> Bool) async -> Bool {
+        for _ in 0..<6_000 where !isDone() { try? await Task.sleep(for: .milliseconds(5)) }
         return isDone()
     }
 

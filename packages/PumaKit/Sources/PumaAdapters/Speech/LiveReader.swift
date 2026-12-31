@@ -11,8 +11,7 @@ final class LiveReader: SpeechReader, @unchecked Sendable {
     private var code: String
     private var session: SpeechSession?
     private var sound: [Int16] = []
-    /// When the sound so far ended, by the clock of the source: the next sound is due then.
-    private var due: Date
+    private var clock: Sound.Clock
     private var committed: [Word] = []
     private var partial: [Word] = []
     /// What was heard before the last change of language.
@@ -31,7 +30,7 @@ final class LiveReader: SpeechReader, @unchecked Sendable {
         self.engine = engine
         self.onWords = onWords
         chosen = listening.languages
-        due = listening.began
+        clock = Sound.Clock(began: listening.began)
         code = chosen.contains(listening.last) ? listening.last : chosen.first ?? listening.last
         spoken = [LanguageChange(from: 0, code: code)]
         engine.queue.async { self.open() }
@@ -46,9 +45,8 @@ final class LiveReader: SpeechReader, @unchecked Sendable {
 
     func push(_ chunk: [Float], heardAt: Date) {
         engine.queue.async { [self] in
-            let gap = Sound.gap(from: due, to: heardAt)
-            due = heardAt + Sound.seconds(chunk.count)
-            read([Float](repeating: 0, count: gap) + chunk)
+            let gap = clock.place(chunk, heardAt: heardAt)
+            read(chunk[..<gap.at] + [Float](repeating: 0, count: gap.silence) + chunk[gap.at...])
         }
     }
 

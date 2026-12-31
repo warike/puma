@@ -42,8 +42,15 @@ import Testing
     }
 
     @Test func aBufferIsHeardWhenTheAudioClockSaysSo() {
-        let second = AVAudioTime.hostTime(forSeconds: 1)
-        #expect(abs(Date(heard: mach_absolute_time() - second, frames: 4_800, rate: 48_000).timeIntervalSinceNow + 1) < 0.05)
-        #expect(abs(Date(heard: nil, frames: 4_800, rate: 48_000).timeIntervalSinceNow + 0.1) < 0.05)
+        // Between the clock read before and the one after, however long the Mac took in between.
+        let second = AVAudioTime.hostTime(forSeconds: 1), margin = 0.001
+        var before = Date()
+        let hosted = Date(heard: mach_absolute_time() - second, frames: 4_800, rate: 48_000)
+        var after = Date()
+        #expect(hosted >= before - 1 - margin && hosted <= after - 1 + margin)
+        before = Date()
+        let arrived = Date(heard: nil, frames: 4_800, rate: 48_000)
+        after = Date()
+        #expect(arrived >= before - 0.1 - margin && arrived <= after - 0.1 + margin)
     }
 }
