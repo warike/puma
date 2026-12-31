@@ -20,7 +20,7 @@ public struct SearchField: View {
 
     public var body: some View {
         HStack(spacing: Space.s) {
-            Image(systemName: "magnifyingglass").foregroundStyle(Palette.faint)
+            Image(systemName: "magnifyingglass").edgeIcon("Search").foregroundStyle(Palette.faint)
             TextField(prompt, text: Binding(reading: text, edit: edit)).textFieldStyle(.plain).font(Typeface.body).focused($isTyping)
                 .onSubmit {
                     next()

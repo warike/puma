@@ -17,7 +17,7 @@ public struct SideRow: View {
     public var body: some View {
         Button(action: go) {
             HStack(spacing: Space.m) {
-                Image(systemName: symbol).font(Typeface.symbol(13)).frame(width: Metrics.glyph)
+                Image(systemName: symbol).font(Typeface.symbol(13)).edgeIcon(title).frame(width: Metrics.glyph)
                 Text(title).textStyle(.bodyStrong)
             }
         }
@@ -124,7 +124,7 @@ public struct RowIcon: View {
     }
 
     public var body: some View {
-        Image(systemName: symbol).font(Typeface.symbol(14, .regular)).foregroundStyle(look == .calendar ? Palette.calendar : Palette.ink)
+        Image(systemName: symbol).font(Typeface.symbol(14, .regular)).edgeIcon(symbol).foregroundStyle(look == .calendar ? Palette.calendar : Palette.ink)
             .frame(width: Metrics.rowIcon, height: Metrics.rowIcon).surface(look == .calendar ? .card : .quiet, radius: Metrics.controlRadius).accessibilityHidden(true)
     }
 }
@@ -137,6 +137,7 @@ public struct Face: View {
     public var body: some View {
         Group {
             if let name { Text(name.prefix(1).uppercased()).font(Typeface.initial).foregroundStyle(Palette.onFace) }
+            // lint:allow edge-icon a mark on a face, a picture of a person and no control
             else { Image(systemName: "plus").font(Typeface.symbol(13)).foregroundStyle(Palette.mine) }
         }
         .frame(width: Metrics.face, height: Metrics.face).background(name == nil ? Palette.myBubble : Palette.face, in: .circle).accessibilityHidden(true)
@@ -159,7 +160,7 @@ public struct RecordMark: View {
     public init(isRecording: Bool) { self.isRecording = isRecording }
 
     public var body: some View {
-        Image(systemName: isRecording ? "stop.fill" : "record.circle").font(Typeface.symbol(isRecording ? 14 : 16)).foregroundStyle(Palette.recording).accessibilityHidden(true)
+        Image(systemName: isRecording ? "stop.fill" : "record.circle").font(Typeface.symbol(isRecording ? 14 : 16)).edgeIcon(isRecording ? "Stop" : "Resume").foregroundStyle(Palette.recording).accessibilityHidden(true)
     }
 }
 

@@ -7,6 +7,8 @@ export const RULES = {
   'fixed-size': 'Sizes belong in Metrics, so controls share one height',
   'font-token': 'Font sizes belong in Typeface',
   'spacing-token': 'Room between things belongs in Space',
+  'edge-token': 'An icon keeps Space.edge from the border of the shape it sits in: a glyph padded inside its shape gets Space.edge or more',
+  'edge-icon': 'Every glyph is measured: an Image(systemName:) carries .edgeIcon(...), and a systemImage: sits on a .filled button, which marks it, so the walk measures its room in the shape it sits in',
   'radius-token': 'Corner radii belong in Metrics',
   'opacity-token': 'Opacities belong in Opacity',
   'effect-token': 'Shadows and blurs belong in Shadow and Space',
@@ -46,7 +48,7 @@ export const RULES = {
 const UNWAIVABLE = new Set(['raw-look', 'raw-button', 'raw-divider', 'raw-hover', 'raw-color', 'raw-copy', 'raw-text-field', 'raw-more-menu',
   'raw-markdown', 'raw-shimmer', 'unwrapped-binding', ...Object.keys(SCREEN_RULES)]);
 /** On a screen the values cannot be waived either: a screen has no value of its own to explain. */
-const UNWAIVABLE_ON_SCREEN = new Set(['fixed-size', 'font-token', 'spacing-token', 'radius-token', 'opacity-token', 'effect-token', 'motion-token',
+const UNWAIVABLE_ON_SCREEN = new Set(['fixed-size', 'font-token', 'spacing-token', 'edge-token', 'radius-token', 'opacity-token', 'effect-token', 'motion-token',
   'geometry-reader', 'no-italic']);
 const isUnwaivable = (rule, place) => UNWAIVABLE.has(rule) || (place.isScreen && UNWAIVABLE_ON_SCREEN.has(rule));
 
@@ -75,6 +77,12 @@ const COLOURS = new Set(['white', 'black', 'red', 'green', 'blue', 'gray', 'oran
 const SIZES = new Set(['width', 'height', 'minWidth', 'minHeight', 'maxWidth', 'maxHeight', 'idealWidth', 'idealHeight']);
 const ANIMATIONS = new Set(['easeIn', 'easeOut', 'easeInOut', 'linear', 'smooth', 'snappy', 'bouncy', 'spring']);
 const STACKS = new Set(['HStack', 'VStack', 'LazyVStack', 'LazyHStack']);
+/** Modifiers that give a view the shape whose border an icon in it keeps its room from. A `.modifier(...)` may or may
+ * only tint it: one that shapes, as `SideFill`, is left to the walk, which measures every icon at rest. */
+const SHAPED = new Set(['background', 'clipShape', 'surface', 'hoverHighlight']);
+/** `Space.edge`, and the room smaller than it. */
+const EDGE = 8;
+const NARROW = new Set(['Space.xxs', 'Space.xs']);
 
 /** Where a file stands, and so which rules it follows. */
 function placeOf(path) {
@@ -116,6 +124,7 @@ export async function lintFile(source, path) {
     if (place.isFeature) checkFeatureNode(node, report);
     if (node.type === 'call_expression') {
       if (place.isUI && !place.isTheme) checkTokens(node, report);
+      if (place.isUI && !place.isTheme) checkEdge(node, report);
       if (place.isScreen) checkScreen(node, report);
       checkBehaviour(node, report, place);
     }
@@ -139,6 +148,25 @@ function checkTokens(call, report) {
   if ((name === 'shadow' || name === 'blur') && literal(new Set(['radius', 'x', 'y']))) report(node, 'effect-token');
   if (ANIMATIONS.has(name) && literal(new Set(['duration']))) report(node, 'motion-token');
   if (name === 'Color' && !receiver && args.length > 0) report(node, 'raw-color');
+}
+
+/** A glyph padded with less room than `Space.edge` inside the shape it is then given, as
+ * `Image(systemName: "mic").padding(Space.xs).background(Palette.card, in: .circle)`. Only the clear case: one padding
+ * between the glyph, or a frame it is set in, and its shape. Padding outside the shape is room between controls; paddings
+ * that add up, and shapes from a modifier, are left to the walk, which measures every glyph: each carries `.edgeIcon`. */
+function checkEdge(call, report) {
+  if (call.parent?.type === 'navigation_expression') return;
+  const chain = chainOf(call), base = chain.length > 0 ? callee(chain[0]).receiver : call;
+  const isFilled = chain.some((link) => callee(link).name === 'buttonStyle' && argumentsOf(link)[0]?.value.text.startsWith('.filled'));
+  if (base?.type === 'call_expression' && argumentsOf(base).some(({ label }) => label === 'systemImage') && !isFilled) report(callee(base).node, 'edge-icon');
+  if (base?.type !== 'call_expression' || callee(base).name !== 'Image' || !argumentsOf(base).some(({ label }) => label === 'systemName')) return;
+  if (!chain.some((link) => callee(link).name === 'edgeIcon')) report(callee(base).node, 'edge-icon');
+  const shaped = chain.findIndex((link) => SHAPED.has(callee(link).name));
+  const inner = chain.slice(0, Math.max(shaped, 0)), framed = inner.findLastIndex((link) => callee(link).name === 'frame');
+  const paddings = inner.slice(framed + 1).filter((link) => callee(link).name === 'padding');
+  if (paddings.length !== 1) return;
+  const amount = argumentsOf(paddings[0]).at(-1)?.value, number = numberIn(amount);
+  if (NARROW.has(amount?.text.replace(/\s+/g, '')) || (number !== null && number < EDGE)) report(callee(paddings[0]).node, 'edge-token', amount.text);
 }
 
 function checkScreen(call, report) {

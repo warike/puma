@@ -9,6 +9,9 @@ import SwiftUI
     private let island: IslandWindow
     private var pages: [WindowsModel.Window: PageWindow] = [:]
     private var theme: Task<Void, Never>?
+    /// The icons of each window and the shapes they sit in, measured only while unseen: none in the app itself.
+    public let islandRoom: EdgeProbe?
+    private let rooms: [WindowsModel.Window: EdgeProbe]
 
     /// `isUnseen`: for a test. Nothing shows and nothing takes a click, but everything is drawn.
     public convenience init(app: AppModel, isUnseen: Bool = false) { self.init(app: app, isUnseen: isUnseen, laysMenusOpen: false) }
@@ -18,7 +21,9 @@ import SwiftUI
         self.app = app
         self.isUnseen = isUnseen
         self.laysMenusOpen = laysMenusOpen
-        island = IslandWindow(app: app, isUnseen: isUnseen)
+        islandRoom = isUnseen ? EdgeProbe() : nil
+        rooms = isUnseen ? [.library: EdgeProbe(), .meeting: EdgeProbe()] : [:]
+        island = IslandWindow(app: app, isUnseen: isUnseen, room: islandRoom)
         if !isUnseen { NSApp.mainMenu = MainMenu.make(app: app) }
         app.windows.onShow = { [weak self] in self?.show($0, focus: $1) }
         app.windows.onHide = { [weak self] in self?.pages[$0]?.orderOut(nil) }
@@ -31,6 +36,7 @@ import SwiftUI
     public var islandPanel: NSWindow { island.panel }
     var islandMenu: NSMenu { island.menu }
     public func window(_ window: WindowsModel.Window) -> NSWindow? { pages[window] }
+    public func room(_ window: WindowsModel.Window) -> EdgeProbe? { rooms[window] }
 
     private static func appearance(_ theme: Preferences.Theme) -> NSAppearance? {
         switch theme {
@@ -56,11 +62,13 @@ import SwiftUI
         let onClose = { [app] in app.windows.didHide(window) }, onKey = { [app] in app.windows.didBecomeKey(window) }
         switch window {
         case .library:
-            let page = PageWindow(size: Metrics.library, isUnseen: isUnseen, content: LibraryPage(app: app).environment(\.laysMenusOpen, laysMenusOpen), onClose: onClose, onKey: onKey)
+            let content = LibraryPage(app: app).environment(\.laysMenusOpen, laysMenusOpen).environment(\.edgeProbe, rooms[window])
+            let page = PageWindow(size: Metrics.library, isUnseen: isUnseen, content: content, onClose: onClose, onKey: onKey)
             page.center()
             return page
         case .meeting:
-            let page = PageWindow(size: Metrics.meeting, isUnseen: isUnseen, content: MeetingPage(app: app).environment(\.laysMenusOpen, laysMenusOpen), onClose: onClose, onKey: onKey)
+            let content = MeetingPage(app: app).environment(\.laysMenusOpen, laysMenusOpen).environment(\.edgeProbe, rooms[window])
+            let page = PageWindow(size: Metrics.meeting, isUnseen: isUnseen, content: content, onClose: onClose, onKey: onKey)
             // At the side, so it leaves room for the call.
             let screen = NSScreen.main?.visibleFrame ?? .zero
             page.setFrameOrigin(NSPoint(x: screen.maxX - page.frame.width - Space.xl, y: screen.midY - page.frame.height / 2))

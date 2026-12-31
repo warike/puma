@@ -81,8 +81,46 @@ import PumaUI
         return isDone()
     }
 
-    func picture(_ name: String) { check("picture \(name)", pictures.take(name, of: shell.islandPanel, over: .systemIndigo)) }
-    func picture(_ name: String, _ window: WindowsModel.Window) { check("picture \(name)", pictures.take(name, of: shell.window(window))) }
+    /// When a picture is taken. Room is a rule for things at rest: on the way they grow, slide and fade through it.
+    enum Moment {
+        case atRest, onTheWay
+    }
+
+    func picture(_ name: String, caught moment: Moment = .atRest) {
+        check("picture \(name)", pictures.take(name, of: shell.islandPanel, over: .systemIndigo))
+        room(in: name, at: moment, shell.islandRoom?.breaches() ?? [])
+    }
+
+    func picture(_ name: String, _ window: WindowsModel.Window, caught moment: Moment = .atRest) {
+        check("picture \(name)", pictures.take(name, of: shell.window(window)))
+        let page = shell.window(window), corner = page.map(Self.corner) ?? 0
+        check("the round corner of the window in \(name) is known", corner > 0)
+        room(in: name, at: moment, shell.room(window)?.breaches(window: page?.frame.size, corner: corner) ?? [])
+    }
+
+    /// Every icon in the picture keeps `Space.edge` from the border of the shape it sits in.
+    private func room(in picture: String, at moment: Moment, _ breaches: [EdgeProbe.Breach]) {
+        guard moment == .atRest else { return print("     room around the icons in \(picture): not measured, caught on the way") }
+        let named = breaches.map { "\($0.icon) \(String(format: "%.1f", $0.gap)) pt from its border (at \(Int($0.frame.minX)), \(Int($0.frame.minY)), \(Int($0.frame.width.rounded())) × \(Int($0.frame.height.rounded())))" }
+            .joined(separator: ", ")
+        check("room around the icons in \(picture)\(named.isEmpty ? "" : ": " + named)", breaches.isEmpty)
+    }
+
+    /// The button in the corner of the title bar stands as the window's own three do: as far in, and on their line.
+    func linesUpWithTheWindowButtons(_ window: WindowsModel.Window) {
+        let room = shell.room(window)
+        guard let page = shell.window(window), let close = page.standardWindowButton(.closeButton), let bar = close.superview,
+              let button = room?.frame(of: "Light") ?? room?.frame(of: "Dark") else { return check("the title bar button is found", false) }
+        let own = bar.convert(close.frame, to: nil), ownMiddle = page.frame.height - own.midY, inset = page.frame.width - button.maxX
+        print("  title bar: the button \(inset) in, its middle \(button.midY) down; the window's own \(own.minX) in, \(ownMiddle) down")
+        check("the title bar button lines up with the window's own buttons", abs(inset - own.minX) < 0.5 && abs(button.midY - ownMiddle) < 0.5)
+    }
+
+    /// How round macOS makes the corners of a window. It does not say so in public.
+    static func corner(of window: NSWindow) -> CGFloat {
+        let key = "_cornerRadius"
+        return window.responds(to: NSSelectorFromString(key)) ? window.value(forKey: key) as? CGFloat ?? 0 : 0
+    }
 
     /// Whether the scroll view at the middle of the window, on top, holds no more than it shows.
     func showsWhole(_ window: WindowsModel.Window) -> Bool {

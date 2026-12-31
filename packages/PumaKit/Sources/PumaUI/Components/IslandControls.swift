@@ -22,17 +22,26 @@ public struct IslandDot: View {
         }
     }
 
-    @ViewBuilder private var glyph: some View {
+    private var symbol: String? {
         switch look {
-        case .cancel: Image(systemName: "xmark")
-        case .finish: Image(systemName: "checkmark")
-        case .stop: RoundedRectangle(cornerRadius: Space.xxs).fill(Palette.Island.stop).frame(width: Metrics.Island.stop, height: Metrics.Island.stop)
-        case .open: Image(systemName: "arrow.up.right")
+        case .cancel: "xmark"
+        case .finish: "checkmark"
+        case .stop: nil
+        case .open: "arrow.up.right"
+        }
+    }
+
+    @ViewBuilder private var glyph: some View {
+        if let symbol {
+            // lint:allow edge-icon the dot around it is measured, in the body: its fill is the light behind the glyph
+            Image(systemName: symbol)
+        } else {
+            RoundedRectangle(cornerRadius: Space.xxs).fill(Palette.Island.stop).frame(width: Metrics.Island.stop, height: Metrics.Island.stop)
         }
     }
 
     public var body: some View {
-        Button(action: act) { glyph.font(Typeface.symbol(10, .bold)).frame(width: size, height: size) }
+        Button(action: act) { glyph.font(Typeface.symbol(10, .bold)).frame(width: size, height: size).edgeIcon(name) }
             .buttonStyle(IslandFillStyle(isBright: look == .finish, shape: Circle())).accessibilityLabel(name).help(name)
     }
 }
@@ -85,7 +94,7 @@ private struct IslandFillStyle<Outline: Shape>: ButtonStyle {
 /// The camera of a call that was noticed.
 public struct CallMark: View {
     public init() {}
-    public var body: some View { Image(systemName: "video.fill").font(Typeface.symbol(17)).foregroundStyle(Palette.Island.ink).accessibilityHidden(true) }
+    public var body: some View { Image(systemName: "video.fill").font(Typeface.symbol(17)).edgeIcon("Call").foregroundStyle(Palette.Island.ink).accessibilityHidden(true) }
 }
 
 /// The time left to change your mind, running out along the bottom.

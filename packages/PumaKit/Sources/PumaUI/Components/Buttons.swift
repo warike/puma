@@ -6,10 +6,17 @@ public struct FilledButtonStyle: ButtonStyle {
     let height: CGFloat
 
     public func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(Typeface.button).foregroundStyle(isMain ? Palette.onStrong : Palette.ink)
+        configuration.label.labelStyle(EdgeLabelStyle()).font(Typeface.button).foregroundStyle(isMain ? Palette.onStrong : Palette.ink)
             .padding(.horizontal, Space.m).frame(height: height)
             .background(isMain ? Palette.strong : Palette.edge, in: .rect(cornerRadius: Metrics.controlRadius))
             .pressed(configuration)
+    }
+}
+
+/// A title and its icon, as a button shows them, with the icon measured by a walk.
+private struct EdgeLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Label { configuration.title } icon: { configuration.icon.edgeIcon("The icon of a button") }.labelStyle(.titleAndIcon)
     }
 }
 
@@ -74,25 +81,48 @@ public struct IconButton: View {
     private let isTipBelow: Bool
     private let edge: HorizontalAlignment
     private let isFilled: Bool
+    private let size: CGFloat
     private let act: () -> Void
 
     public init(_ symbol: String, _ name: String, isTipBelow: Bool = false, edge: HorizontalAlignment = .center, isFilled: Bool = false, act: @escaping () -> Void) {
+        self.init(symbol, name, isTipBelow: isTipBelow, edge: edge, isFilled: isFilled, size: isFilled ? Metrics.control : Metrics.iconButton, act: act)
+    }
+
+    init(_ symbol: String, _ name: String, isTipBelow: Bool, edge: HorizontalAlignment, isFilled: Bool = false, size: CGFloat, act: @escaping () -> Void) {
         self.symbol = symbol
         self.name = name
         self.isTipBelow = isTipBelow
         self.edge = edge
         self.isFilled = isFilled
+        self.size = size
         self.act = act
     }
-
-    private var size: CGFloat { isFilled ? Metrics.control : Metrics.iconButton }
 
     public var body: some View {
         Button(action: act) {
             Image(systemName: symbol).font(Typeface.symbol(13)).foregroundStyle(isFilled ? Palette.ink : Palette.soft)
-                .frame(width: size, height: size).hoverHighlight(isSelected: isFilled)
+                .frame(width: size, height: size).edgeIcon(name, radius: Metrics.controlRadius).hoverHighlight(isSelected: isFilled)
         }
         .buttonStyle(.plain).tip(name, isBelow: isTipBelow, edge: edge)
+    }
+}
+
+/// The button in the corner of a window's title bar, in line with the window's own three: as far in, and on their middle.
+public struct TitleBarButton: View {
+    private let symbol: String
+    private let name: String
+    private let act: () -> Void
+
+    public init(_ symbol: String, _ name: String, act: @escaping () -> Void) {
+        self.symbol = symbol
+        self.name = name
+        self.act = act
+    }
+
+    public var body: some View {
+        IconButton(symbol, name, isTipBelow: true, edge: .trailing, size: Metrics.titleBarButton, act: act)
+            .padding(.top, Metrics.windowButtonsMiddle - Metrics.titleBarButton / 2).padding(.trailing, Metrics.windowButtonsInset)
+            .frame(maxWidth: .infinity, maxHeight: Metrics.titleBar, alignment: .topTrailing)
     }
 }
 
@@ -115,7 +145,7 @@ public struct RoundButton: View {
     public var body: some View {
         Button(action: act) {
             Image(systemName: symbol).font(Typeface.symbol(13, .semibold)).foregroundStyle(isMain ? Palette.onStrong : Palette.ink)
-                .frame(width: size, height: size).background(isMain ? Palette.strong : Palette.card, in: .circle)
+                .frame(width: size, height: size).edgeIcon(name).background(isMain ? Palette.strong : Palette.card, in: .circle)
                 .overlay(Circle().strokeBorder(isMain ? .clear : Palette.edge)).castShadow(isMain ? .none : .bar).contentShape(.circle)
         }
         .buttonStyle(.plain).tip(name, edge: .trailing)
@@ -128,7 +158,8 @@ public struct MoreMenu<Items: View>: View {
     public init(@ViewBuilder items: () -> Items) { self.items = items() }
 
     public var body: some View {
+        // lint:allow edge-icon AppKit draws the label of a menu, so the menu around it is measured
         OpenableMenu(title: "More") { items } label: { Image(systemName: "ellipsis").font(Typeface.symbol(14, .semibold)) }
-            .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: Metrics.control, height: Metrics.control)
+            .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: Metrics.control, height: Metrics.control).edgeIcon("More")
     }
 }

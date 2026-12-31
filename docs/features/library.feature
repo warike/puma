@@ -46,3 +46,8 @@ Feature: The main window
   Scenario: Less motion
     Given the person asked macOS to reduce motion
     Then every sheet, page, card and highlight only fades or jumps to its place
+
+  Scenario: The light and dark button
+    Then it stands in the corner of the title bar as far in as the window's own three buttons, on their line
+    And its light stays at least 8 points from the window's round corner
+    And every icon in the window keeps 8 points from the edge of the card, sheet or button it sits in

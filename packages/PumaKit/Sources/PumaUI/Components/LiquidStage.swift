@@ -12,13 +12,17 @@ import SwiftUI
     /// `isStill`: the person asked for less motion, so it jumps.
     func move(to outline: LiquidOutline, isStill: Bool) {
         spring.aim(at: outline)
-        if isStill { spring.jump() }
+        // A display that sleeps never ticks and shows nothing, even when it fell asleep on the way: there, and with no
+        // display at all, the shape takes its new form at once.
+        guard !isStill, let screen = NSScreen.main, !screen.isAsleep else {
+            stop()
+            return spring.jump()
+        }
         guard !spring.isSettled, link == nil else { return }
         last = CACurrentMediaTime()
-        let link = NSScreen.main?.displayLink(target: self, selector: #selector(step))
-        link?.add(to: .main, forMode: .common)
+        let link = screen.displayLink(target: self, selector: #selector(step))
+        link.add(to: .main, forMode: .common)
         self.link = link
-        if link == nil { spring.jump() }
     }
 
     @objc private func step(_ link: CADisplayLink) {
@@ -30,6 +34,12 @@ import SwiftUI
     func stop() {
         link?.invalidate()
         link = nil
+    }
+}
+
+extension NSScreen {
+    fileprivate var isAsleep: Bool {
+        (deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID).map { CGDisplayIsAsleep($0) != 0 } ?? false
     }
 }
 
@@ -57,7 +67,7 @@ public struct LiquidStage<Content: View>: View {
             content.frame(width: outline.content, height: outline.depth, alignment: .top)
             if !icons.isEmpty { LiquidIcons(icons: icons, spring: motion.spring).arrives(.veil) }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).clipShape(shape)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).clipShape(shape).edgeShape(shape)
         .onChange(of: outline) { motion.move(to: outline, isStill: isStill) }
         .onDisappear { motion.stop() }
     }

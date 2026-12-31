@@ -10,13 +10,10 @@ struct LibraryPage: View {
     var body: some View {
         ZStack {
             VStack(spacing: 0) {
-                SpreadRow {
-                } trailing: {
-                    IconButton(scheme == .dark ? "sun.max" : "moon", scheme == .dark ? "Light" : "Dark", isTipBelow: true, edge: .trailing) {
-                        app.preferences.theme = scheme == .dark ? .light : .dark
-                    }
+                TitleBarButton(scheme == .dark ? "sun.max" : "moon", scheme == .dark ? "Light" : "Dark") {
+                    app.preferences.theme = scheme == .dark ? .light : .dark
                 }
-                .padding(.horizontal, Space.m).frame(height: Metrics.titleBar).zIndex(1)
+                .zIndex(1)
                 HStack(spacing: 0) {
                     sidebar.frame(width: Metrics.sidebar)
                     PageSwitch(library.page) { page }.frame(maxWidth: .infinity, maxHeight: .infinity).surface(.page, radius: Metrics.pageRadius).padding([.trailing, .bottom], Space.s)

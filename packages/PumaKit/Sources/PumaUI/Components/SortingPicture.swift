@@ -41,6 +41,7 @@ public struct SortingPicture: View {
     }
 
     private func face(_ color: Color) -> some View {
+        // lint:allow edge-icon a mark on a face in a picture, no control
         Image(systemName: "person.fill").font(Typeface.symbol(9, .semibold)).foregroundStyle(Palette.onFace)
             .frame(width: Space.xl, height: Space.xl).background(color, in: .circle).overlay(Circle().strokeBorder(Palette.white))
     }

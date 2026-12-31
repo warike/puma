@@ -18,6 +18,9 @@ const FIXTURES = {
   'fixed-size': [COMPONENT, view('Text("a").frame(width: 40)'), view('Text("a").frame(width: Metrics.control)')],
   'font-token': [COMPONENT, view('Text("a").font(.system(size: 13))'), view('Text("a").font(Typeface.body)')],
   'spacing-token': [COMPONENT, view('HStack(spacing: 8) { Text("a") }'), view('HStack(spacing: Space.s) { Text("a").padding(0) }')],
+  'edge-token': [COMPONENT, view('Image(systemName: "mic").font(Typeface.body).padding(Space.xs).background(Palette.card, in: .circle)'),
+    view('Image(systemName: "mic").font(Typeface.body).padding(Space.edge).background(Palette.card, in: .circle).padding(.trailing, Space.xs)')],
+  'edge-icon': [COMPONENT, view('Image(systemName: "mic").font(Typeface.body)'), view('Image(systemName: "mic").font(Typeface.body).edgeIcon("Dictate")')],
   'radius-token': [COMPONENT, view('RoundedRectangle(cornerRadius: 8)'), view('RoundedRectangle(cornerRadius: Metrics.radius)')],
   'opacity-token': [COMPONENT, view('Text("a").opacity(0.4)'), view('Text("a").opacity(isOn ? Opacity.pressed : 1)')],
   'effect-token': [COMPONENT, view('Text("a").shadow(radius: 4)'), view('Text("a").shadow(radius: Shadow.card)')],
@@ -155,6 +158,21 @@ for (const [rule, [path, bad, good]] of Object.entries(FIXTURES)) {
     assert.ok(!(await found(good)).includes(rule), `found in:\n${good}`);
   });
 }
+
+test('edge-token finds no room at all inside a shape, and leaves room outside it alone', async () => {
+  const found = async (chain) => (await ui.lintFile(view(chain), COMPONENT)).map((finding) => finding.rule);
+  assert.ok((await found('Image(systemName: "mic").padding(0).background(Palette.card, in: .circle)')).includes('edge-token'));
+  assert.ok((await found('Image(systemName: "mic").padding(6).clipShape(.circle)')).includes('edge-token'));
+  assert.ok((await found('Image(systemName: "mic").modifier(Tinted()).padding(0).clipShape(.circle)')).includes('edge-token'));
+  assert.ok((await found('Image(systemName: "mic").padding(.horizontal, 0).clipShape(.circle)')).includes('edge-token'));
+  assert.ok(!(await found('Image(systemName: "mic").padding(8).background(Palette.card, in: .circle).padding(0)')).includes('edge-token'));
+  assert.ok(!(await found('Image(systemName: "mic").padding(Space.xs).modifier(Tinted())')).includes('edge-token'));
+  assert.ok(!(await found('Image(systemName: "mic").padding(0).padding(Space.edge).background(Palette.card)')).includes('edge-token'));
+  assert.ok(!(await found('Image(systemName: "mic").padding(Space.xs).frame(width: Metrics.control, height: Metrics.control).background(Palette.card, in: .circle)')).includes('edge-token'));
+  assert.ok((await found('Image(systemName: "mic")')).includes('edge-icon'));
+  assert.ok((await found('Label("Dictate", systemImage: "mic")')).includes('edge-icon'));
+  assert.ok(!(await found('Button("Dictate", systemImage: "mic") { dictate() }.buttonStyle(.filled())')).includes('edge-icon'));
+});
 
 test('a waiver covers its own line and the next, and only the rule it names', async () => {
   const list = 'ForEach(names, id: \\.self) { Text($0) }';
