@@ -17,10 +17,10 @@ public enum Sound {
         return (chunk.reduce(0) { $0 + $1 * $1 } / Float(chunk.count)).squareRoot()
     }
 
-    /// The silence to put before `chunk` so that sound stays on the clock. A source can pause: nothing plays, or a
-    /// microphone is swapped.
-    public static func gap(before chunk: Int, after heard: Int, elapsed: Double) -> Int {
-        let missing = count(elapsed) - heard - chunk
+    /// The silence to put before sound heard at `heard`, when the sound before it ended at `due`. A source can pause:
+    /// a microphone is swapped, or starts late. Sound that only arrives late was heard on time, and gets none.
+    public static func gap(from due: Date, to heard: Date) -> Int {
+        let missing = Int((heard.timeIntervalSince(due) * Double(rate)).rounded())
         return missing > rate / 4 ? missing : 0
     }
 }

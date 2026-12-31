@@ -12,7 +12,7 @@ import PumaStartup
 // PumaCheck write claude|chatgpt|mac [meeting.txt]  the summary of the meeting in it; without one, of an invented hour
 // PumaCheck walk room.wav call.wav two.wav out   clicks through the real app, unseen, with a picture of each step
 // PumaCheck idle 30 [unloaded]             what the real app, unseen, costs at rest; `unloaded`: without the speech models
-// PumaCheck call long.wav 1 a.wav…        only the call, after dictating a.wav…, and the note it makes
+// PumaCheck call out.json room.wav call.wav|- 3 a.wav…   only a call, three times, after dictating a.wav…; - : the Mac is silent
 // PumaCheck bench out.json 30 long.wav two.wav a.wav b.wav…   measures the real app, unseen, once; see docs/bench.md
 let arguments = Array(CommandLine.arguments.dropFirst())
 let command = arguments.first ?? "", rest = Array(arguments.dropFirst())
@@ -34,9 +34,11 @@ func sound(_ path: String) -> [Float] {
     for path in paths {
         let all = sound(path)
         var live: [Word] = []
-        // Began in the future: sound that comes faster than real time leaves no gap to fill.
-        let reader = engine.reader(for: Listening(languages: Language.usual, last: "en", began: .distantFuture)) { live = $0 }
-        for start in stride(from: 0, to: all.count, by: 1_600) { reader.push(Array(all[start..<min(start + 1_600, all.count)])) }
+        // Each tenth heard right after the one before, however fast it is read.
+        let began = Date(), reader = engine.reader(for: Listening(languages: Language.usual, last: "en", began: began)) { live = $0 }
+        for start in stride(from: 0, to: all.count, by: 1_600) {
+            reader.push(Array(all[start..<min(start + 1_600, all.count)]), heardAt: began + Sound.seconds(start))
+        }
         var heard: Heard?
         let time = await clock.measure { heard = await reader.finish() }
         guard let heard else { continue }
@@ -52,7 +54,7 @@ func voices(_ path: String) async throws {
 
 @MainActor func hear(_ seconds: Double) async throws {
     let mac = SystemSound(), peak = Peak()
-    try mac.start(onSound: { chunk in Task { await peak.take(chunk) } }, onLost: {})
+    try mac.start(onSound: { chunk, _ in Task { await peak.take(chunk) } }, onLost: {})
     try await Task.sleep(for: .seconds(seconds))
     mac.stop()
     let loudest = await peak.value
@@ -93,9 +95,9 @@ let work = Task { @MainActor in
             try await write(writer, rest.count == 2 ? rest[1] : nil)
         case "walk" where rest.count == 4: await Walk(room: rest[0], call: rest[1], two: rest[2], out: rest[3]).run()
         case "idle": await Idle.run(seconds: rest.first.flatMap(Double.init) ?? 30, loaded: !rest.contains("unloaded"))
-        case "call" where rest.count >= 1:
-            await Benchmark(out: "/dev/null", idleSeconds: 0, long: rest[0], two: rest[0], clips: Array(rest.dropFirst(2)))
-                .calls(rest.count > 1 ? Int(rest[1]) ?? 1 : 1)
+        case "call" where rest.count >= 4:
+            let call = rest[2] == "-" ? nil : URL(fileURLWithPath: rest[2])
+            try await Benchmark(out: rest[0], idleSeconds: 0, long: rest[1], two: rest[1], clips: Array(rest.dropFirst(4))).calls(Int(rest[3]) ?? 1, call: call)
         case "bench" where rest.count >= 5:
             try await Benchmark(out: rest[0], idleSeconds: Double(rest[1]) ?? 30, long: rest[2], two: rest[3], clips: Array(rest.dropFirst(4))).run()
         default: fail("commands: transcribe, voices, hear, write, walk, idle, call, bench")

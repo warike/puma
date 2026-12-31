@@ -10,7 +10,7 @@ import Testing
     @Test func aBusyMainActorDoesNotHoldTheSoundBack() async throws {
         let arrived = Arrivals(), clock = ContinuousClock(), began = clock.now
         let played = PlayedSound([Float](repeating: 0.3, count: Sound.rate))
-        played.start(onSound: { _ in arrived.add((clock.now - began)) }, onLost: {})
+        played.start(onSound: { _, _ in arrived.add((clock.now - began)) }, onLost: {})
         // The main actor is busy for 0.6 s, as it is while a window is put together.
         while clock.now < began + .seconds(0.6) {}
         try await Task.sleep(for: .seconds(0.3))

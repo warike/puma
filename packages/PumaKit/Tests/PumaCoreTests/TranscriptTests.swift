@@ -1,3 +1,4 @@
+import Foundation
 import PumaCore
 import Testing
 
@@ -81,8 +82,10 @@ func said(_ text: String, from start: Double = 0, by speaker: String? = nil) -> 
     }
 
     @Test func aGapInTheSoundIsFilledWithSilence() {
-        #expect(Sound.gap(before: 1_600, after: 0, elapsed: 2) == 2 * Sound.rate - 1_600)
-        #expect(Sound.gap(before: 1_600, after: Sound.rate, elapsed: 1.1) == 0)
+        let due = Date()
+        #expect(Sound.gap(from: due, to: due + 2) == 2 * Sound.rate)
+        #expect(Sound.gap(from: due, to: due + 0.2) == 0)
+        #expect(Sound.gap(from: due, to: due - 1) == 0)
     }
 
     @Test func aNoteIsInTheLanguageSpokenLongest() {

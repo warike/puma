@@ -25,7 +25,7 @@ public final class Microphone: SoundSource {
     /// `chosen`: the id of a microphone; nil, or one that is not plugged in: the one macOS uses.
     public init(_ chosen: String? = nil) { self.chosen = chosen }
 
-    public func start(onSound: @escaping @Sendable ([Float]) -> Void, onLost: @escaping @MainActor () -> Void) throws {
+    public func start(onSound: @escaping @Sendable ([Float], Date) -> Void, onLost: @escaping @MainActor () -> Void) throws {
         // Headphones in or out mid-recording: the engine stops itself, so pick up the new input.
         observer = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { do { try self?.open(onSound) } catch { onLost() } }
@@ -33,7 +33,7 @@ public final class Microphone: SoundSource {
         try open(onSound)
     }
 
-    private func open(_ onSound: @escaping @Sendable ([Float]) -> Void) throws {
+    private func open(_ onSound: @escaping @Sendable ([Float], Date) -> Void) throws {
         let input = engine.inputNode
         input.removeTap(onBus: 0)
         if let device = chosen.flatMap(AudioObjectID.device), input.auAudioUnit.deviceID != device { try input.auAudioUnit.setDeviceID(device) }
@@ -45,10 +45,10 @@ public final class Microphone: SoundSource {
     }
 
     /// Made off the main actor: the block runs on the audio thread.
-    private nonisolated static func reader(_ resample: Resampler, _ onSound: @escaping @Sendable ([Float]) -> Void) -> AVAudioNodeTapBlock {
-        { buffer, _ in
+    private nonisolated static func reader(_ resample: Resampler, _ onSound: @escaping @Sendable ([Float], Date) -> Void) -> AVAudioNodeTapBlock {
+        { buffer, when in
             let sound = resample(buffer)
-            if !sound.isEmpty { onSound(sound) }
+            if !sound.isEmpty { onSound(sound, Date(heard: when.isHostTimeValid ? when.hostTime : nil, frames: buffer.frameLength, rate: buffer.format.sampleRate)) }
         }
     }
 

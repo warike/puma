@@ -31,3 +31,8 @@ Feature: Notetaker
   Scenario: Quitting
     When Puma quits during a recording
     Then what was said is written down first
+
+  Scenario: A busy Mac
+    Given the Mac is so busy that the sound arrives late
+    Then every word is written down whole
+    And when the microphone is swapped, the time it was away stays silent, so the sides stay together
