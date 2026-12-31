@@ -22,8 +22,10 @@ extension ButtonTests {
         "Dictate": .changes([.recording]), "Dictate fn": .changes([.recording]), "Resume": .changes([.recording]), "Stop": .changes([.recording]),
         "Finish and paste": .changes([.recording]), "sideDictating: Cancel": .changes([.recording]), "notchDictating: Cancel": .changes([.recording]),
         "Close": .changes([.panel]), "Close search": .changes([.panel]), "Search": .changes([.panel]), "Search transcript": .changes([.panel]),
-        "Assign speakers": .changes([.panel]), "Not now": .changes([.panel]), "What did I promise?": .changes([.panel]), "What did I miss?": .changes([.panel]),
-        "Write a follow-up email": .changes([.panel]),
+        "Assign speakers": .changes([.panel]), "Not now": .changes([.panel]),
+        // A suggestion shows a few words, and sends its whole question.
+        "What did I promise?": .leaves { $0.libraryTalk.asked == "What did I promise?" }, "What did I miss?": .leaves { $0.meetingTalk.asked == "What did I miss?" },
+        "Follow-up email": .leaves { $0.meetingTalk.asked == "Write a follow-up email" }, "Sum up my points": .leaves { $0.meetingTalk.asked == "Sum up my points" },
         "Copy answer": .changes([.clipboard]), "Copy code": .changes([.clipboard]), "Copy summary": .changes([.clipboard]), "Copy transcript": .changes([.clipboard]),
         "Move to Trash": .changes([.note]), "Discard": .changes([.note]), "Save names": .changes([.note]), "Write it again": .changes([.writing]),
         "Accounts": .changes([.opened]), "Add": .changes([.opened]), "Show in Finder": .changes([.opened]), "Join": .changes([.opened]),

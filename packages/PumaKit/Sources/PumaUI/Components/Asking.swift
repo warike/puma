@@ -1,25 +1,43 @@
 import PumaCore
 import SwiftUI
 
-/// "Ask anything": a field, and one question to click.
+/// "Ask anything": a field, and one question to click. The suggestion keeps its whole words; the hint gives way. Under the
+/// pointer the bar lifts and the suggestion lights; clicked into, it shows a ring; typed into, the suggestion becomes Send.
 public struct AskBar: View {
     private let hint: String
-    private let example: String
+    private let suggestion: Suggestion
     private let ask: (String) -> Void
     @State private var text = ""
+    @State private var isPointed = false
+    @FocusState private var isTyping: Bool
+    @Environment(\.accessibilityReduceMotion) private var isStill
+    @Environment(\.appearsActive) private var isInFront
 
-    public init(hint: String, example: String, ask: @escaping (String) -> Void) {
+    public init(hint: String, suggestion: Suggestion, ask: @escaping (String) -> Void) {
         self.hint = hint
-        self.example = example
+        self.suggestion = suggestion
         self.ask = ask
     }
 
+    /// The ring only in the window in front, as macOS draws its own: a window behind keeps the field it last typed in.
+    private var look: Surface { isTyping && isInFront ? .typedBar : isPointed ? .pointedBar : .bar }
+
     public var body: some View {
         HStack(spacing: Space.s) {
-            TextField(hint, text: $text, prompt: Text(hint).foregroundStyle(Palette.faint)).textFieldStyle(.plain).font(Typeface.row).onSubmit { send(text) }
-            if text.isEmpty { Button(example) { send(example) }.buttonStyle(.capsule()).lineLimit(1) } else { RoundButton("arrow.up", "Ask", isMain: true) { send(text) } }
+            TextField(hint, text: $text, prompt: Text(hint).foregroundStyle(Palette.faint)).textFieldStyle(.plain).font(Typeface.row).lineLimit(1)
+                .focused($isTyping).onSubmit { send(text) }
+            if text.isEmpty {
+                Button { send(suggestion.question) } label: {
+                    HStack(spacing: Space.xs) {
+                        Image(systemName: "sparkle").font(Typeface.symbol(10, .semibold)).foregroundStyle(Palette.soft).edgeIcon("Suggestion").accessibilityHidden(true)
+                        Text(suggestion.label).lineLimit(1)
+                    }
+                }
+                .buttonStyle(.capsule(isLit: isPointed)).edgeShape(Capsule()).fixedSize()
+            } else { RoundButton("arrow.up", "Ask", isMain: true) { send(text) } }
         }
-        .padding(.leading, Space.l).padding(.trailing, Space.s).frame(height: Metrics.bar).surface(.bar, radius: Metrics.bar / 2)
+        .padding(.leading, Space.l).padding(.trailing, Space.s).frame(height: Metrics.bar).surface(look, radius: Metrics.bar / 2)
+        .animation(Motion.fade(isStill: isStill), value: look).onPoint { isPointed = $0 }
     }
 
     private func send(_ question: String) {

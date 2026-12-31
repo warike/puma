@@ -85,6 +85,17 @@ import Testing
         }
     }
 
+    /// The suggestion of the ask bar fits the note, and keeps its whole words in the meeting window: the hint gives way.
+    @Test(arguments: zip([Place.writtenNote, .noteWithoutSummary, .recording], ["Follow-up email", "Sum up my points", "What did I miss?"]))
+    func theSuggestionFitsTheNoteAndIsNeverCut(in place: Place, says label: String) async throws {
+        let stage = await Stage(place), chip = Button(name: label, number: 0)
+        defer { stage.leave() }
+        let narrow = try #require(stage.width(of: chip), "\(place.rawValue) offers no \(label)")
+        await stage.widenTheMeeting()
+        let wide = try #require(stage.width(of: chip))
+        #expect(abs(narrow - wide) < 0.5, "\(label) is \(narrow) pt wide in the meeting window, \(wide) pt at its own width")
+    }
+
     @Test func aSearchOpensTakesTextAndCloses() async {
         for place in [Place.notetaker, .writtenNote] {
             let stage = await Stage(place)
@@ -247,6 +258,18 @@ struct Button: Hashable {
 
     /// The buttons shown that are turned off: a press changes nothing.
     func turnedOff() -> Set<Button> { Set(nodes().filter { Self.isTrue($0.value, "isAccessibilityEnabled") == false }.keys) }
+
+    /// How wide a button is drawn.
+    func width(of button: Button) -> CGFloat? {
+        let frame = NSSelectorFromString("accessibilityFrame")
+        return nodes()[button].flatMap { $0.responds(to: frame) ? ($0.value(forKey: "accessibilityFrame") as? NSValue)?.rectValue.width : nil }
+    }
+
+    /// The meeting window three times as wide, so that nothing in it is short of room.
+    func widenTheMeeting() async {
+        shell.window(.meeting)?.setContentSize(CGSize(width: Metrics.meeting.width * 3, height: Metrics.meeting.height))
+        await draw()
+    }
 
     /// What Share would hand over.
     var shared: String { bench.app.meeting.shared }
