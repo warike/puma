@@ -57,12 +57,16 @@ public struct Insights: Equatable, Sendable {
         notetakerNotes = meetings.count
         notetakerSeconds = meetings.reduce(0) { $0 + $1.seconds }
         let timed = dictations.filter { $0.seconds > 0 }, seconds = timed.reduce(0) { $0 + $1.seconds }
-        wordsPerMinute = timed.isEmpty ? nil : Int((Double(timed.reduce(0) { $0 + $1.wordCount }) / seconds * 60).rounded())
+        // No one speaks ten times faster than fast speech: a note that says so took almost no time, and is held to that.
+        let rate = Double(timed.reduce(0) { $0 + $1.wordCount }) / seconds * 60
+        wordsPerMinute = timed.isEmpty ? nil : Int(min(rate, Double(Self.fastest * 10)).rounded())
     }
 
     /// An hour or more in whole hours, less in whole minutes.
     public var notetakerTime: Time {
-        notetakerSeconds >= 3_600 ? Time(amount: Int(notetakerSeconds / 3_600), isHours: true) : Time(amount: Int(notetakerSeconds / 60), isHours: false)
+        // A damaged note may say anything; a hundred years is more than anyone records.
+        let seconds = notetakerSeconds.isFinite ? min(max(notetakerSeconds, 0), 100 * 365 * 86_400) : 0
+        return seconds >= 3_600 ? Time(amount: Int(seconds / 3_600), isHours: true) : Time(amount: Int(seconds / 60), isHours: false)
     }
 
     /// A speed beside typing's usual one: never beside another person.

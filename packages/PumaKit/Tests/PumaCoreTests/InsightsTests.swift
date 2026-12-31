@@ -68,6 +68,13 @@ import Testing
         #expect(insights(untimed).wordsPerMinute == nil)
     }
 
+    /// A damaged note that says it took almost no time does not stop the app.
+    @Test func aDictationOfNoTimeAtAllDoesNotBreakTheSpeed() {
+        #expect(insights([note(.dictation, daysAgo: 0, words: 1, seconds: 1e-18)]).wordsPerMinute == Insights.fastest * 10)
+        #expect(insights([note(.notetaker, daysAgo: 0, seconds: .infinity)]).notetakerTime == Insights.Time(amount: 0, isHours: false))
+        #expect(insights([note(.notetaker, daysAgo: 0, seconds: 1e300)]).notetakerTime.isHours)
+    }
+
     @Test func theSpeedIsComparedWithTypingOnly() {
         #expect(Insights.typing == 40)
         #expect(Insights.comparedWithTyping(121) == "3× as fast as typing")
