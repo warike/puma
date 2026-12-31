@@ -8,7 +8,7 @@ public enum Material {
 
     /// What a model reads, in two parts: what is known (the meeting, its guests, the person's own notes), kept whole, and what
     /// was said, which a model that reads only a few pages at a time may boil down.
-    public struct Parts: Sendable, Equatable, ExpressibleByStringLiteral {
+    public struct Parts: Sendable, Equatable {
         public let known: String
         public let said: String
 
@@ -16,8 +16,6 @@ public enum Material {
             self.known = known
             self.said = said
         }
-
-        public init(stringLiteral said: String) { self.init(said: said) }
 
         /// As every writer reads it.
         public var text: String { known.isEmpty ? said : "\(known)\n\(said)" }

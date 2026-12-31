@@ -121,7 +121,7 @@ struct FakeTools {
     @Test func claudeGetsNoToolsSettingsOrSession() async throws {
         let fake = try FakeTools(signedIn: ["claude"])
         defer { fake.remove() }
-        _ = try await MacWriting(tools: fake.tools).write(.summary(of: "Hi."), with: .claude) { _ in }
+        _ = try await MacWriting(tools: fake.tools).write(.summary(of: Material.Parts(said: "Hi.")), with: .claude) { _ in }
         let arguments = fake.read("args.txt").split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
         #expect(arguments.contains("--strict-mcp-config") && arguments.contains("--no-session-persistence"))
         #expect(arguments[(arguments.firstIndex(of: "--tools") ?? 0) + 1].isEmpty)
@@ -130,7 +130,7 @@ struct FakeTools {
     @Test func codexGetsNoToolsFilesSettingsOrSession() async throws {
         let fake = try FakeTools(signedIn: ["own-codex"])
         defer { fake.remove() }
-        _ = try await MacWriting(tools: fake.tools).write(.summary(of: "Hi."), with: .chatgpt) { _ in }
+        _ = try await MacWriting(tools: fake.tools).write(.summary(of: Material.Parts(said: "Hi.")), with: .chatgpt) { _ in }
         let arguments = fake.read("args.txt")
         for flag in ["--ephemeral", "--ignore-user-config", "--ignore-rules", "read-only", "shell_tool", "unified_exec"] { #expect(arguments.contains(flag)) }
         #expect(fake.read("home.txt").contains("own-home"))
@@ -139,7 +139,7 @@ struct FakeTools {
     @Test func puma_sOwnCodexLoginGoesBeforeThePerson_s() async throws {
         let fake = try FakeTools(signedIn: ["own-codex", "puma-codex"])
         defer { fake.remove() }
-        _ = try await MacWriting(tools: fake.tools).write(.summary(of: "Hi."), with: .chatgpt) { _ in }
+        _ = try await MacWriting(tools: fake.tools).write(.summary(of: Material.Parts(said: "Hi.")), with: .chatgpt) { _ in }
         #expect(fake.read("home.txt").contains("puma-home"))
         #expect(fake.read("args.txt").contains(#"cli_auth_credentials_store="keyring""#))
     }
@@ -174,7 +174,7 @@ struct FakeTools {
     @Test func aCodexNobodySignedInToSendsNothing() async throws {
         let fake = try FakeTools()
         defer { fake.remove() }
-        await #expect(throws: WritingError.self) { try await MacWriting(tools: fake.tools).write(.summary(of: "Hi."), with: .chatgpt) { _ in } }
+        await #expect(throws: WritingError.self) { try await MacWriting(tools: fake.tools).write(.summary(of: Material.Parts(said: "Hi.")), with: .chatgpt) { _ in } }
         #expect(fake.read("stdin.txt").isEmpty)
     }
 
@@ -182,7 +182,7 @@ struct FakeTools {
         let none = Tools(claude: [], codex: [], codexHome: URL(fileURLWithPath: "/nowhere"), ownCodexHome: URL(fileURLWithPath: "/nowhere"))
         #expect(!MacWriting(tools: none).isReady(.chatgpt))
         do {
-            _ = try await MacWriting(tools: none).write(.summary(of: "Hi."), with: .claude) { _ in }
+            _ = try await MacWriting(tools: none).write(.summary(of: Material.Parts(said: "Hi.")), with: .claude) { _ in }
             Issue.record("wrote without Claude Code")
         } catch { #expect(error.localizedDescription.contains("Claude Code is not on this Mac")) }
     }

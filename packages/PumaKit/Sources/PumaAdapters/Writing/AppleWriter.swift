@@ -33,7 +33,7 @@ enum AppleWriter {
         let tooLong = WritingError(errorDescription: "This meeting is too long for Apple's model. Choose Claude or ChatGPT in Settings, Summaries and answers.")
         guard material.known.count < limit else { throw tooLong }
         var said = material.said
-        while material.known.count + said.count > limit {
+        while Material.Parts(known: material.known, said: said).text.count > limit {
             var notes: [String] = []
             for piece in pieces(of: said, size: piece) { notes.append(try await boil(piece)) }
             let shorter = notes.joined(separator: "\n")

@@ -145,6 +145,7 @@ import Testing
 
     @Test func comingBackReadsOnlyWhatWasCopiedWhileItWaited() {
         let board = NSPasteboard(name: .init("puma-tests-\(UUID().uuidString)"))
+        defer { board.releaseGlobally() }
         board.clearContents()
         board.setString("a password copied before", forType: .string)
         var seen = board.changeCount
