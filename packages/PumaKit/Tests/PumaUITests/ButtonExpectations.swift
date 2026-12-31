@@ -27,14 +27,14 @@ extension ButtonTests {
         "Copy answer": .changes([.clipboard]), "Copy code": .changes([.clipboard]), "Copy summary": .changes([.clipboard]), "Copy transcript": .changes([.clipboard]),
         "Move to Trash": .changes([.note]), "Discard": .changes([.note]), "Save names": .changes([.note]), "Write it again": .changes([.writing]),
         "Accounts": .changes([.opened]), "Add": .changes([.opened]), "Show in Finder": .changes([.opened]), "Join": .changes([.opened]),
-        "Get Codex": .changes([.opened]), "Open page": .changes([.opened]),
+        "Get Codex": .changes([.opened]), "Open page": .changes([.opened]), "Turn on": .changes([.opened]),
         "Connect calendar": .changes([.calendar]), "Connect": .changes([.calendar, .signIn]), "Cancel": .changes([.signIn, .panel]), "Paste": .changes([.signIn]),
         "Try again": .changes([.signIn]), "Get a new code": .changes([.signIn]), "Start again": .changes([.signIn]), "Use": .changes([.setting]), "Disconnect": .changes([.setting]),
         "Claude": .picks(.claude),
-        "Claude, Your meetings go to Anthropic through Claude Code on this Mac: their words, titles, guests and your own notes. You connect it first.":
+        "Claude, Your meetings go to Anthropic through Claude Code on this Mac: their words, titles, guests and notes. You connect it first.":
             .picks(.claude),
         "ChatGPT": .picks(.chatgpt),
-        "ChatGPT, Your meetings go to OpenAI through Codex on this Mac: their words, titles, guests and your own notes. You connect it first.":
+        "ChatGPT, Your meetings go to OpenAI through Codex on this Mac: their words, titles, guests and notes. You connect it first.":
             .picks(.chatgpt),
         "This Mac": .leaves { $0.preferences.writer == .mac }, "This Mac, Private. Nothing leaves this Mac.": .leaves { $0.preferences.writer == .mac },
         "This Mac, Private. Needs Apple Intelligence, which is off: turn it on in System Settings.": .leaves { $0.preferences.writer == .mac },

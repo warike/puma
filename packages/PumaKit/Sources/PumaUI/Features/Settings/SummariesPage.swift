@@ -10,7 +10,7 @@ struct SummariesPage: View {
 
     var body: some View {
         VStack(spacing: Space.m) {
-            SettingRow("Who writes summaries", isLast: true) {
+            SettingRow("Who writes summaries", about: "Claude and ChatGPT get \(Provider.material)", isLast: true) {
                 ChoicePicker("Who writes summaries", selection: .choice(preferences.writer) { app.choose($0) },
                              choices: Provider.allCases.map { ($0.writer, $0.name) } + [(.mac, "This Mac"), (nil, "Off")])
             }

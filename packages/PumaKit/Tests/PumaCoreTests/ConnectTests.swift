@@ -83,8 +83,9 @@ import Testing
         #expect(CardWords(.claude, .failed(.noNetwork), isChosen: false).status == "Could not reach Anthropic")
     }
 
-    @Test func aCardSaysWhatIsSentBeforeItIsConnected() {
+    @Test func aCardSaysWhereMeetingsGoBeforeItIsConnected() {
         #expect(CardWords(.chatgpt, .idle, isChosen: false).status == "Meetings go to OpenAI, through Codex")
+        #expect(Provider.chatgpt.sent.hasSuffix("their words, titles, guests and notes"))
         #expect(CardWords(.claude, .idle, isChosen: false).actions == [.connect("Connect")])
     }
 

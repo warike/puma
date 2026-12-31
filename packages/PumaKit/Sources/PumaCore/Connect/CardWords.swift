@@ -3,7 +3,7 @@ import Foundation
 /// What the card of a provider says in each step of its sign-in, on one line, and what it offers to do next.
 public struct CardWords: Sendable, Equatable {
     /// Where a writer stands while the person has nothing to do.
-    public enum Sign: Sendable { case about, connected, inUse, off }
+    public enum Sign: Sendable { case about, connected, inUse }
 
     public enum Action: Sendable, Equatable, Identifiable {
         case connect(String), getTool(String), copyCode(String), paste, openPage, cancel, disconnect, use

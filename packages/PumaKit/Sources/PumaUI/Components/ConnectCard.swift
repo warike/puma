@@ -82,8 +82,8 @@ public struct MacCard: View {
 
     public var body: some View {
         WriterCard("This Mac", symbol: "laptopcomputer", status: isReady ? "Apple Intelligence: nothing leaves this Mac" : "Needs Apple Intelligence, which is off",
-                   sign: !isReady ? .off : isChosen ? .inUse : .about) {
-            if !isChosen { Button("Use", action: use).buttonStyle(.filled(isMain: true)) }
+                   sign: !isReady ? nil : isChosen ? .inUse : .about, isTrouble: !isReady) {
+            if !isChosen || !isReady { Button(isChosen ? "Turn on" : "Use", action: use).buttonStyle(.filled(isMain: true)) }
         }
     }
 }
@@ -115,7 +115,7 @@ private struct WriterCard<Buttons: View>: View {
                     Text(name).textStyle(.bodyStrong)
                     if let sign { SignMark(sign: sign, words: status) }
                 }
-                if sign == nil { Text(status).textStyle(.detail, isTrouble ? .alarm : .soft).lineLimit(1).textSelection(.enabled) }
+                if sign == nil { Text(status).textStyle(.detail, isTrouble ? .alarm : .soft).lineLimit(1).textSelection(.enabled).help(status) }
             }
             Spacer(minLength: 0)
             HStack(spacing: Space.s) { buttons }.fixedSize()
@@ -134,7 +134,6 @@ private struct SignMark: View {
         case .about: "info.circle"
         case .connected: "checkmark.circle"
         case .inUse: "checkmark.circle.fill"
-        case .off: "exclamationmark.circle"
         }
     }
 
@@ -142,7 +141,6 @@ private struct SignMark: View {
         switch sign {
         case .about, .connected: Palette.soft
         case .inUse: Palette.toggle
-        case .off: Palette.alarm
         }
     }
 
