@@ -156,6 +156,8 @@ struct FakeTools {
                                   ("paths = [\n  [\"a\", \"b\"],\n]\ncli_auth_credentials_store = 'keyring'\n", "keyring"),
                                   ("cli_auth_credentials_store_x = \"keyring\"\n", "file"),
                                   ("# old = [\ncli_auth_credentials_store = keyring\n", "keyring"),
+                                  ("notify = [] # [\ncli_auth_credentials_store = \"keyring\"\n", "keyring"),
+                                  ("x = [\"[a\"]\ncli_auth_credentials_store = \"keyring\"\n", "keyring"),
                                   ("cli_auth_credentials_store = \"auto\" # \"keyring\"\n", "auto")] {
             try Data(settings.utf8).write(to: own.appendingPathComponent("config.toml"))
             #expect(fake.tools.credentialStore(of: own) == store, "\(settings)")

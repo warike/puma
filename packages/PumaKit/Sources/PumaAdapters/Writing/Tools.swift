@@ -65,16 +65,16 @@ public struct Tools: Sendable {
         let settings = (try? String(contentsOf: config, encoding: .utf8)) ?? ""
         var closing: String?, depth = 0
         for raw in settings.split(separator: "\n", omittingEmptySubsequences: false) {
-            let line = raw.trimmingCharacters(in: .whitespaces)
             if let quotes = closing {
-                if line.contains(quotes) { closing = nil }
+                if raw.contains(quotes) { closing = nil }
                 continue
             }
+            let (line, opens) = Self.code(raw)
             if depth > 0 {
-                depth += Self.opened(line)
+                depth += opens
                 continue
             }
-            if line.isEmpty || line.hasPrefix("#") { continue }
+            if line.isEmpty { continue }
             if line.hasPrefix("[") { break }
             let parts = line.split(separator: "=", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
             guard parts.count == 2 else { continue }
@@ -83,15 +83,32 @@ public struct Tools: Sendable {
                 if !value.dropFirst(3).contains(quotes) { closing = quotes }
                 continue
             }
-            if value.hasPrefix("[") { depth = Self.opened(value) }
+            if value.hasPrefix("[") { depth = opens }
             guard key == "cli_auth_credentials_store" else { continue }
             return ["file", "keyring", "auto"].contains(Self.word(value)) ? Self.word(value) : "file"
         }
         return "file"
     }
 
-    /// How many more brackets open than close.
-    private static func opened(_ text: String) -> Int { text.filter { $0 == "[" }.count - text.filter { $0 == "]" }.count }
+    /// A line without its comment, and how many more brackets it opens than it closes, neither counted inside quotes.
+    private static func code(_ line: Substring) -> (text: String, opens: Int) {
+        var text = "", quote: Character?, opens = 0
+        for letter in line {
+            if let open = quote {
+                if letter == open { quote = nil }
+            } else if letter == "#" {
+                break
+            } else if letter == "\"" || letter == "'" {
+                quote = letter
+            } else if letter == "[" {
+                opens += 1
+            } else if letter == "]" {
+                opens -= 1
+            }
+            text.append(letter)
+        }
+        return (text.trimmingCharacters(in: .whitespaces), opens)
+    }
 
     /// A value as TOML writes one word: in quotes, or bare up to a space or a comment.
     private static func word(_ value: String) -> String {
