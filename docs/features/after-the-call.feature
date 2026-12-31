@@ -22,6 +22,7 @@ Feature: After the call
     Then the note asks to choose Claude, ChatGPT or This Mac
     And each choice says what is sent before it is made
     And no word has left the Mac
+    And a summary written before does not offer to be written again
 
   Scenario: What a provider gets
     Given Claude or ChatGPT was chosen

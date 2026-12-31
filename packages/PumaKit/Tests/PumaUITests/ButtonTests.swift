@@ -8,32 +8,70 @@ import Testing
 /// stops the tests; the last line that was printed names it.
 @MainActor @Suite(.serialized) struct ButtonTests {
     enum Place: String, CaseIterable, Sendable {
-        case home, notetaker, pointedNote, emptyNotetaker, noAccount, writtenNote, noteWithoutSummary, recording, finishing
+        case home, notetaker, pointedNote, emptyNotetaker, noAccount, writtenNote, noteWithoutSummary, chosenWriter, recording, finishing
         case sideChoices, notchChoices, sideDictating, notchDictating, sideNoting, notchNoting, call, meetingSoon, stopped, keep, language
         case summaries, claudeWaiting, wrongCode, chatgptWaiting, toolMissing, noNetwork, connected
-        case opening, tookTooLong, codeExpired, refused, signedOut, notChosen, macOff
+        case opening, tookTooLong, codeExpired, refused, signedOut, notChosen, macOff, macOffNote
     }
 
-    /// Opens a panel of macOS over whatever is on the screen.
-    private static let opensSystemPanel: Set<String> = ["Share"]
-    /// Every button found so far, in any place.
-    private static var reached: Set<Button> = []
+    /// Found, never pressed, and why.
+    private static let unpressed = ["Share": "opens a panel of macOS over whatever is on the screen",
+                                    "Copied": "a copy button for a moment after it copied, pressed under its own name"]
+    /// Every button pressed so far, in any place, by what it was expected to do and whether it was turned on.
+    private static var pressed: Set<Pressed> = []
+    private struct Pressed: Hashable {
+        let key: String, number: Int, isOn: Bool
+    }
 
-    @Test(arguments: Place.allCases) func everyButtonCanBePressed(in place: Place) async {
+    /// Its line in the table: the one for the place, where the place makes it do something else, or the one for its name.
+    /// A place's line is for what the place shows; what comes up later, like a window it opens, is what it is everywhere.
+    private static func key(_ button: Button, shownBy place: Place?) -> String {
+        guard let place, expected["\(place.rawValue): \(button.name)"] != nil else { return button.name }
+        return "\(place.rawValue): \(button.name)"
+    }
+
+    @Test(arguments: Place.allCases) func everyButtonDoesWhatItsNameSays(in place: Place) async {
         Clipboard.board = NSPasteboard(name: .init("puma-tests"))
-        // How to get to each button: the ones to press before it. What a place shows is pressed there; what comes up later
-        // is pressed the first time it is found, or each place would walk through the whole app.
+        // How to get to each button: the ones to press before it. A button is pressed once in every place where it can do
+        // something else: the first time it is found, again where the table has a line for that place, or where it is turned
+        // off. Pressed again for every way to reach it, each place would walk through the whole app. So a state that shows
+        // only behind a button pressed already, like the picker of writers while This Mac cannot write, is a place of its own.
         var ways: [[Button]] = [[]], here: Set<Button> = []
         while !ways.isEmpty {
             let way = ways.removeFirst(), stage = await Stage(place)
-            for button in way { await stage.press(button) }
-            for button in stage.buttons() where !Self.opensSystemPanel.contains(button.name) && here.insert(button).inserted {
-                if Self.reached.insert(button).inserted || way.isEmpty { ways.append(way + [button]) }
+            for button in way.dropLast() { await stage.press(button) }
+            if let last = way.last { await stage.check(last, Self.expected[Self.key(last, shownBy: way.count == 1 ? place : nil)]) }
+            let off = stage.turnedOff()
+            for button in stage.buttons() where Self.unpressed[button.name] == nil && here.insert(button).inserted {
+                let pressed = Pressed(key: Self.key(button, shownBy: way.isEmpty ? place : nil), number: button.number, isOn: !off.contains(button))
+                if Self.pressed.insert(pressed).inserted { ways.append(way + [button]) }
             }
             stage.leave()
         }
         #expect(!here.isEmpty)
+        if place == .macOffNote { #expect(here.contains { $0.name.hasPrefix("This Mac, Private. Needs Apple Intelligence") }) }
         if place == .pointedNote { #expect(here.isSuperset(of: ["Open", "Copy transcript", "Move to Trash", "Write the summary"].map { Button(name: $0, number: 0) })) }
+    }
+
+    /// Write it again is there only while someone may write.
+    @Test func writeItAgainOnlyWhileSomeoneMayWrite() async {
+        let again = Button(name: "Write it again", number: 0), nobody = await Stage(.writtenNote), mac = await Stage(.chosenWriter)
+        await nobody.press(Button(name: "Summary", number: 0))
+        #expect(!nobody.buttons().contains(again))
+        #expect(mac.buttons().contains(again))
+    }
+
+    /// Share is not pressed: it would open a panel of macOS. What it hands over is the meeting, with its summary and its words.
+    @Test func shareHandsOverTheMeeting() async {
+        let stage = await Stage(.writtenNote), shared = stage.shared
+        #expect(stage.isOn(Button(name: "Share", number: 0)))
+        #expect(["Weekly design call", "Sam: send it", "Send the pricing page to Anna."].allSatisfy(shared.contains))
+    }
+
+    /// The windows are set in the app's own typefaces, as in the app; without them each text logs that its weight is missing.
+    @Test func theTypefacesAreThere() async {
+        _ = await Bench()
+        #expect(["Figtree", "EB Garamond"].allSatisfy { NSFont(name: $0, size: 12) != nil })
     }
 
     /// Quit, Hide and the like belong to macOS. The rest is Puma's.
@@ -73,7 +111,7 @@ struct Button: Hashable {
 
     init(_ place: ButtonTests.Place) async {
         self.place = place
-        bench = await Bench(notes: place == .emptyNotetaker ? [] : Self.notes, writing: ScriptedWriting(ready: place == .macOff ? [] : [.mac]))
+        bench = await Bench(notes: place == .emptyNotetaker ? [] : Self.notes, writing: ScriptedWriting(ready: [.macOff, .macOffNote].contains(place) ? [] : [.mac]))
         shell = AppShell(app: bench.app, isUnseen: true, laysMenusOpen: true)
         // SwiftUI names its buttons only while an app that reads the screen asks for it.
         _ = NSApplication.shared.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: true as NSNumber, with: "AXEnhancedUserInterface" as NSString)
@@ -105,8 +143,10 @@ struct Button: Hashable {
         case .noAccount:
             bench.calendar.show([], hasAccount: false)
             app.openLibrary(page: .notetaker)
-        case .writtenNote, .noteWithoutSummary:
-            if let note = app.notes.saved.first(where: { $0.kind == .notetaker && ($0.summary == nil) == (place == .noteWithoutSummary) }) { app.open(note) }
+        case .writtenNote, .noteWithoutSummary, .chosenWriter, .macOffNote:
+            if place == .chosenWriter { app.choose(.mac) }
+            let isBare = [.noteWithoutSummary, .macOffNote].contains(place)
+            if let note = app.notes.saved.first(where: { $0.kind == .notetaker && ($0.summary == nil) == isBare }) { app.open(note) }
             app.meeting.tab = place == .writtenNote ? .transcript : .summary
         case .recording:
             app.notetaker.begin()
@@ -148,13 +188,15 @@ struct Button: Hashable {
         app.connections.connect(provider)
         // Opening never ends here: it waits until the sign-in runs. The others wait until it asks or stops.
         let step = { app.connections.step(provider) }
-        _ = await bench.settle { place == .opening ? step().isRunning : !step().isRunning || step().isWaiting }
+        let isThere = await bench.settle(within: .seconds(5)) { place == .opening ? step().isRunning : !step().isRunning || step().isWaiting }
+        #expect(isThere, "\(place.rawValue): the sign-in never got to its step")
         if place == .wrongCode { app.connections.paste("old-code-0123456789abc#state-1234", isAsked: true) }
         if place == .notChosen { app.choose(.mac) }
         if place == .signedOut {
             bench.signIn.logins[.claude] = .signedOut
             app.connections.refresh()
-            _ = await bench.settle { app.connections.step(.claude) == .failed(.signedOut) }
+            let isOut = await bench.settle(within: .seconds(5)) { app.connections.step(.claude) == .failed(.signedOut) }
+            #expect(isOut, "signedOut: the sign-in never saw it")
         }
     }
 
@@ -176,6 +218,51 @@ struct Button: Hashable {
         guard let found = nodes()[button] else { return }
         _ = found.perform(NSSelectorFromString("accessibilityPerformPress"))
         await draw()
+    }
+
+    /// Presses the button and fails unless it does what it is expected to; one that is turned off must change nothing.
+    func check(_ button: Button, _ expected: Expected?) async {
+        let before = look(), isOff = !isOn(button), app = bench.app, wasSo: Bool
+        if case .leaves(_, let isSo) = expected { wasSo = isSo(app) } else { wasSo = false }
+        await press(button)
+        let changes = { let now = look(); return Change.allCases.filter { before[$0] != now[$0] } }, said = "\(place.rawValue): \(button.name)\(isOff ? " (off)" : "")"
+        switch (expected, isOff) {
+        case (nil, _): Issue.record("\(said) has no expectation; it changed \(changes().map(\.rawValue))")
+        case (.nothing, _), (_, true): #expect(changes().isEmpty, "\(said) should change nothing, changed \(changes().map(\.rawValue))")
+        case (.leaves(let wanted, _), false) where wasSo: #expect(Set(changes()).isSubset(of: wanted), "\(said) is so already; it changed \(changes().map(\.rawValue))")
+        case (.changes(let wanted), false):
+            let isSeen = await bench.settle(within: Change.bound(wanted)) { !Set(changes()).isDisjoint(with: wanted) }
+            #expect(isSeen, "\(said) should change \(wanted.map(\.rawValue)), changed \(changes().map(\.rawValue))")
+        case (.leaves(let wanted, let isSo), false):
+            let isSeen = await bench.settle(within: Change.bound(wanted)) { isSo(app) || !Set(changes()).isDisjoint(with: wanted) }
+            #expect(isSeen, "\(said) did not leave the app as its name says; it changed \(changes().map(\.rawValue))")
+        }
+    }
+
+    /// Turned on: a press can do something.
+    func isOn(_ button: Button) -> Bool { nodes()[button].map { Self.isTrue($0, "isAccessibilityEnabled") != false } ?? false }
+
+    /// The buttons shown that are turned off: a press changes nothing.
+    func turnedOff() -> Set<Button> { Set(nodes().filter { Self.isTrue($0.value, "isAccessibilityEnabled") == false }.keys) }
+
+    /// What Share would hand over.
+    var shared: String { bench.app.meeting.shared }
+
+    /// Each thing a press can change, as it is now.
+    private func look() -> [Change: String] {
+        let app = bench.app, access = bench.access, signIn = bench.signIn
+        return [.window: "\(app.windows.shown.map { "\($0)" }.sorted()) \(String(describing: app.windows.front))",
+                .page: "\(app.library.page) \(String(describing: app.library.settings)) \(app.meeting.tab) \(String(describing: app.meeting.id))",
+                .panel: "\(buttons().map(\.name)) \(String(describing: app.island.card)) \(app.island.panel)",
+                .note: "\(bench.store.all()) \(bench.store.trash)",
+                .clipboard: "\(Clipboard.board.changeCount)",
+                .setting: Mirror(reflecting: app.preferences).children.filter { $0.label != "_$observationRegistrar" }.map { "\($0.value)" }.joined(separator: " "),
+                .notice: app.notices.text ?? "",
+                .opened: "\(access.panes.count) \(access.links.count)",
+                .signIn: "\(signIn.started) \(signIn.codes) \(signIn.cancelled)",
+                .writing: "\(bench.writing.tasks.count)",
+                .recording: "\(app.recorder.mode)",
+                .calendar: "\(app.agenda.isConnected)"]
     }
 
     func buttons() -> [Button] { nodes().keys.sorted { ($0.name, $0.number) < ($1.name, $1.number) } }
@@ -210,5 +297,13 @@ struct Button: Hashable {
     private static func read(_ node: NSObject, _ name: String) -> Any? {
         let selector = NSSelectorFromString(name)
         return node.responds(to: selector) ? node.perform(selector)?.takeUnretainedValue() : nil
+    }
+
+    /// The same for the questions they answer with yes or no, which `perform` cannot hand back.
+    private static func isTrue(_ node: NSObject, _ name: String) -> Bool? {
+        let selector = NSSelectorFromString(name)
+        guard node.responds(to: selector), let method = class_getInstanceMethod(type(of: node), selector) else { return nil }
+        typealias Ask = @convention(c) (NSObject, Selector) -> Bool
+        return unsafeBitCast(method_getImplementation(method), to: Ask.self)(node, selector)
     }
 }

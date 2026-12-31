@@ -2,6 +2,15 @@ Feature: The main window
   Scenario: Find a note
     Then dictations are on Home and meetings are on Notetaker, by day
 
+  Scenario: Open a meeting from the list
+    When the person clicks a meeting, or presses its name with an app that reads the screen
+    Then the meeting opens
+
+  Scenario: Every button does what its name says
+    When the person presses any button in any window
+    Then what its name says changes: the page, a panel, a note, the clipboard, a setting, or what macOS or a sign-in is asked
+    And a button that is turned off, or chooses what is chosen already, changes nothing
+
   Scenario: Search
     When the person opens the search and closes it with its cross or Escape
     Then every meeting is listed again
