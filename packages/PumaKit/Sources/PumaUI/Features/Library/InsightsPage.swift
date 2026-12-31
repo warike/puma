@@ -6,8 +6,6 @@ import SwiftUI
 struct InsightsPage: View {
     let app: AppModel
 
-    private static let fastest = 180
-
     var body: some View {
         let insights = app.library.insights
         PageScroll {
@@ -57,8 +55,8 @@ struct InsightsPage: View {
     private func pace(_ wordsPerMinute: Int?) -> some View {
         StatCard("Dictation speed", isGreen: true) {
             if let wordsPerMinute {
-                Text(Self.compared(wordsPerMinute)).textStyle(.body, .onGreenSoft)
-                SpeedGauge(wordsPerMinute, of: Self.fastest, unit: "words a minute").padding(.top, Space.xl)
+                Text(Insights.comparedWithTyping(wordsPerMinute)).textStyle(.body, .onGreenSoft)
+                SpeedGauge(wordsPerMinute, of: Insights.fastest, unit: "words a minute").padding(.top, Space.xl)
             } else {
                 Text("Not known yet: no dictation has its length.").textStyle(.body, .onGreenSoft)
             }
@@ -67,12 +65,4 @@ struct InsightsPage: View {
     }
 
     private static func days(_ count: Int) -> String { count == 1 ? "1 day" : "\(count) days" }
-
-    private static func compared(_ wordsPerMinute: Int) -> String {
-        switch Insights.timesTyping(wordsPerMinute) {
-        case 0: "Slower than typing, so far"
-        case 1: "About as fast as typing"
-        case let times: "\(times)× your typing"
-        }
-    }
 }

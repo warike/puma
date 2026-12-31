@@ -227,7 +227,7 @@ extension Walk {
         app.openLibrary()
         await pause(0.6)
         picture("30-notetaker", .library)
-        await insights("35-insights")
+        await insights("35-insights", alsoCounting: true)
         app.library.page = .home
         app.preferences.theme = .dark
         await pause(0.6)
@@ -272,9 +272,13 @@ extension Walk {
         picture("27-note-dark", .meeting)
     }
 
-    /// The walk's own notes counted: after the count up has come to rest.
-    private func insights(_ name: String) async {
+    /// The walk's own notes counted: on the way up, and after the count up has come to rest.
+    private func insights(_ name: String, alsoCounting: Bool = false) async {
         app.library.page = .insights
+        if alsoCounting {
+            await pause(0.3)
+            picture("\(name)-counting", .library, caught: .onTheWay)
+        }
         await pause(1.2)
         picture(name, .library)
     }

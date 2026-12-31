@@ -14,9 +14,9 @@ public struct CountUp<Content: View>: View {
     }
 
     public var body: some View {
-        CountStep(at: shown, content: content)
+        CountStep(at: isStill ? value : shown, content: content)
             .task {
-                if isStill { shown = value } else { withAnimation(.easeOut(duration: Motion.count)) { shown = value } }
+                if !isStill { withAnimation(.easeOut(duration: Motion.count)) { shown = value } }
             }
             .onChange(of: value) { shown = value }
     }

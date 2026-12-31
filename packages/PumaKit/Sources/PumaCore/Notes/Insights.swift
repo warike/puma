@@ -24,6 +24,8 @@ public struct Insights: Equatable, Sendable {
     public static let weeks = 15
     /// Words a minute most people type.
     public static let typing = 40
+    /// Words a minute that fill the gauge of speed: fast speech.
+    public static let fastest = 180
 
     /// Days in a row with a note, as `NoteDay.streak` counts them.
     public let streak: Int
@@ -63,8 +65,15 @@ public struct Insights: Equatable, Sendable {
         notetakerSeconds >= 3_600 ? Time(amount: Int(notetakerSeconds / 3_600), isHours: true) : Time(amount: Int(notetakerSeconds / 60), isHours: false)
     }
 
-    /// How many times faster than typing, in whole times.
-    public static func timesTyping(_ wordsPerMinute: Int) -> Int { Int((Double(wordsPerMinute) / Double(typing)).rounded(.down)) }
+    /// A speed beside typing's usual one: never beside another person.
+    public static func comparedWithTyping(_ wordsPerMinute: Int) -> String {
+        let times = Double(wordsPerMinute) / Double(typing)
+        return switch times {
+        case ..<0.8: "Slower than typing, so far"
+        case ..<1.5: "About as fast as typing"
+        default: "\(Int(times.rounded()))× as fast as typing"
+        }
+    }
 
     /// Something to read that is about as long; nil for no words.
     public static func likeness(of words: Int) -> String? {

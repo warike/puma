@@ -1,7 +1,7 @@
 import PumaCore
 import SwiftUI
 
-/// Weeks of days as squares, a week a column, darker on busier days; today has a ring. The months stand under it.
+/// Weeks of days as squares, a week a column, darker on busier days; today has a ring. Each month stands under the week it begins in.
 public struct ActivityGrid: View {
     private let weeks: [[Insights.Day]]
     private let today: Date?
@@ -12,18 +12,13 @@ public struct ActivityGrid: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            HStack(spacing: Space.xs) {
-                ForEach(weeks, id: \.first?.day) { week in
-                    VStack(spacing: Space.xs) {
-                        ForEach(week, id: \.day) { day in square(day) }
-                    }
-                }
-            }
-            HStack(spacing: 0) {
-                ForEach(months, id: \.day) { month in
-                    if month.day != months.first?.day { Spacer(minLength: Space.s) }
-                    Text(month.name).textStyle(.small, .faint)
+        HStack(alignment: .top, spacing: Space.xs) {
+            ForEach(weeks, id: \.first?.day) { week in
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    ForEach(week, id: \.day) { day in square(day) }
+                    // The month under the week it begins in, running on over the weeks to the right without moving them.
+                    Text(" ").textStyle(.small).hidden().padding(.top, Space.xs)
+                        .overlay(alignment: .bottomLeading) { Text(month(of: week) ?? "").textStyle(.small, .faint).fixedSize() }
                 }
             }
         }
@@ -46,12 +41,12 @@ public struct ActivityGrid: View {
         }
     }
 
-    /// The month of the first day of each week, once each, in order, by the first day it is named for.
-    private var months: [(day: Date, name: String)] {
-        weeks.compactMap(\.first).reduce(into: []) { months, week in
-            let name = week.day.formatted(.dateTime.month(.abbreviated))
-            if months.last?.name != name { months.append((week.day, name)) }
-        }
+    /// The name of the month a week begins, under the first week and the first of each new month; none so near the
+    /// end that it would run out of the grid.
+    private func month(of week: [Insights.Day]) -> String? {
+        guard let place = weeks.firstIndex(of: week), place < weeks.count - 2, let first = week.first?.day else { return nil }
+        let name = { (day: Date) in day.formatted(.dateTime.month(.abbreviated)) }
+        return place == 0 || weeks[place - 1].first.map { name($0.day) } != name(first) ? name(first) : nil
     }
 
     private var summary: String {

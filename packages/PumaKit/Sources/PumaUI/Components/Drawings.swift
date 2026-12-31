@@ -15,8 +15,12 @@ public struct LineDrawing: View {
                 PageStack(isBehind: false).fill(Palette.card)
                 PageStack(isBehind: false).stroke(Palette.soft, style: line)
             case .mountain:
-                Mountain().stroke(Palette.soft, style: line)
-                Trail().stroke(Palette.soft, style: StrokeStyle(lineWidth: Metrics.drawingLine, lineCap: .round, dash: [3, 4]))
+                // As square as the mark it is drawn from.
+                ZStack {
+                    Mountain().stroke(Palette.soft, style: line)
+                    Trail().stroke(Palette.soft, style: StrokeStyle(lineWidth: Metrics.drawingLine, lineCap: .round, dash: [3, 4]))
+                }
+                .aspectRatio(1, contentMode: .fit)
             }
         }
         .frame(width: Metrics.drawing.width, height: Metrics.drawing.height).accessibilityHidden(true)

@@ -40,7 +40,7 @@ import Testing
     }
 
     @Test func theDaysEndTodayAndGetDarkerWithMoreNotes() {
-        let notes = [0, 0, 0, 0, 1, 1, 2].map { note(.dictation, daysAgo: $0) } + [note(.notetaker, daysAgo: 200)]
+        let notes = [0, 0, 0, 0, 1, 1, 1, 2].map { note(.dictation, daysAgo: $0) } + [note(.notetaker, daysAgo: 200)]
         let days = insights(notes).days
         #expect(days.last?.day == calendar.startOfDay(for: today))
         #expect(days.first?.day == calendar.date(byAdding: .day, value: -(Insights.weeks * 7 - 1), to: calendar.startOfDay(for: today)))
@@ -70,7 +70,10 @@ import Testing
 
     @Test func theSpeedIsComparedWithTypingOnly() {
         #expect(Insights.typing == 40)
-        #expect(Insights.timesTyping(120) == 3 && Insights.timesTyping(50) == 1 && Insights.timesTyping(10) == 0)
+        #expect(Insights.comparedWithTyping(121) == "3× as fast as typing")
+        #expect(Insights.comparedWithTyping(79) == "2× as fast as typing")
+        #expect(Insights.comparedWithTyping(50) == "About as fast as typing")
+        #expect(Insights.comparedWithTyping(20) == "Slower than typing, so far")
     }
 
     @Test func theWordsAreComparedWithThingsPeopleRead() {
