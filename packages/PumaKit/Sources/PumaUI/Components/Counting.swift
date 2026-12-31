@@ -14,7 +14,8 @@ public struct CountUp<Content: View>: View {
     }
 
     public var body: some View {
-        CountStep(at: isStill ? value : shown, content: content)
+        // A new identity when less motion is asked for ends a count on its way.
+        CountStep(at: isStill ? value : shown, content: content).id(isStill)
             .task {
                 if isStill { shown = value } else { withAnimation(.easeOut(duration: Motion.count)) { shown = value } }
             }
