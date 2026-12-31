@@ -7,7 +7,7 @@ export const RULES = {
   'fixed-size': 'Sizes belong in Metrics, so controls share one height',
   'font-token': 'Font sizes belong in Typeface',
   'spacing-token': 'Room between things belongs in Space',
-  'edge-token': 'An icon keeps Space.edge from the border of the shape it sits in: the room given to it is Space.edge or more',
+  'edge-token': 'An icon keeps Space.edge from the border of the shape it sits in: a glyph padded inside its shape gets Space.edge or more',
   'radius-token': 'Corner radii belong in Metrics',
   'opacity-token': 'Opacities belong in Opacity',
   'effect-token': 'Shadows and blurs belong in Shadow and Space',
@@ -76,8 +76,8 @@ const COLOURS = new Set(['white', 'black', 'red', 'green', 'blue', 'gray', 'oran
 const SIZES = new Set(['width', 'height', 'minWidth', 'minHeight', 'maxWidth', 'maxHeight', 'idealWidth', 'idealHeight']);
 const ANIMATIONS = new Set(['easeIn', 'easeOut', 'easeInOut', 'linear', 'smooth', 'snappy', 'bouncy', 'spring']);
 const STACKS = new Set(['HStack', 'VStack', 'LazyVStack', 'LazyHStack']);
-/** The controls that are an icon, or the light behind one. */
-const ICONS = new Set(['IconButton', 'RoundButton', 'SideButton', 'IslandDot', 'CopyButton', 'RowIcon', 'MoreMenu']);
+/** Modifiers that give a view the shape whose border an icon in it keeps its room from. */
+const SHAPED = new Set(['background', 'clipShape', 'surface', 'hoverHighlight', 'modifier']);
 /** Room smaller than `Space.edge`. */
 const NARROW = new Set(['Space.xxs', 'Space.xs']);
 
@@ -147,22 +147,19 @@ function checkTokens(call, report) {
   if (name === 'Color' && !receiver && args.length > 0) report(node, 'raw-color');
 }
 
-/** An icon padded with less room than `Space.edge`, as `Image(systemName: "mic").padding(Space.xs)`. */
+/** A glyph padded with less room than `Space.edge` inside the shape it is then given, as
+ * `Image(systemName: "mic").padding(Space.xs).background(Palette.card, in: .circle)`. Padding outside the shape is room
+ * between controls, and the walk measures the rest. */
 function checkEdge(call, report) {
-  const { name, node, receiver } = callee(call);
-  if (name !== 'padding' || !receiver || !isIcon(receiver)) return;
-  const amount = argumentsOf(call).at(-1)?.value;
-  const number = numberIn(amount);
-  if (NARROW.has(amount?.text.replace(/\s+/g, '')) || (number !== null && number > 0 && number < 8)) report(node, 'edge-token', amount.text);
-}
-
-/** Whether a chain of modifiers starts at an icon. */
-function isIcon(view) {
-  let base = view;
-  while (base?.type === 'call_expression' && callee(base).receiver) base = callee(base).receiver;
-  if (base?.type !== 'call_expression') return false;
-  const { name } = callee(base);
-  return ICONS.has(name) || (name === 'Image' && argumentsOf(base).some(({ label }) => label === 'systemName'));
+  if (call.parent?.type === 'navigation_expression') return;
+  const chain = chainOf(call), base = chain.length > 0 ? callee(chain[0]).receiver : null;
+  if (base?.type !== 'call_expression' || callee(base).name !== 'Image' || !argumentsOf(base).some(({ label }) => label === 'systemName')) return;
+  for (const [index, link] of chain.entries()) {
+    if (SHAPED.has(callee(link).name)) return;
+    if (callee(link).name !== 'padding' || !chain.slice(index + 1).some((later) => SHAPED.has(callee(later).name))) continue;
+    const amount = argumentsOf(link).at(-1)?.value, number = numberIn(amount);
+    if (NARROW.has(amount?.text.replace(/\s+/g, '')) || (number !== null && number > 0 && number < 8)) report(callee(link).node, 'edge-token', amount.text);
+  }
 }
 
 function checkScreen(call, report) {

@@ -88,8 +88,9 @@ import PumaUI
 
     func picture(_ name: String, _ window: WindowsModel.Window) {
         check("picture \(name)", pictures.take(name, of: shell.window(window)))
-        let page = shell.window(window)
-        room(in: name, shell.room(window)?.breaches(window: page?.frame.size, corner: page.map(Self.corner) ?? 0) ?? [])
+        let page = shell.window(window), corner = page.map(Self.corner) ?? 0
+        check("the round corner of the window in \(name) is known", corner > 0)
+        room(in: name, shell.room(window)?.breaches(window: page?.frame.size, corner: corner) ?? [])
     }
 
     /// Every icon in the picture keeps `Space.edge` from the border of the shape it sits in.

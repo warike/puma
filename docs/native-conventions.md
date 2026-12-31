@@ -80,7 +80,7 @@ A screen is a file in `PumaUI/Features`. It puts components together and calls m
 | --- | --- |
 | `fixed-size`, `radius-token` | Sizes and corners are in `Metrics` |
 | `spacing-token` | Room between things is in `Space` |
-| `edge-token` | An icon keeps `Space.edge` from the border of the shape it sits in, so the room given to an icon is never less. `make walk` measures every icon against its shape |
+| `edge-token` | An icon keeps `Space.edge` from the border of the shape it sits in, so a glyph padded inside the shape it is given gets no less. `make walk` measures every icon against its shape, and names the picture and the gap |
 | `font-token` | Type is in `Typeface` |
 | `raw-color` | Colours are in `Palette`, for light and dark |
 | `opacity-token`, `effect-token`, `motion-token` | So are opacities, shadows and durations, in `Tokens.swift` |
