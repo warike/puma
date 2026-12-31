@@ -4,6 +4,13 @@ Feature: After the call
     Then the note shows You, Speaker 1 and Speaker 2
     And telling them apart adds about 100 MB to what Puma uses, not 500
 
+  Scenario: The note does not wait for its speakers
+    Given a call has ended
+    Then the note shows You and Them at once
+    And the speakers come in when they are told apart
+    And the voices were told apart while it recorded, ten seconds at a time, so at the end they are only joined
+    And a resumed meeting is told apart again as a whole
+
   Scenario: Give the speakers names
     Given the meeting is in the calendar
     When the person opens Assign speakers

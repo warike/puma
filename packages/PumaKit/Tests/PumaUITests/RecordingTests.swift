@@ -79,6 +79,29 @@ import Testing
         #expect(bench.store.all().first?.text.isEmpty == false)
     }
 
+    @Test func theNoteShowsBeforeItsSpeakers() async {
+        let gate = Gate(), bench = await Bench(voices: [VoiceStretch(id: "A", start: 0, end: 60)], voicesWait: gate)
+        bench.app.notetaker.begin()
+        for _ in 0..<3 { bench.sounds.sources[.room]?.play() }
+        bench.app.notetaker.stop()
+        #expect(await bench.settle { bench.app.meeting.phase == .done })
+        #expect(bench.app.meeting.step == .speakers, "the speakers are still being told apart")
+        #expect(bench.store.all().first?.text.contains("Thursday") == true)
+        await gate.open()
+        #expect(await bench.settle { bench.app.meeting.step == nil })
+        #expect(bench.voices.heard == [3 * Sound.rate / 10, 0], "each side's ear heard its own sound while it recorded")
+        #expect(bench.voices.wholeSorts == 0, "at the end it only joined what the ears heard")
+    }
+
+    @Test func aResumedMeetingIsToldApartAgainAsAWhole() async {
+        let bench = await Bench(voices: [VoiceStretch(id: "A", start: 0, end: 60)])
+        _ = await bench.meet()
+        bench.app.notetaker.resume()
+        bench.app.notetaker.stop()
+        #expect(await bench.settle { bench.app.meeting.phase == .done && bench.app.meeting.step == nil })
+        #expect(bench.voices.wholeSorts == 2)
+    }
+
     @Test func onlyTheRoomWhenCallsAreNotHeard() async {
         let bench = await Bench()
         bench.app.preferences.hearsMac = false

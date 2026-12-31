@@ -1,12 +1,15 @@
 import Foundation
 import PumaCore
 
-/// One recording: live words while sound arrives, then the accurate pass over all of it. `push` and `finish` can be
-/// called from any thread; everything they touch is guarded by the engine's `queue`.
+/// One recording: live words while sound arrives, and the accurate pass some way behind them, so that at the end only
+/// the last of it is left. `push` and `finish` can be called from any thread; everything they touch is guarded by the
+/// engine's `queue`.
 final class LiveReader: SpeechReader, @unchecked Sendable {
     private let engine: SpeechEngine
     private let chosen: [String]
     private let onWords: @MainActor ([Word]) -> Void
+    /// Hears who speaks, from the same sound.
+    private let ear: (any VoiceEar)?
 
     private var code: String
     private var session: SpeechSession?
@@ -22,13 +25,17 @@ final class LiveReader: SpeechReader, @unchecked Sendable {
     /// Silence not counted.
     private var sounded = 0
     private var listenAt = 2 * Sound.rate
+    private var accurate = AccuratePass()
+    /// What the first minute sounds like, listened to once it is there: the language of a recording with no change.
+    private var first: (code: String?, other: String?)?
 
     /// Where in `sound` the language spoken now began.
     private var begin: Int { spoken.last?.from ?? 0 }
 
-    init(engine: SpeechEngine, listening: Listening, onWords: @escaping @MainActor ([Word]) -> Void) {
+    init(engine: SpeechEngine, listening: Listening, ear: (any VoiceEar)?, onWords: @escaping @MainActor ([Word]) -> Void) {
         self.engine = engine
         self.onWords = onWords
+        self.ear = ear
         chosen = listening.languages
         clock = Sound.Clock(began: listening.began)
         code = chosen.contains(listening.last) ? listening.last : chosen.first ?? listening.last
@@ -63,15 +70,26 @@ final class LiveReader: SpeechReader, @unchecked Sendable {
     }
 
     private func read(_ chunk: [Float]) {
-        sound += Sound.samples(chunk)
+        let samples = Sound.samples(chunk)
+        sound += samples
+        ear?.hear(samples)
         if chunk.contains(where: { abs($0) > 0.02 }) { sounded += chunk.count }
         // After a change, the new session hears it from where the language began.
         let fresh = followLanguage() ? floats(begin..<sound.count) : chunk
         let events = session?.push(fresh) ?? []
-        guard !events.isEmpty else { return }
-        events.forEach(take)
-        let words = kept + placed(committed + partial)
-        DispatchQueue.main.async { [onWords] in onWords(words) }
+        if !events.isEmpty {
+            events.forEach(take)
+            let words = kept + placed(committed + partial)
+            DispatchQueue.main.async { [onWords] in onWords(words) }
+        }
+        keepUp()
+    }
+
+    /// A piece of the accurate pass, once the first minute is there.
+    private func keepUp() {
+        guard let library = engine.library, sound.count >= AccuratePass.first else { return }
+        if first == nil { first = library.listen(floats(0..<AccuratePass.first), chosen: chosen) }
+        accurate.keepUp(sound, plan: plan(library).plan, using: library)
     }
 
     private func take(_ event: WireEvent) {
@@ -131,16 +149,20 @@ final class LiveReader: SpeechReader, @unchecked Sendable {
 
     private func reread() -> Heard {
         guard let library = engine.library else { return Heard(words: [], sound: sound, language: code) }
-        var other: String?
-        if spoken.count == 1 {
-            // In one language as far as it could tell. A short clip never reached the first check, so here it listens
-            // to all of it. Clearly one that is not chosen: read as a wrong one it comes out empty, so it is written
-            // down in that language anyway.
-            let heard = library.listen(floats(0..<min(sound.count, 60 * Sound.rate)), chosen: chosen)
-            other = heard.other
-            spoken = [LanguageChange(from: 0, code: heard.other ?? heard.code ?? code)]
-        }
-        let words = library.transcribe(sound, spoken: spoken, chosen: other.map { [$0] } ?? chosen)
+        let (plan, other) = plan(library)
+        spoken = plan.spoken
+        let words = accurate.finish(sound, plan: plan, using: library)
         return Heard(words: words, sound: sound, language: LanguageChange.longest(of: spoken, in: sound.count) ?? code, otherLanguage: other)
+    }
+
+    /// How the accurate pass reads it, and a language outside the chosen it clearly is. In one language as far as it
+    /// could tell, it is read in the language of its first minute; a short clip never reached the first check, so that
+    /// is all of it. Clearly one that is not chosen: read as a wrong one it comes out empty, so it is written down in
+    /// that language anyway.
+    private func plan(_ library: SpeechLibrary) -> (plan: AccuratePlan, other: String?) {
+        guard spoken.count == 1 else { return (AccuratePlan(spoken: spoken, chosen: chosen), nil) }
+        let heard = first ?? library.listen(floats(0..<min(sound.count, AccuratePass.first)), chosen: chosen)
+        let only = LanguageChange(from: 0, code: heard.other ?? heard.code ?? code)
+        return (AccuratePlan(spoken: [only], chosen: heard.other.map { [$0] } ?? chosen), heard.other)
     }
 }
