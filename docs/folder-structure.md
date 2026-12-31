@@ -6,7 +6,7 @@ Folders at the top say what role a thing has.
 | --- | --- |
 | `apps/macos/` | The app: its entry point, `Info.plist` and fonts. No logic |
 | `packages/PumaKit/` | All of the Swift code, in modules |
-| `tools/native/` | Building, the walk through the real app, and the linters for Swift |
+| `tools/native/` | Building, the walk through the real app, the bench that measures it, and the linters for Swift |
 | `tools/privacy-lint/` | The check that nothing private is in this public repository |
 | `docs/` | The rules, what the app does in `docs/features/`, and the README's pictures, made by `make pictures` |
 | `vendor/`, `packages/PumaKit/Vendor/`, `build/` | Fetched or made by the tools, never committed |

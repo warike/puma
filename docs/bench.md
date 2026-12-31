@@ -1,0 +1,28 @@
+# Measuring the app
+
+`make bench` builds the check tool and runs `PumaCheck bench` five times, each in a fresh process. It measures the real app, unseen, the way `make walk` walks through it: real models, real windows that nobody sees, the real call sensor. Voices that macOS speaks into files are the microphone; a stopwatch stands in for the cursor, and `HandKeys` for the key. Nothing plays, shows, or takes the keyboard. A run takes about six minutes.
+
+```sh
+make bench                    # five runs
+RUNS=3 IDLE=60 make bench     # three runs, a minute at rest
+BENCH_LOCK=/path/lock make bench   # wait for other benches that use the same lock
+```
+
+It writes `build/bench/<machine>-<commit>.json`, with every run and the median, the least and the most of each measure, and prints a table. The commit ends in `-dirty` when the code differs from it. Before each run it waits while the load of the last minute is above 3 (`MAX_LOAD`), and keeps the load in the file. Compare two files of the same Mac only.
+
+| Measure | What it is |
+| --- | --- |
+| launch to ready | From the moment macOS started the process to the models being loaded |
+| idle | A window of `IDLE` seconds (30) after 5 to settle, nothing shown and nothing recording: share of a core, wakeups a second, the energy macOS estimates, and memory (`phys_footprint`, Activity Monitor's Memory) |
+| idle after work | The same at the end, after the dictations and the call |
+| key down to recording | `keyDown` until the recorder records |
+| first live word | From the first voice in the clip to the first live word |
+| live word lag | How long after its sound each live word showed up |
+| key up to typed | `keyUp` until the text reaches the typer; real-time factor: that for each second of sound |
+| voices told apart | `VoiceSorting.stretches` on two voices, the first time with loading its models, then warm |
+| call | A call of 146 seconds as the room: memory at its end and at most, stop until the accurate pass is read, stop until the note is done |
+| words wrong | Word error rate of the final text against the text that was said, per clip and for the call |
+
+The clips are made by `say` from invented texts in `tools/native/bench.sh`, at 16 kHz, so another Mac makes the same ones. The models write numbers as digits, so a number word up to fifty counts as its digits; other forms, such as a time, still count as wrong. The rate is for comparing, not for its own sake.
+
+What it cannot see: unseen, the island does not watch the pointer, so the cost of the global mouse monitor is not in the idle numbers. The call side hears silence from a file instead of the Mac's sound.
