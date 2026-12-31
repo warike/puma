@@ -53,13 +53,19 @@ public struct Tools: Sendable {
         return (try? Data(contentsOf: config)) == setting ? codexHome : nil
     }
 
-    /// The Codex home that is signed in, and where its login is: Puma's own first, in the Keychain; then the person's, when
-    /// their own settings find a login and it is the only one, in the Keychain or in a file. With one in each, which may be
-    /// two accounts, one their settings do not look at, or a look that cannot say (`codex login status` says 0 signed in, 1
-    /// not, anything else nothing), Puma cannot tell which the person uses: their home is not used. Nil: neither.
+    /// The Codex home that is signed in, and where its login is: Puma's own first, in the Keychain; then, when it is surely
+    /// signed out, the person's, when their own settings find a login and it is the only one, in the Keychain or in a file.
+    /// With one in each, which may be two accounts, one their settings do not look at, or a look that cannot say (`codex
+    /// login status` says 0 signed in, 1 not, anything else nothing), Puma cannot tell which account is meant: nil.
     func signedInCodexHome() async -> (home: URL, isOwn: Bool, store: String)? {
         guard let codex = path(.chatgpt) else { return nil }
-        if let home = preparedCodexHome(), await look(codex, home, store: "keyring") == 0 { return (home, false, "keyring") }
+        // Puma's own home goes first; only a sure "not signed in" there lets the person's be used.
+        guard let home = preparedCodexHome() else { return nil }
+        switch await look(codex, home, store: "keyring") {
+        case 0: return (home, false, "keyring")
+        case 1: break
+        default: return nil
+        }
         guard FileManager.default.fileExists(atPath: ownCodexHome.path), await look(codex, ownCodexHome, store: nil) == 0 else { return nil }
         let keyring = await look(codex, ownCodexHome, store: "keyring"), file = await look(codex, ownCodexHome, store: "file")
         switch (keyring, file) {

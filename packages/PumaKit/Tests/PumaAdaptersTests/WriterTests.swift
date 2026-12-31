@@ -51,8 +51,9 @@ struct FakeTools {
         case " $* " in *' cli_auth_credentials_store="keyring" '*) store=keyring ;; *' cli_auth_credentials_store="file" '*) store=file ;; esac
         login=auth.json; [ "$store" = keyring ] && login=in
         if [ "$1 $2" = "login status" ]; then
-          # A look that breaks: "breaks-keyring", "breaks-file", or "breaks-plain" for one without -c.
+          # A look that breaks: "breaks-keyring", "breaks-file", "breaks-plain" for one without -c, "breaks-puma" in Puma's home.
           case " $* " in *' -c '*) look=$store ;; *) look=plain ;; esac
+          case "$CODEX_HOME" in *puma-home) look=puma ;; esac
           [ -f "$here/breaks-$look" ] && exit 2
           if [ -f "$CODEX_HOME/$login" ]; then echo "Logged in using ChatGPT"; exit 0; fi; echo "Not logged in"; exit 1
         fi
@@ -153,7 +154,8 @@ struct FakeTools {
 
     @Test(arguments: [(["own-codex"], false, "file"), (["own-codex-keyring"], true, "keyring"), (["own-codex", "own-codex-keyring"], true, nil),
                       ([], false, nil), (["own-codex-keyring"], false, nil),
-                      (["own-codex", "breaks-keyring"], false, nil), (["own-codex", "breaks-plain"], false, nil)] as [([String], Bool, String?)])
+                      (["own-codex", "breaks-keyring"], false, nil), (["own-codex", "breaks-plain"], false, nil),
+                      (["own-codex", "breaks-puma"], false, nil)] as [([String], Bool, String?)])
     func thePerson_sCodexIsUsedOnlyWithTheOneLoginItsSettingsFind(logins: [String], inKeychain: Bool, store: String?) async throws {
         let fake = try FakeTools(signedIn: Set(logins))
         defer { fake.remove() }
