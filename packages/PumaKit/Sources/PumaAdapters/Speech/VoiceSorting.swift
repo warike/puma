@@ -17,19 +17,31 @@ public actor VoiceSorting: VoiceSorter {
 
     public nonisolated func ear() -> any VoiceEar { WindowEar(sorting: self) }
 
-    /// What the models find in one window of sound, without what clustering never reads.
-    func features(of sound: ArraySlice<Int16>) async throws -> DiarizationFeatures {
+    /// What the models find in one window of sound, without what clustering never reads, packed.
+    func features(of sound: ArraySlice<Int16>) async throws -> Data {
         nonisolated(unsafe) let manager = try await loaded()
         let found = try await manager.prepareWindow(audio: Sound.floats(sound))
-        // Kept, they leave out the log-probabilities and the weights of each frame: a fifth of the size.
-        return try PropertyListDecoder().decode(DiarizationFeatures.self, from: Self.keeping.encode(found))
+        // Packed, they leave out the log-probabilities and the weights of each frame of each embedding.
+        return try Self.keeping.encode(found)
     }
 
-    /// The windows of one side, joined and clustered as the whole pass clusters them.
-    func join(_ windows: Windows, of sound: [Int16]) async throws -> [VoiceStretch] {
+    /// The windows each ear heard, one ear after another, joined and clustered as the whole pass clusters them.
+    /// Clustering reads no sound, so none is kept. A part's last windows that run into the next are left out.
+    public func stretches(heard: [HeardVoices]) async throws -> [VoiceStretch] {
         nonisolated(unsafe) let manager = try await loaded()
-        let joined = try DiarizationFeatures.concatenating(windows.features, startTimes: windows.starts)
-        return Self.stretches(try manager.cluster(PreparedDiarization(features: joined, audioSource: Samples(sound: sound))))
+        var features: [DiarizationFeatures] = [], starts: [TimeInterval] = []
+        for (index, part) in heard.enumerated() {
+            guard let ear = part.ear as? WindowEar else { continue }
+            let windows = try await ear.windows(), next = index + 1 < heard.count ? heard[index + 1].at : .infinity
+            for (packed, start) in zip(windows.features, windows.starts) where part.at + start < next {
+                features.append(try PropertyListDecoder().decode(DiarizationFeatures.self, from: packed))
+                starts.append(part.at + start)
+            }
+        }
+        guard !features.isEmpty else { return [] }
+        let joined = try DiarizationFeatures.concatenating(features, startTimes: starts)
+        let seconds = (starts.last ?? 0) + Double(Self.config.samplesPerWindow) / Double(Sound.rate)
+        return Self.stretches(try manager.cluster(PreparedDiarization(features: joined, audioSource: NoSound(seconds: seconds))))
     }
 
     private static let keeping = {
@@ -74,6 +86,15 @@ public actor VoiceSorting: VoiceSorter {
 
 /// The manager only changes while it is made, so the actor may lend it out.
 private struct Lent: Sendable { nonisolated(unsafe) let manager: OfflineDiarizerManager }
+
+/// What clustering is handed in place of sound: it reads none while `zeroVoteReembed` is off, as it is in `config`.
+private struct NoSound: AudioSampleSource {
+    struct Asked: Error {}
+    let seconds: Double
+    var sampleCount: Int { Sound.count(seconds) }
+
+    func copySamples(into destination: UnsafeMutablePointer<Float>, offset: Int, count: Int) throws { throw Asked() }
+}
 
 /// The sound as the models read it, made from the whole numbers it is kept in a piece at a time, so that it is never
 /// all in memory twice.

@@ -3,7 +3,7 @@ import PumaCore
 
 /// Writes down a meeting: starts, keeps the note up to date, stops, and goes on with it when asked.
 @MainActor public final class NotetakerModel {
-    /// An hour of sound is 230 MB, so it is not kept for long.
+    /// How long Resume goes on with the last meeting's words and voices; its sound was never kept.
     private static let timeToResume = Duration.seconds(600)
     private static let secondsUntilDeaf = 8
 

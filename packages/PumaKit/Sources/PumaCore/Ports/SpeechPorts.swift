@@ -56,19 +56,35 @@ public protocol SpeechService: Sendable {
     func reader(for listening: Listening, ear: (any VoiceEar)?, onWords: @escaping @MainActor ([Word]) -> Void) -> any SpeechReader
 }
 
-/// Tells voices apart in a finished recording.
+/// Tells voices apart.
 public protocol VoiceSorter: Sendable {
+    /// In the whole of a sound file.
     func stretches(in sound: [Int16]) async throws -> [VoiceStretch]
     /// One that listens while it records, so that at the end only joining what it heard is left.
     func ear() -> any VoiceEar
+    /// Who speaks when in what the ears heard, one after another: what they found is joined, and no sound is needed.
+    func stretches(heard: [HeardVoices]) async throws -> [VoiceStretch]
 }
 
-/// Tells voices apart in one side of a recording while it records.
+/// Tells voices apart in one side of a recording while it records. It keeps what the models found, not the sound.
 public protocol VoiceEar: Sendable {
     /// The next of the sound, in order, from the start of the recording.
     func hear(_ sound: [Int16])
-    /// Who speaks when in `sound`, which is what it heard. Sound it did not hear all of is told apart from the start.
-    func stretches(in sound: [Int16]) async throws -> [VoiceStretch]
+}
+
+/// What an ear heard, and where in the meeting it began to: after Resume, the second ear begins where the first part
+/// ended.
+public struct HeardVoices: Sendable {
+    public let ear: any VoiceEar
+    /// Seconds.
+    public let at: Double
+
+    public init(ear: any VoiceEar, at: Double) {
+        self.ear = ear
+        self.at = at
+    }
+
+    public func later(by seconds: Double) -> HeardVoices { HeardVoices(ear: ear, at: at + seconds) }
 }
 
 /// The other apps that use sound.

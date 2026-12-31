@@ -71,13 +71,17 @@ func said(_ text: String, from start: Double = 0, by speaker: String? = nil) -> 
     }
 }
 
+/// Hears nothing: the voices of a part, without the sound.
+private struct Ear: VoiceEar { func hear(_ sound: [Int16]) {} }
+
 @Suite struct SittingTests {
     @Test func resumingMovesTheNewWordsBehindTheOld() {
-        let part = { (text: String, seconds: Double) in Sitting.Part(words: said(text), sound: [Int16](repeating: 1, count: Sound.count(seconds))) }
-        let first = Sitting(id: .init(), room: part("One.", 2), call: .init(), seconds: 3)
-        let all = first.followed(by: Sitting(id: first.id, room: part("Two.", 2), call: .init(), seconds: 2))
+        let part = { (text: String) in Sitting.Part(words: said(text), voices: [HeardVoices(ear: Ear(), at: 0)]) }
+        let first = Sitting(id: .init(), room: part("One."), call: .init(), seconds: 3)
+        let all = first.followed(by: Sitting(id: first.id, room: part("Two."), call: .init(), seconds: 2))
         #expect(all.room.words.map(\.start) == [0, 3])
-        #expect(all.room.sound.count == Sound.count(5))
+        #expect(all.room.voices.map(\.at) == [0, 3], "what each ear heard is joined where its part began")
+        #expect(all.call.voices.isEmpty)
         #expect(all.seconds == 5)
     }
 

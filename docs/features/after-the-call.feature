@@ -9,7 +9,8 @@ Feature: After the call
     Then the note shows You and Them at once
     And the speakers come in when they are told apart
     And the voices were told apart while it recorded, ten seconds at a time, so at the end they are only joined
-    And a resumed meeting is told apart again as a whole
+    And a resumed meeting is told apart over both parts, by joining what was heard of the voices in each
+    And no sound is kept for it after the call: only the words, and what was heard of the voices
 
   Scenario: Give the speakers names
     Given the meeting is in the calendar

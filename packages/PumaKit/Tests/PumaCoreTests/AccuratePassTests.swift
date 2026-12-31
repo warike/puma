@@ -12,7 +12,7 @@ private final class ToneReader: StretchReader {
 
     init(_ code: String, _ pushed: Counter) { (self.code, self.pushed) = (code, pushed) }
 
-    func push(_ sound: ArraySlice<Int16>) -> [Word] {
+    func push(_ sound: [Int16]) -> [Word] {
         pushed.count += sound.count
         var out: [Word] = []
         for sample in sound {
@@ -38,10 +38,10 @@ private final class ToneLibrary: AccurateReading {
 
     func stretch(in code: String) -> (any StretchReader)? { ToneReader(code, pushed) }
 
-    func hole(_ sound: ArraySlice<Int16>, not code: String, among chosen: [String]) -> [Word] {
-        holes.append(sound.indices)
+    func hole(_ sound: [Int16], at start: Int, not code: String, among chosen: [String]) -> [Word] {
+        holes.append(start..<start + sound.count)
         guard let other = chosen.first(where: { $0 != code }) else { return [] }
-        return [Word("\(other)-mumble", start: Sound.seconds(sound.startIndex), end: Sound.seconds(sound.endIndex))]
+        return [Word("\(other)-mumble", start: Sound.seconds(start), end: Sound.seconds(start + sound.count))]
     }
 }
 
@@ -61,19 +61,21 @@ private func sound(seconds: Double, mumbles: [Double] = []) -> [Int16] {
 /// Reads it all at the end, as when nothing was read while it recorded.
 private func whole(_ sound: [Int16], _ plan: AccuratePlan) -> (words: [Word], library: ToneLibrary) {
     var pass = AccuratePass(), library = ToneLibrary()
-    return (pass.finish(sound, plan: plan, using: library), library)
+    return (pass.finish(SoundTape(sound), plan: plan, using: library), library)
 }
 
 /// Gives the pass the sound a tenth of a second at a time, with the plan of each moment, and lets it keep up.
 private func rolling(_ sound: [Int16], plans: [(from: Double, plan: AccuratePlan)]) -> (words: [Word], atStop: Int, library: ToneLibrary) {
     var pass = AccuratePass()
     let library = ToneLibrary(), step = Sound.rate / 10
+    var tape = SoundTape()
     for end in stride(from: step, through: sound.count, by: step) {
         let plan = plans.last { Sound.count($0.from) <= end }?.plan ?? plans[0].plan
-        pass.keepUp(Array(sound[..<end]), plan: plan, using: library)
+        tape.append(Array(sound[end - step..<end]))
+        pass.keepUp(tape, plan: plan, using: library)
     }
     let before = library.pushed.count
-    let words = pass.finish(sound, plan: plans[plans.count - 1].plan, using: library)
+    let words = pass.finish(tape, plan: plans[plans.count - 1].plan, using: library)
     return (words, library.pushed.count - before, library)
 }
 
@@ -111,6 +113,17 @@ private func plan(_ changes: [(Double, String)], chosen: [String] = ["en"]) -> A
         let call = sound(seconds: 120), english = plan([(0, "en")]), spanish = plan([(0, "es")])
         let read = rolling(call, plans: [(0, english), (110, spanish)])
         #expect(read.words == whole(call, spanish).words)
+    }
+
+    @Test func aFirstLanguageFoundWrongLateIsReadAgainAsFarBackAsTheSoundIsKept() {
+        // Heard at 390 s: what was read before the sound it still keeps stays as it was read.
+        let call = sound(seconds: 400), english = plan([(0, "en")]), spanish = plan([(0, "es")])
+        let read = rolling(call, plans: [(0, english), (390, spanish)])
+        let edge = Sound.seconds(SoundTape(Array(call[..<Sound.count(390)])).start)
+        let before = whole(Array(call[..<Sound.count(edge + 1)]), english).words.filter { $0.start < edge }
+        let after = whole(Array(call[Sound.count(edge)...]), spanish).words.map { $0.later(by: edge) }
+        #expect(edge > 0)
+        #expect(read.words == before + after)
     }
 
     @Test func holesInAnotherLanguageAreFilledOnceEach() {

@@ -4,7 +4,7 @@ import PumaCore
 
 /// Tells voices apart in one side while it records. Each window of sound goes through the models as soon as it is
 /// whole, at the same steps as the whole pass, so at the end only joining the windows is left. It keeps one window of
-/// sound, and what the models found in each.
+/// sound, and what the models found in each, packed.
 final class WindowEar: VoiceEar {
     private let sounds: AsyncStream<[Int16]>.Continuation
     private let reading: Task<Windows, any Error>
@@ -24,17 +24,17 @@ final class WindowEar: VoiceEar {
 
     func hear(_ sound: [Int16]) { sounds.yield(sound) }
 
-    func stretches(in sound: [Int16]) async throws -> [VoiceStretch] {
+    /// All it heard: once asked, it hears no more.
+    func windows() async throws -> Windows {
         sounds.finish()
-        let windows = try await reading.value
-        guard windows.heard == sound.count else { return try await sorting.stretches(in: sound) }
-        return try await sorting.join(windows, of: sound)
+        return try await reading.value
     }
 }
 
-/// What the models found in each window of one side.
+/// What the models found in each window of one side. Each is kept packed, as `VoiceSorting.features(of:)` gives it:
+/// unpacked, the weight of each frame is an array of its own, 30 kB a window, 230 MB in two hours of a call.
 struct Windows: Sendable {
-    private(set) var features: [DiarizationFeatures] = []
+    private(set) var features: [Data] = []
     private(set) var starts: [TimeInterval] = []
     private(set) var heard = 0
 
