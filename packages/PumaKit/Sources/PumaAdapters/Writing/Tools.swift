@@ -53,28 +53,33 @@ public struct Tools: Sendable {
         return (try? Data(contentsOf: config)) == setting ? codexHome : nil
     }
 
-    /// Where a Codex home keeps its login: Puma's own in the Keychain; the person's in a file when Codex wrote one (its
-    /// `auth.json`, which Puma never opens), else in the Keychain, where Codex keeps it otherwise.
-    func credentialStore(of home: URL) -> String {
-        home != codexHome && FileManager.default.fileExists(atPath: home.appendingPathComponent("auth.json").path) ? "file" : "keyring"
+    /// The Codex home that is signed in, and where its login is: Puma's own first, in the Keychain; then the person's, when
+    /// it has one login only, in the Keychain or in a file. With one in each, which may be two accounts, Puma cannot tell
+    /// which one the person uses, and their home is not used. Nil: neither.
+    func signedInCodexHome() async -> (home: URL, isOwn: Bool, store: String)? {
+        guard let codex = path(.chatgpt) else { return nil }
+        if let home = preparedCodexHome(), await isSignedIn(codex, home, store: "keyring") { return (home, false, "keyring") }
+        guard FileManager.default.fileExists(atPath: ownCodexHome.path) else { return nil }
+        var stores: [String] = []
+        for store in ["keyring", "file"] where await isSignedIn(codex, ownCodexHome, store: store) { stores.append(store) }
+        return stores.count == 1 ? (ownCodexHome, true, stores[0]) : nil
     }
 
-    /// The Codex home that is signed in: Puma's own first, then the person's. Nil: neither.
-    func signedInCodexHome() async -> (home: URL, isOwn: Bool)? {
-        guard let codex = path(.chatgpt) else { return nil }
-        let homes = (preparedCodexHome().map { [($0, false)] } ?? []) + (FileManager.default.fileExists(atPath: ownCodexHome.path) ? [(ownCodexHome, true)] : [])
-        for (home, isOwn) in homes where await ToolRun.output(codex, ["login", "status"], environment(.chatgpt, home: home)).status == 0 {
-            return (home, isOwn)
-        }
-        return nil
+    /// `codex login status` looking only where `store` says, as `codex exec` is then told to.
+    private func isSignedIn(_ codex: String, _ home: URL, store: String) async -> Bool {
+        await ToolRun.output(codex, ["login", "status", "-c", Self.store(store)], environment(.chatgpt, home: home)).status == 0
     }
+
+    /// The setting that tells Codex where its login is.
+    static func store(_ store: String) -> String { "cli_auth_credentials_store=\"\(store)\"" }
 }
 
 /// One run of a command line: what goes in, and its lines as they come out. Nothing here changes after `init`; the
-/// `Process` and its pipes guard themselves with their own `lock`.
+/// `Process` and its pipes guard themselves with their own `lock`, and `Ending` with its own.
 final class ToolRun: @unchecked Sendable {
     private let process = Process()
     private let input = Pipe(), output = Pipe()
+    private let ending = Ending()
 
     /// `errorsToo`: what it writes to standard error comes with its lines.
     init(_ path: String, _ arguments: [String], environment: [String: String], errorsToo: Bool = false) {
@@ -85,6 +90,7 @@ final class ToolRun: @unchecked Sendable {
         process.standardInput = input
         process.standardOutput = output
         process.standardError = errorsToo ? output : FileHandle.nullDevice
+        process.terminationHandler = { [ending] in ending.end($0.terminationStatus) }
     }
 
     /// A command line that stops before it read all it was given must not take Puma with it.
@@ -97,7 +103,10 @@ final class ToolRun: @unchecked Sendable {
             try? output.fileHandleForWriting.close()
             try? input.fileHandleForReading.close()
         }
-        try process.run()
+        do { try process.run() } catch {
+            ending.end(-1)
+            throw error
+        }
     }
 
     var lines: AsyncLineSequence<FileHandle.AsyncBytes> { output.fileHandleForReading.bytes.lines }
@@ -113,14 +122,8 @@ final class ToolRun: @unchecked Sendable {
 
     func stop() { if process.isRunning { process.terminate() } }
 
-    func exitStatus() async -> Int32 {
-        await withCheckedContinuation { done in
-            DispatchQueue.global().async { [process] in
-                process.waitUntilExit()
-                done.resume(returning: process.terminationStatus)
-            }
-        }
-    }
+    /// Told by the process when it ends: no thread waits for it.
+    func exitStatus() async -> Int32 { await withCheckedContinuation { ending.wait($0) } }
 
     /// Runs it to the end, for at most `patience` seconds. A command line that cannot start says so with -1.
     static func output(_ path: String, _ arguments: [String], _ environment: [String: String], patience: Double = 20) async -> (status: Int32, text: String) {
@@ -133,6 +136,30 @@ final class ToolRun: @unchecked Sendable {
             do { for try await line in run.lines { text += line + "\n" } } catch { return (-1, text) }
             return (await run.exitStatus(), text)
         } onCancel: { run.stop() }
+    }
+}
+
+/// How a run ended, once it did, and who waits for it. `lock` guards both.
+private final class Ending: @unchecked Sendable {
+    private let lock = NSLock()
+    private var status: Int32?
+    private var waiting: [CheckedContinuation<Int32, Never>] = []
+
+    func end(_ status: Int32) {
+        let waiting = lock.withLock {
+            self.status = self.status ?? status
+            defer { self.waiting = [] }
+            return self.waiting
+        }
+        for one in waiting { one.resume(returning: status) }
+    }
+
+    func wait(_ one: CheckedContinuation<Int32, Never>) {
+        let status: Int32? = lock.withLock {
+            if self.status == nil { waiting.append(one) }
+            return self.status
+        }
+        if let status { one.resume(returning: status) }
     }
 }
 

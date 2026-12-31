@@ -45,8 +45,13 @@ struct FakeTools {
     private static let codex = #"""
         #!/bin/bash
         here="$(cd "$(dirname "$0")" && pwd)"; mode="$(cat "$here/mode")"
+        # A login in the Keychain stands here as the file "in"; one in a file is auth.json. Where Codex looks: what -c says, else
+        # its settings, else a file.
+        store=file; [ -f "$CODEX_HOME/config.toml" ] && grep -q 'cli_auth_credentials_store = "keyring"' "$CODEX_HOME/config.toml" && store=keyring
+        case " $* " in *' cli_auth_credentials_store="keyring" '*) store=keyring ;; *' cli_auth_credentials_store="file" '*) store=file ;; esac
+        login=auth.json; [ "$store" = keyring ] && login=in
         if [ "$1 $2" = "login status" ]; then
-          if [ -f "$CODEX_HOME/in" ]; then echo "Logged in using ChatGPT"; exit 0; fi; echo "Not logged in"; exit 1
+          if [ -f "$CODEX_HOME/$login" ]; then echo "Logged in using ChatGPT"; exit 0; fi; echo "Not logged in"; exit 1
         fi
         if [ "$1 $2" = "login --device-auth" ]; then
           [ "$mode" = offline ] && { echo "Error: failed to request device code: error sending request" >&2; exit 1; }
@@ -57,15 +62,14 @@ struct FakeTools {
           echo $'   \e[94mK7QM-4DXF\e[0m'
           sleep 0.3
           [ "$mode" = expired ] && { echo "Error: This device code has expired."; exit 1; }
-          touch "$CODEX_HOME/in"; echo "Successfully logged in"; exit 0
+          touch "$CODEX_HOME/$login"; echo "Successfully logged in"; exit 0
         fi
         printf '%s\n' "$@" > "$here/args.txt"; echo "$CODEX_HOME" > "$here/home.txt"
         [ "$mode" = early ] && exit 1
         cat > "$here/stdin.txt"
         echo '{"type":"thread.started","thread_id":"t1"}'
-        # Without its settings, Codex looks for a login file only: each home must be told where it keeps its own.
-        want=keyring; [ -f "$CODEX_HOME/auth.json" ] && want=file
-        case " $* " in *" cli_auth_credentials_store=\"$want\" "*) ;; *) mode=signedout ;; esac
+        # Without its settings, Codex looks only where -c says: each home must be told where its login is.
+        [ -f "$CODEX_HOME/$login" ] || mode=signedout
         case "$mode" in
           ok) echo '{"type":"item.updated","item":{"id":"i1","type":"agent_message","text":"# Harbour plan"}}'
               echo '{"type":"item.completed","item":{"id":"i1","type":"agent_message","text":"# Harbour plan\nThe lighthouse, the orchard and the ferry."}}'
@@ -87,7 +91,8 @@ struct FakeTools {
         for home in ["puma-home", "own-home"] { try FileManager.default.createDirectory(at: folder.appendingPathComponent(home), withIntermediateDirectories: true) }
         try set(mode)
         if signedIn.contains("claude") { try Data().write(to: folder.appendingPathComponent("claude-in")) }
-        if signedIn.contains("own-codex") { for name in ["in", "auth.json"] { try Data().write(to: folder.appendingPathComponent("own-home/\(name)")) } }
+        if signedIn.contains("own-codex") { try Data().write(to: folder.appendingPathComponent("own-home/auth.json")) }
+        if signedIn.contains("own-codex-keyring") { try Data().write(to: folder.appendingPathComponent("own-home/in")) }
         if signedIn.contains("puma-codex") { try Data().write(to: folder.appendingPathComponent("puma-home/in")) }
     }
 
@@ -143,16 +148,14 @@ struct FakeTools {
         #expect(fake.read("args.txt").contains(#"cli_auth_credentials_store="keyring""#))
     }
 
-    @Test func thePerson_sCodexIsToldToLookWhereItsLoginIs() throws {
-        let fake = try FakeTools()
+    @Test(arguments: [(["own-codex"], "file"), (["own-codex-keyring"], "keyring"), (["own-codex", "own-codex-keyring"], nil), ([], nil)] as [([String], String?)])
+    func thePerson_sCodexIsUsedOnlyWithTheOneLoginItHas(logins: [String], store: String?) async throws {
+        let fake = try FakeTools(signedIn: Set(logins))
         defer { fake.remove() }
-        let own = fake.folder.appendingPathComponent("own-home")
-        // Codex keeps a login in a file only as auth.json; signed in without one, it is in the Keychain. Puma reads neither.
-        try Data("cli_auth_credentials_store = \"file\"\n".utf8).write(to: own.appendingPathComponent("config.toml"))
-        #expect(fake.tools.credentialStore(of: own) == "keyring")
-        try Data().write(to: own.appendingPathComponent("auth.json"))
-        #expect(fake.tools.credentialStore(of: own) == "file")
-        #expect(fake.tools.credentialStore(of: fake.folder.appendingPathComponent("puma-home")) == "keyring")
+        // Two logins, in the Keychain and in a file, may be two accounts: Puma cannot tell which one the person uses.
+        let found = await fake.tools.signedInCodexHome()
+        #expect(found?.store == store)
+        #expect(found.map(\.isOwn) ?? true)
     }
 
     @Test(arguments: [
