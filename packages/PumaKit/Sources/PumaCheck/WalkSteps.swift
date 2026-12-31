@@ -228,13 +228,12 @@ extension Walk {
         await pause(0.6)
         picture("30-notetaker", .library)
         await insights("35-insights", alsoCounting: true)
-        app.library.page = .home
         app.preferences.theme = .dark
+        await insights("35-insights-dark")
+        app.library.page = .home
         await pause(0.6)
         picture("31-home-dark", .library)
         linesUpWithTheWindowButtons(.library)
-        await insights("35-insights-dark")
-        app.library.page = .home
         app.library.settings = .general
         // Caught on the way: the page still dimming and Settings still rising.
         await pause(0.08)
