@@ -100,7 +100,8 @@ final class ToolRun: @unchecked Sendable {
         process.standardInput = input
         process.standardOutput = output
         process.standardError = errorsToo ? output : FileHandle.nullDevice
-        process.terminationHandler = { [ending] in ending.end($0.terminationStatus) }
+        // Stopped by a signal is not an answer: -1, never a code a command line could have said.
+        process.terminationHandler = { [ending] in ending.end($0.terminationReason == .exit ? $0.terminationStatus : -1) }
     }
 
     /// A command line that stops before it read all it was given must not take Puma with it.

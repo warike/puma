@@ -55,6 +55,7 @@ struct FakeTools {
           case " $* " in *' -c '*) look=$store ;; *) look=plain ;; esac
           case "$CODEX_HOME" in *puma-home) look=puma ;; esac
           [ -f "$here/breaks-$look" ] && exit 2
+          [ -f "$here/hangs-up-$look" ] && kill -HUP $$
           if [ -f "$CODEX_HOME/$login" ]; then echo "Logged in using ChatGPT"; exit 0; fi; echo "Not logged in"; exit 1
         fi
         if [ "$1 $2" = "login --device-auth" ]; then
@@ -155,12 +156,12 @@ struct FakeTools {
     @Test(arguments: [(["own-codex"], false, "file"), (["own-codex-keyring"], true, "keyring"), (["own-codex", "own-codex-keyring"], true, nil),
                       ([], false, nil), (["own-codex-keyring"], false, nil),
                       (["own-codex", "breaks-keyring"], false, nil), (["own-codex", "breaks-plain"], false, nil),
-                      (["own-codex", "breaks-puma"], false, nil)] as [([String], Bool, String?)])
+                      (["own-codex", "breaks-puma"], false, nil), (["own-codex", "hangs-up-puma"], false, nil)] as [([String], Bool, String?)])
     func thePerson_sCodexIsUsedOnlyWithTheOneLoginItsSettingsFind(logins: [String], inKeychain: Bool, store: String?) async throws {
         let fake = try FakeTools(signedIn: Set(logins))
         defer { fake.remove() }
         // A look that cannot say is not a "no": that home is not used.
-        for broken in logins where broken.hasPrefix("breaks-") { try Data().write(to: fake.folder.appendingPathComponent(broken)) }
+        for broken in logins where broken.hasPrefix("breaks-") || broken.hasPrefix("hangs-up-") { try Data().write(to: fake.folder.appendingPathComponent(broken)) }
         if inKeychain {
             try Data("cli_auth_credentials_store = \"keyring\"\n".utf8).write(to: fake.folder.appendingPathComponent("own-home/config.toml"))
         }
