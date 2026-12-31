@@ -11,7 +11,7 @@ import Testing
         case home, notetaker, pointedNote, emptyNotetaker, noAccount, writtenNote, noteWithoutSummary, chosenWriter, recording, finishing
         case sideChoices, notchChoices, sideDictating, notchDictating, sideNoting, notchNoting, call, meetingSoon, stopped, keep, language
         case summaries, claudeWaiting, wrongCode, chatgptWaiting, toolMissing, noNetwork, connected
-        case opening, tookTooLong, codeExpired, refused, signedOut, notChosen, macOff
+        case opening, tookTooLong, codeExpired, refused, signedOut, notChosen, macOff, macOffNote
     }
 
     /// Found, never pressed, and why.
@@ -34,7 +34,8 @@ import Testing
         Clipboard.board = NSPasteboard(name: .init("puma-tests"))
         // How to get to each button: the ones to press before it. A button is pressed once in every place where it can do
         // something else: the first time it is found, again where the table has a line for that place, or where it is turned
-        // off. Pressed again for every way to reach it, each place would walk through the whole app.
+        // off. Pressed again for every way to reach it, each place would walk through the whole app. So a state that shows
+        // only behind a button pressed already, like the picker of writers while This Mac cannot write, is a place of its own.
         var ways: [[Button]] = [[]], here: Set<Button> = []
         while !ways.isEmpty {
             let way = ways.removeFirst(), stage = await Stage(place)
@@ -64,6 +65,12 @@ import Testing
         let stage = await Stage(.writtenNote), shared = stage.shared
         #expect(stage.isOn(Button(name: "Share", number: 0)))
         #expect(["Weekly design call", "Sam: send it", "Send the pricing page to Anna."].allSatisfy(shared.contains))
+    }
+
+    /// The windows are set in the app's own typefaces, as in the app; without them each text logs that its weight is missing.
+    @Test func theTypefacesAreThere() async {
+        _ = await Bench()
+        #expect(["Figtree", "EB Garamond"].allSatisfy { NSFont(name: $0, size: 12) != nil })
     }
 
     /// Quit, Hide and the like belong to macOS. The rest is Puma's.
@@ -103,7 +110,7 @@ struct Button: Hashable {
 
     init(_ place: ButtonTests.Place) async {
         self.place = place
-        bench = await Bench(notes: place == .emptyNotetaker ? [] : Self.notes, writing: ScriptedWriting(ready: place == .macOff ? [] : [.mac]))
+        bench = await Bench(notes: place == .emptyNotetaker ? [] : Self.notes, writing: ScriptedWriting(ready: [.macOff, .macOffNote].contains(place) ? [] : [.mac]))
         shell = AppShell(app: bench.app, isUnseen: true, laysMenusOpen: true)
         // SwiftUI names its buttons only while an app that reads the screen asks for it.
         _ = NSApplication.shared.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: true as NSNumber, with: "AXEnhancedUserInterface" as NSString)
@@ -135,9 +142,10 @@ struct Button: Hashable {
         case .noAccount:
             bench.calendar.show([], hasAccount: false)
             app.openLibrary(page: .notetaker)
-        case .writtenNote, .noteWithoutSummary, .chosenWriter:
+        case .writtenNote, .noteWithoutSummary, .chosenWriter, .macOffNote:
             if place == .chosenWriter { app.choose(.mac) }
-            if let note = app.notes.saved.first(where: { $0.kind == .notetaker && ($0.summary == nil) == (place == .noteWithoutSummary) }) { app.open(note) }
+            let isBare = [.noteWithoutSummary, .macOffNote].contains(place)
+            if let note = app.notes.saved.first(where: { $0.kind == .notetaker && ($0.summary == nil) == isBare }) { app.open(note) }
             app.meeting.tab = place == .writtenNote ? .transcript : .summary
         case .recording:
             app.notetaker.begin()
