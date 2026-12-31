@@ -15,7 +15,6 @@ import PumaStartup
 // PumaCheck call out.json room.wav call.wav|- 3 [x4] a.wav…   a call, three times, after dictating a.wav…; - : the Mac is
 //                                          silent; x4: played four times as fast
 // PumaCheck bench out.json 30 long.wav two.wav a.wav b.wav…   measures the real app, unseen, once; see docs/bench.md
-Startup.startAsOpened()
 let arguments = Array(CommandLine.arguments.dropFirst())
 let command = arguments.first ?? "", rest = Array(arguments.dropFirst())
 setvbuf(stdout, nil, _IOLBF, 0)
