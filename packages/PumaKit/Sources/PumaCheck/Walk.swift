@@ -46,7 +46,7 @@ import PumaUI
             speech: SpeechEngine(models: Startup.models), sounds: sounds, sorter: VoiceSorting(models: Startup.models.appendingPathComponent("speakers")),
             writing: ScriptedWriting(summary: Self.summary, pause: .seconds(0.6)), store: NoteFolder(out.appendingPathComponent("notes-\(UUID().uuidString)")),
             calendar: calendar, calls: ScriptedCalls(), typer: CursorTyper(board: board, canType: { false }), keys: keys, access: OpenAccess(),
-            signIn: signIn)
+            signIn: signIn, meaning: MacMeaning())
         app = AppModel(services: services, preferences: preferences)
         shell = AppShell(app: app, isUnseen: true)
     }

@@ -93,7 +93,7 @@ import Testing
         bench.app.libraryTalk.ask("What did I promise?")
         #expect(await bench.settle { bench.app.libraryTalk.answer.contains("Anna") })
         #expect(bench.writing.tasks.last?.writer == .chatgpt)
-        #expect(bench.writing.tasks.last?.task == WritingTask.answer(to: "What did I promise?", from: Material.allMeetings(bench.app.notes.saved)))
+        #expect(bench.writing.tasks.last?.task == WritingTask.answer(to: "What did I promise?", from: Material.allMeetings(bench.app.notes.saved, question: "What did I promise?")))
     }
 
     @Test func aWriterThatFailsSaysWhyAndTheNoteStays() async {

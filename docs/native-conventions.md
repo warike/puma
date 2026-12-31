@@ -12,6 +12,7 @@
 | `PumaAdapters/Speech/` | Foundation, PumaCore, CTinyASR, FluidAudio |
 | `PumaAdapters/Sound/` | Foundation, PumaCore, AVFoundation, CoreAudio |
 | `PumaAdapters/Writing/` | Foundation, PumaCore, FoundationModels |
+| `PumaAdapters/Meaning/` | Foundation, PumaCore, NaturalLanguage |
 | `PumaAdapters/Mac/` | Foundation, PumaCore, AppKit, AVFoundation, Carbon.HIToolbox, EventKit |
 | `PumaMocks/` | Foundation, PumaCore |
 | `PumaUI/Theme/` | SwiftUI, AppKit |

@@ -43,7 +43,7 @@ import PumaUI
         UserDefaults.standard.removePersistentDomain(forName: suite)
         let preferences = Preferences(store: UserDefaults(suiteName: suite) ?? .standard, name: "Sam Rivera")
         app = AppModel(services: Services(speech: SpeechEngine(models: Startup.models), sounds: sounds, sorter: sorter, writing: ScriptedWriting(), store: NoteFolder(notes),
-                                          calendar: ScriptedCalendar(), calls: AppSounds(), typer: typer, keys: keys, access: OpenAccess(), signIn: ScriptedSignIn()),
+                                          calendar: ScriptedCalendar(), calls: AppSounds(), typer: typer, keys: keys, access: OpenAccess(), signIn: ScriptedSignIn(), meaning: ScriptedMeaning()),
                        preferences: preferences)
         shell = AppShell(app: app, isUnseen: true)
     }

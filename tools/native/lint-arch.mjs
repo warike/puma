@@ -27,6 +27,7 @@ export const LAYERS = [
   { path: `${KIT}/PumaAdapters/Speech/`, allow: [...PURE, 'CTinyASR', 'FluidAudio'] },
   { path: `${KIT}/PumaAdapters/Sound/`, allow: [...PURE, 'AVFoundation', 'CoreAudio'] },
   { path: `${KIT}/PumaAdapters/Writing/`, allow: [...PURE, 'FoundationModels'] },
+  { path: `${KIT}/PumaAdapters/Meaning/`, allow: [...PURE, 'NaturalLanguage'] },
   { path: `${KIT}/PumaAdapters/Mac/`, allow: [...PURE, 'AppKit', 'AVFoundation', 'Carbon.HIToolbox', 'EventKit'] },
   { path: `${KIT}/PumaMocks/`, allow: PURE },
   { path: `${KIT}/PumaUI/Theme/`, allow: ['SwiftUI', 'AppKit'] },

@@ -6,6 +6,17 @@ Feature: The main window
     When the person opens the search and closes it with its cross or Escape
     Then every meeting is listed again
 
+  Scenario: Ask about all meetings
+    Given a writer was chosen
+    When the person asks a question on Notetaker
+    Then the writer gets every meeting with its summary, or the start of its words, when they all fit
+    And when they do not, a line with the title and date of every meeting, so it can count them
+    And the 15 meetings that best match the words of the question, each with its summary and its two best passages, each passage with the one next to it
+    And a word counts by its first five letters, without case or accents, so "invoices" finds "invoicing"
+    And a detail said only in a transcript is found
+    And when the question is in another language than a meeting, five of the 15 are the nearest in meaning, found on this Mac
+    And the search never holds up the window
+
   Scenario: In the Dock
     Given Puma runs
     Then its icon is in the Dock

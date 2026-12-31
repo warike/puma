@@ -20,7 +20,7 @@ Feature: After the call
     Given Claude or ChatGPT was chosen
     Then each new meeting is summarised when it ends
     And its words, title, guests and typed notes go to Anthropic through Claude Code, or to OpenAI through Codex
-    And a question about all meetings sends their summaries, or the start of their words, and says how many do not fit
+    And a question about all meetings sends what Ask about all meetings says, and nothing more
 
   Scenario: A summary that cannot be written
     When the writer is signed out, has no network, stops halfway, writes nothing, or takes more than ten minutes

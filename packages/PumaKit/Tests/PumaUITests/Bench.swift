@@ -17,7 +17,8 @@ import PumaMocks
 
     init(speech: ScriptedSpeech = ScriptedSpeech("Move the design review to Thursday at three and tell Anna."), voices: [VoiceStretch] = [], notes: [Note] = [],
          canType: Bool = true, microphone: Permission = .granted, calls: [AppSound] = [], writing: ScriptedWriting = ScriptedWriting(),
-         signIn: ScriptedSignIn = ScriptedSignIn(logins: [.claude: .signedIn(Account(plan: "Claude Pro", isOwnLogin: true))])) async {
+         signIn: ScriptedSignIn = ScriptedSignIn(logins: [.claude: .signedIn(Account(plan: "Claude Pro", isOwnLogin: true))]),
+         meaning: ScriptedMeaning = ScriptedMeaning()) async {
         store = MemoryNotes(notes)
         typer = PaperTyper(canType: canType)
         access = OpenAccess(microphone: microphone)
@@ -26,7 +27,7 @@ import PumaMocks
         let suite = "tech.warike.puma.tests.\(UUID().uuidString)", defaults = UserDefaults(suiteName: suite) ?? .standard
         defaults.removePersistentDomain(forName: suite)
         let services = Services(speech: speech, sounds: sounds, sorter: ScriptedVoices(voices), writing: writing, store: store, calendar: calendar,
-                                calls: ScriptedCalls(calls), typer: typer, keys: keys, access: access, signIn: signIn)
+                                calls: ScriptedCalls(calls), typer: typer, keys: keys, access: access, signIn: signIn, meaning: meaning)
         app = AppModel(services: services, preferences: Preferences(store: defaults, name: "Sam Rivera"))
         app.start()
         await app.recorder.load()

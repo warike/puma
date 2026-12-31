@@ -15,10 +15,11 @@ import PumaCore
     let keys: any ShortcutKeys
     let access: any MacAccess
     let signIn: any SignInTool
+    let meaning: any MeaningService
 
     public init(speech: any SpeechService, sounds: any SoundSources, sorter: any VoiceSorter, writing: any WritingService, store: any NoteStore,
                 calendar: any CalendarSource, calls: any CallSensor, typer: any TextTyper, keys: any ShortcutKeys, access: any MacAccess,
-                signIn: any SignInTool) {
+                signIn: any SignInTool, meaning: any MeaningService) {
         self.speech = speech
         self.sounds = sounds
         self.sorter = sorter
@@ -30,6 +31,7 @@ import PumaCore
         self.keys = keys
         self.access = access
         self.signIn = signIn
+        self.meaning = meaning
     }
 }
 
@@ -79,8 +81,9 @@ import PumaCore
         dictation = DictationModel(recorder: recorder, notes: notes, island: island, notices: notices, preferences: preferences, typer: services.typer, keys: services.keys)
         notetaker = NotetakerModel(recorder: recorder, notes: notes, meeting: meeting, after: after, agenda: agenda, island: island, windows: windows,
                                    notices: notices, preferences: preferences, calls: services.calls)
-        meetingTalk = TalkModel(service: services.writing, preferences: preferences) { meeting.material }
-        libraryTalk = TalkModel(service: services.writing, preferences: preferences) { Material.allMeetings(notes.saved) }
+        meetingTalk = TalkModel(service: services.writing, preferences: preferences) { _ in meeting.material }
+        let everything = MeetingsMaterial(notes: notes, meaning: services.meaning)
+        libraryTalk = TalkModel(service: services.writing, preferences: preferences) { await everything($0) }
         connections = ConnectionsModel(tool: services.signIn, preferences: preferences, access: services.access)
         connections.onConnect = { [weak self] in self?.connected($0) }
         connections.onDisconnect = { [weak self] in if self?.preferences.writer == $0.writer { self?.choose(nil) } }

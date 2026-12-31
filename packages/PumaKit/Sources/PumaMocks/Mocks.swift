@@ -258,3 +258,10 @@ public final class OpenAccess: MacAccess {
     public func open(_ pane: SettingsPane) { panes.append(pane) }
     public func open(_ url: URL) { links.append(url) }
 }
+
+/// Says how near each text is as it is told, whatever the question.
+public struct ScriptedMeaning: MeaningService {
+    private let closeness: [UUID: Double]
+    public init(_ closeness: [UUID: Double] = [:]) { self.closeness = closeness }
+    public func closeness(of question: String, to texts: [UUID: String]) async -> [UUID: Double] { closeness.filter { texts[$0.key] != nil } }
+}
