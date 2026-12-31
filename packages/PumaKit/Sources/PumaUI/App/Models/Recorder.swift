@@ -13,12 +13,14 @@ import PumaCore
         public let heard: [Side: Heard]
         /// The words as they were heard live, should the accurate pass come back empty.
         public let live: [Side: [Word]]
+        /// What heard the voices of each side of a meeting while it recorded.
+        public let ears: [Side: any VoiceEar]
 
         /// The side with the most words tells the language and the length.
         public var main: Heard? { heard.values.max { $0.words.count < $1.words.count } }
     }
 
-    private struct Track { let side: Side, source: any SoundSource, reader: any SpeechReader }
+    private struct Track { let side: Side, source: any SoundSource, reader: any SpeechReader, ear: (any VoiceEar)? }
 
     /// Each state carries what only it has, so a recording without tracks, or tracks while idle, cannot be.
     private enum State {
@@ -45,13 +47,16 @@ import PumaCore
     @ObservationIgnored private var sounding: Set<Side> = []
 
     private let speech: any SpeechService
+    private let sorter: any VoiceSorter
     private let sounds: any SoundSources
     private let access: any MacAccess
     private let preferences: Preferences
     private let notices: Notices
 
-    public init(speech: any SpeechService, sounds: any SoundSources, access: any MacAccess, preferences: Preferences, notices: Notices) {
+    public init(speech: any SpeechService, sorter: any VoiceSorter, sounds: any SoundSources, access: any MacAccess, preferences: Preferences,
+                notices: Notices) {
         self.speech = speech
+        self.sorter = sorter
         self.sounds = sounds
         self.access = access
         self.preferences = preferences
@@ -89,7 +94,7 @@ import PumaCore
         var trouble: String?, tracks: [Track] = []
         reset(began)
         for side in kind == .noting && preferences.hearsMac ? Side.allCases : [.room] {
-            do { tracks.append(try open(side, began, onLost)) } catch {
+            do { tracks.append(try open(side, kind, began, onLost)) } catch {
                 // Without the microphone there is nothing to do; without the call the room is still worth writing down.
                 trouble = error.localizedDescription
                 if side == .room { break }
@@ -134,16 +139,18 @@ import PumaCore
         heardAt = .distantPast
     }
 
-    private func open(_ side: Side, _ began: Date, _ onLost: @escaping @MainActor () -> Void) throws -> Track {
+    private func open(_ side: Side, _ kind: Kind, _ began: Date, _ onLost: @escaping @MainActor () -> Void) throws -> Track {
         let source = try sounds.source(for: side, microphone: preferences.microphone)
         let listening = Listening(languages: preferences.languages, last: preferences.lastLanguage, began: began)
-        let reader = speech.reader(for: listening) { [weak self] words in if self?.startedAt == began { self?.live[side] = words } }
+        // Who speaks matters in a meeting only.
+        let ear = kind == .noting ? sorter.ear() : nil
+        let reader = speech.reader(for: listening, ear: ear) { [weak self] words in if self?.startedAt == began { self?.live[side] = words } }
         try source.start(onSound: { [weak self] chunk, heardAt in
             reader.push(chunk, heardAt: heardAt)
             let level = Sound.loudness(chunk)
             Task { @MainActor in self?.hear(level, on: side) }
         }, onLost: onLost)
-        return Track(side: side, source: source, reader: reader)
+        return Track(side: side, source: source, reader: reader, ear: ear)
     }
 
     private func hear(_ level: Float, on side: Side) {
@@ -173,7 +180,7 @@ import PumaCore
             var heard: [Side: Heard] = [:]
             for track in tracks { heard[track.side] = await track.reader.finish() }
             state = .ready
-            then(Recording(heard: heard, live: live))
+            then(Recording(heard: heard, live: live, ears: tracks.reduce(into: [:]) { $0[$1.side] = $1.ear }))
         })
     }
 

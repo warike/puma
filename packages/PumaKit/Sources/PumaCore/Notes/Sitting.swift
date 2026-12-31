@@ -6,16 +6,20 @@ public struct Sitting: Sendable {
     public struct Part: Sendable {
         public var words: [Word]
         public var sound: [Int16]
+        /// What heard the voices while it recorded; nil when there is more sound than it heard.
+        public let voices: (any VoiceEar)?
 
-        public init(words: [Word] = [], sound: [Int16] = []) {
+        public init(words: [Word] = [], sound: [Int16] = [], voices: (any VoiceEar)? = nil) {
             self.words = words
             self.sound = sound
+            self.voices = voices
         }
 
         /// Sound without words tells nothing about who spoke.
-        public init(_ heard: Heard?) {
+        public init(_ heard: Heard?, voices: (any VoiceEar)? = nil) {
             words = heard?.words ?? []
             sound = words.isEmpty ? [] : heard?.sound ?? []
+            self.voices = voices
         }
 
         fileprivate func followed(by next: Part, after seconds: Double) -> Part {

@@ -31,16 +31,34 @@ struct Sorted: Codable {
     let speakers: Int
 }
 
-/// A long call written down, with the voices told apart.
+/// A call written down, with the voices told apart.
 struct Called: Codable {
     let seconds: Double
+    /// How many times faster than real sound the files were played.
+    let speed: Double
+    /// Megabytes: at the stop, at most while it records, at most after the stop, and at most of both.
     let footprintAtEndMB: Double
+    let footprintPeakRecordingMB: Double
+    let footprintPeakAfterStopMB: Double
     let footprintPeakMB: Double
     /// Stop until the accurate pass is done, and that for each second of sound.
     let stopToRead: Double
     let readRealTime: Double
-    /// Stop until the note is done: read, voices told apart, written.
+    /// Stop until the note shows its words, and until its speakers are in.
     let stopToNote: Double
+    let stopToSpeakers: Double
+    /// Seconds on a core in each minute of the call's sound.
+    let cpuPerMinute: [Double]
+    /// Share of a core over the last five minutes of the call, or all of it when it is shorter.
+    let cpuPercentLate: Double
+    /// How long after its sound was played each live word showed up: on average, at worst, and on average in the
+    /// last five minutes.
+    let liveLagMean: Double?
+    let liveLagMax: Double?
+    let liveLagLateMean: Double?
+    let liveWords: Int
+    /// The note as it first showed, and with its speakers.
+    let textAtNote: String
     let text: String
 }
 
@@ -66,9 +84,8 @@ extension Benchmark {
         keys.actions?.dictateUp()
         _ = await wait(120, every: 0.002, meanwhile: { peak = max(peak, Usage.footprint()) }) { typer.typed.count > count }
         let typed = typer.typed.count > count ? typer.typed[count] : (text: "", at: up), finish = (typed.at - up).seconds
-        let mean = lags.isEmpty ? nil : lags.reduce(0, +) / Double(lags.count)
         print(String(format: "  %@: first live word %.2f s after the voice, typed %.2f s after the key", clip.name, firstWord ?? -1, finish))
-        return Dictated(clip: clip.name, seconds: clip.seconds, keyToRecording: (recording - down).seconds, firstLiveWord: firstWord, liveLagMean: mean,
+        return Dictated(clip: clip.name, seconds: clip.seconds, keyToRecording: (recording - down).seconds, firstLiveWord: firstWord, liveLagMean: Self.mean(lags),
                         liveLagMax: lags.max(), liveWords: seen, keyUpToTyped: finish, finalRealTime: finish / clip.seconds, footprintPeakMB: peak,
                         language: app.notes.saved.first?.lang ?? "", text: typed.text)
     }
@@ -85,31 +102,75 @@ extension Benchmark {
                       speakers: Set(stretches.map(\.id)).count)
     }
 
-    /// `call`: what the Mac plays meanwhile; nil: silence.
+    /// `call`: what the Mac plays meanwhile; nil: silence. The files play `sounds.speed` times as fast as real sound.
     func take(_ clip: Clip, call: URL? = nil) async -> Called {
         _ = await wait(30) { app.recorder.mode == .idle }
         sounds.files = [.room: clip.url]
         sounds.files[.call] = call
         app.notetaker.begin()
-        var peak = 0.0
-        let began = clock.now
-        _ = await wait(clip.seconds + 30, every: 0.25, meanwhile: { peak = max(peak, Usage.footprint()) }) { clock.now >= began + .seconds(clip.seconds + 1) }
-        let atEnd = Usage.footprint(), stop = clock.now
+        let speed = sounds.speed, late = max(0, clip.seconds - 300), began = clock.now
+        var recording = Recording(cpu: Usage.now().cpu)
+        _ = await wait(clip.seconds / speed + 30, every: 0.25, meanwhile: {
+            recording.look(at: (clock.now - began).seconds, speed: speed, late: late, live: app.recorder.live)
+        }, until: { (clock.now - began).seconds * speed >= clip.seconds + 1 })
+        let atEnd = Usage.now(), stop = clock.now
         app.notetaker.stop()
-        let read = await wait(600, every: 0.01, meanwhile: { peak = max(peak, Usage.footprint()) }) { app.recorder.mode == .idle } ?? stop
-        let done = await wait(600, every: 0.01, meanwhile: { peak = max(peak, Usage.footprint()) }) {
-            app.meeting.phase == .done && app.meeting.step == nil
-        } ?? read
-        let note = app.notes.saved.first { $0.kind == .notetaker }
-        print(String(format: "  call of %.0f s read in %.2f s, note done in %.2f s, %.0f MB at the end", clip.seconds, (read - stop).seconds, (done - stop).seconds, atEnd))
-        return Called(seconds: clip.seconds, footprintAtEndMB: atEnd, footprintPeakMB: max(peak, atEnd), stopToRead: (read - stop).seconds,
-                      readRealTime: (read - stop).seconds / clip.seconds, stopToNote: (done - stop).seconds, text: note?.text ?? "")
+        var after = 0.0
+        let measure = { after = max(after, Usage.footprint()) }
+        let read = await wait(3_600, every: 0.01, meanwhile: measure) { app.recorder.mode == .idle } ?? stop
+        let note = await wait(3_600, every: 0.01, meanwhile: measure) { app.meeting.phase == .done } ?? read
+        let textAtNote = app.meeting.note.text
+        let speakers = await wait(3_600, every: 0.01, meanwhile: measure) { app.meeting.phase == .done && app.meeting.step == nil } ?? note
+        let text = app.notes.saved.first { $0.kind == .notetaker }?.text ?? ""
+        let cpuLate = recording.lateCPU.map { (atEnd.cpu - $0.cpu) / (stop - $0.at).seconds * 100 } ?? 0
+        let lags = recording.lags.map(\.lag), lateLags = recording.lags.filter { $0.at >= late }.map(\.lag)
+        print(String(format: "  call of %.0f s played %gx: read in %.2f s, note in %.2f s, speakers in %.2f s, %.0f MB at most recording, %.0f MB after",
+                     clip.seconds, speed, (read - stop).seconds, (note - stop).seconds, (speakers - stop).seconds, recording.peak, after))
+        return Called(seconds: clip.seconds, speed: speed, footprintAtEndMB: atEnd.footprint, footprintPeakRecordingMB: max(recording.peak, atEnd.footprint),
+                      footprintPeakAfterStopMB: after, footprintPeakMB: max(recording.peak, atEnd.footprint, after), stopToRead: (read - stop).seconds,
+                      readRealTime: (read - stop).seconds / clip.seconds, stopToNote: (note - stop).seconds, stopToSpeakers: (speakers - stop).seconds,
+                      cpuPerMinute: recording.minutes, cpuPercentLate: cpuLate, liveLagMean: Self.mean(lags), liveLagMax: lags.max(),
+                      liveLagLateMean: Self.mean(lateLags), liveWords: lags.count, textAtNote: textAtNote, text: text)
     }
+
+    static func mean(_ values: [Double]) -> Double? { values.isEmpty ? nil : values.reduce(0, +) / Double(values.count) }
 
     /// Seconds into the sound where a voice is first heard: the first hundredth of a second that is not quiet.
     static func voiceStarts(in sound: [Float]) -> Double {
         let step = Sound.rate / 100
         let first = stride(from: 0, to: sound.count, by: step).first { Sound.loudness(Array(sound[$0..<min($0 + step, sound.count)])) > Sound.voice }
         return Double(first ?? 0) / Double(Sound.rate)
+    }
+}
+
+/// What a call costs while it records, looked at every quarter of a second: memory at most, the seconds on a core in
+/// each minute of its sound, and how late each live word showed up.
+@MainActor private struct Recording {
+    private(set) var peak = 0.0
+    private(set) var minutes: [Double] = []
+    /// Seconds on a core when the last five minutes began, and when.
+    private(set) var lateCPU: (cpu: Double, at: ContinuousClock.Instant)?
+    /// Seconds into the sound, and how long after its sound the word showed up.
+    private(set) var lags: [(at: Double, lag: Double)] = []
+    private var lastCPU: Double
+    private var seen: [Side: Int] = [:]
+
+    init(cpu: Double) { lastCPU = cpu }
+
+    /// `now`: seconds since the call began; `late`: seconds into the sound where its last five minutes begin.
+    mutating func look(at now: Double, speed: Double, late: Double, live: [Side: [Word]]) {
+        let usage = Usage.now(), heard = now * speed
+        peak = max(peak, usage.footprint)
+        if heard >= Double(minutes.count + 1) * 60 {
+            minutes.append(usage.cpu - lastCPU)
+            lastCPU = usage.cpu
+            if minutes.count % 10 == 0 { print(String(format: "  %d min: %.0f MB, %.1f s on a core in the last minute", minutes.count, usage.footprint, minutes.last ?? 0)) }
+        }
+        if lateCPU == nil, heard >= late { lateCPU = (usage.cpu, ContinuousClock.now) }
+        for side in Side.allCases {
+            let words = live[side] ?? [], from = min(seen[side] ?? 0, words.count)
+            lags += words[from...].map { (heard, now - $0.end / speed) }
+            seen[side] = words.count
+        }
     }
 }

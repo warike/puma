@@ -23,6 +23,13 @@ Feature: Notetaker
     Given the microphone hears the call too
     Then what the others say is written down once
 
+  Scenario: The note is there when the call ends
+    Given a call of any length
+    When it ends
+    Then its note shows its words within five seconds
+    And the accurate pass read the call while it recorded, fifteen seconds behind the live words
+    And a change of language heard later is read again from where it began
+
   Scenario: The call ends
     When the app of the call is silent for ten seconds, or the person clicks the red square
     Then the island offers Resume for seven seconds

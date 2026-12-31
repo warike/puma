@@ -5,7 +5,7 @@ STRICT := -Xswiftc -warnings-as-errors -Xswiftc -Xfrontend -Xswiftc -warn-long-f
 CLT := /Library/Developer/CommandLineTools/Library/Developer
 TESTING := $(if $(shell xcodebuild -version 2>/dev/null),,-Xswiftc -F$(CLT)/Frameworks -Xlinker -rpath -Xlinker $(CLT)/Frameworks -Xlinker -rpath -Xlinker $(CLT)/usr/lib)
 
-.PHONY: help install library build run lint test-lint lint-swift test walk pictures bench check
+.PHONY: help install library build run lint test-lint lint-swift test walk pictures bench call check
 help: ## This list
 	@awk -F ':.*## ' '/^[a-z-]+:.*## / { printf "  %-11s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 
@@ -43,5 +43,9 @@ pictures: walk ## Renew the pictures in the README
 bench: ## Measure the real app, unseen: start, rest, dictation, a call, words right. RUNS=5, about six minutes each
 	bash tools/native/app.sh check
 	bash tools/native/bench.sh
+
+call: ## A long call, unseen: stop to note, to speakers, memory, cpu, live lag. MINUTES=30 SPEED=1 RUNS=1
+	bash tools/native/app.sh check
+	bash tools/native/call.sh
 
 check: lint test-lint lint-swift test build ## All that CI checks

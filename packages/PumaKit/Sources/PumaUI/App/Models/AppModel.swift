@@ -65,7 +65,7 @@ import PumaCore
         self.services = services
         self.preferences = preferences
         let notes = NotesModel(store: services.store), notices = Notices(), windows = WindowsModel(), agenda = AgendaModel(source: services.calendar)
-        let recorder = Recorder(speech: services.speech, sounds: services.sounds, access: services.access, preferences: preferences, notices: notices)
+        let recorder = Recorder(speech: services.speech, sorter: services.sorter, sounds: services.sounds, access: services.access, preferences: preferences, notices: notices)
         let island = IslandModel(recorder: recorder, notices: notices, windows: windows, preferences: preferences, keys: services.keys)
         let after = AfterCallModel(notes: notes, preferences: preferences, sorter: services.sorter, service: services.writing)
         let meeting = MeetingModel(notes: notes, preferences: preferences, recorder: recorder, after: after)

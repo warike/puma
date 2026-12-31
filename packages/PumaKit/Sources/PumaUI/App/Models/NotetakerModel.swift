@@ -133,8 +133,8 @@ import PumaCore
     /// Everything has been read: make the note, and hand it over.
     private func write(_ recording: Recorder.Recording) {
         guard let draft = notes.draft else { return }
-        let id = draft.id, latest = Sitting(id: id, before: before, room: .init(recording.heard[.room]), call: .init(recording.heard[.call]),
-                                            seconds: recording.main?.seconds ?? 0)
+        let id = draft.id, latest = Sitting(id: id, before: before, room: .init(recording.heard[.room], voices: recording.ears[.room]),
+                                            call: .init(recording.heard[.call], voices: recording.ears[.call]), seconds: recording.main?.seconds ?? 0)
         let all = latest.isSilent ? nil : (sitting.map { $0.followed(by: latest) } ?? latest)
         // Should the accurate pass come back empty, what was heard live is still the note.
         notes.edit(id) { note in

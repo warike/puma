@@ -41,7 +41,8 @@ public struct Listening: Sendable {
     }
 }
 
-/// Reads one recording: live words while sound arrives, then one accurate pass over all of it.
+/// Reads one recording: live words while sound arrives, and the accurate pass over all of it, which it reads as it
+/// goes, some way behind the live words.
 public protocol SpeechReader: Sendable {
     /// `heardAt`: when the first sample of `chunk` was heard.
     func push(_ chunk: [Float], heardAt: Date)
@@ -51,11 +52,22 @@ public protocol SpeechReader: Sendable {
 public protocol SpeechService: Sendable {
     /// Gets the models ready, the one of the language spoken last first.
     func load(last: String) async throws
-    func reader(for listening: Listening, onWords: @escaping @MainActor ([Word]) -> Void) -> any SpeechReader
+    /// `ear`: hears the same sound as the reader keeps it, to tell the voices apart.
+    func reader(for listening: Listening, ear: (any VoiceEar)?, onWords: @escaping @MainActor ([Word]) -> Void) -> any SpeechReader
 }
 
 /// Tells voices apart in a finished recording.
 public protocol VoiceSorter: Sendable {
+    func stretches(in sound: [Int16]) async throws -> [VoiceStretch]
+    /// One that listens while it records, so that at the end only joining what it heard is left.
+    func ear() -> any VoiceEar
+}
+
+/// Tells voices apart in one side of a recording while it records.
+public protocol VoiceEar: Sendable {
+    /// The next of the sound, in order, from the start of the recording.
+    func hear(_ sound: [Int16])
+    /// Who speaks when in `sound`, which is what it heard. Sound it did not hear all of is told apart from the start.
     func stretches(in sound: [Int16]) async throws -> [VoiceStretch]
 }
 

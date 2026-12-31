@@ -10,3 +10,4 @@ xcuserdata/
 .claude/worktrees/
 .claude/settings.local.json
 Vendor/
+__pycache__/

@@ -75,8 +75,11 @@ import PumaCore
         } catch { NSLog("speakers not told apart: \(error)") }  // the note keeps You and Them
     }
 
+    /// What heard the voices while it recorded only joins what it heard; a resumed meeting is told apart again.
     private func stretches(_ part: Sitting.Part) async throws -> [VoiceStretch] {
-        part.words.count < Self.fewestWords ? [] : try await sorter.stretches(in: part.sound)
+        guard part.words.count >= Self.fewestWords else { return [] }
+        if let ear = part.voices { return try await ear.stretches(in: part.sound) }
+        return try await sorter.stretches(in: part.sound)
     }
 
     private func writeSummary(_ id: UUID) async {

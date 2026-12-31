@@ -20,8 +20,8 @@ public final class SpeechEngine: SpeechService, @unchecked Sendable {
         }
     }
 
-    public func reader(for listening: Listening, onWords: @escaping @MainActor ([Word]) -> Void) -> any SpeechReader {
-        LiveReader(engine: self, listening: listening, onWords: onWords)
+    public func reader(for listening: Listening, ear: (any VoiceEar)?, onWords: @escaping @MainActor ([Word]) -> Void) -> any SpeechReader {
+        LiveReader(engine: self, listening: listening, ear: ear, onWords: onWords)
     }
 }
 
@@ -55,7 +55,7 @@ final class SpeechLibrary {
         return UInt32(min(max(cores, 1), 4))
     }
 
-    private func model(for code: String) throws -> Model {
+    func model(for code: String) throws -> Model {
         guard let name = Language.named(code)?.model else { throw ModelError(errorDescription: "no model for \(code)") }
         if let model = loaded[name] { return model }
         var problem = [CChar](repeating: 0, count: 512)
@@ -76,7 +76,7 @@ final class SpeechLibrary {
     // MARK: Which language
 
     /// The likeliest of `candidates`, with how sure it is; nil when there is no speech.
-    private func detect(_ sound: [Float], among candidates: [String]) -> (code: String, sure: Float)? {
+    func detect(_ sound: [Float], among candidates: [String]) -> (code: String, sure: Float)? {
         var code = [CChar](repeating: 0, count: 32)
         var sure: Float = 0
         let found = tinylid_detect(detector, sound, sound.count, candidates.joined(separator: ","), &code, code.count, &sure)
@@ -90,48 +90,48 @@ final class SpeechLibrary {
         let best = detect(sound, among: chosen).flatMap { $0.sure > 0.6 ? $0.code : nil }
         return (best, !chosen.contains(any.code) && any.sure > 0.8 ? any.code : nil)
     }
+}
 
-    // MARK: The accurate pass
+// MARK: The accurate pass
 
-    /// Reads a whole recording. `spoken`: where each language began, as found while it was recorded.
-    func transcribe(_ sound: [Int16], spoken: [LanguageChange], chosen: [String]) -> [Word] {
-        let ends = spoken.dropFirst().map(\.from) + [sound.count]
-        return zip(spoken, ends).flatMap { change, end in
-            let part = sound[change.from..<end], words = transcribe(part, in: change.code)
-            return chosen.count > 1 ? fill(words, part, change.code, chosen) : words
-        }
+extension SpeechLibrary: AccurateReading {
+    func stretch(in code: String) -> (any StretchReader)? {
+        (try? model(for: code)).flatMap { tinyasr_file_new($0, code, 0, nil, 0) }.map(FileReading.init)
     }
 
-    /// Someone who says a few sentences in another language comes out as nothing at all. So where there is sound and
-    /// there are no words, it listens again in the language of just that part.
-    private func fill(_ words: [Word], _ sound: ArraySlice<Int16>, _ code: String, _ chosen: [String]) -> [Word] {
-        var out = words, from = sound.startIndex
-        let spans = words.map { (Sound.count($0.start), Sound.count($0.end)) } + [(sound.endIndex, sound.endIndex)]
-        for (start, end) in spans {
-            defer { from = max(from, min(end, sound.endIndex)) }
-            guard start - from > Sound.rate, start <= sound.endIndex else { continue }
-            let hole = sound[from..<start]
-            guard hole.lazy.filter({ abs(Int($0)) > 650 }).count > Sound.rate / 8,
-                  let heard = detect(Sound.floats(hole), among: chosen), heard.code != code else { continue }
-            out += transcribe(hole, in: heard.code)
-        }
-        return out.count == words.count ? words : out.sorted { $0.start < $1.start }
-    }
-
-    /// One stretch in one language. The words keep their time in the whole recording.
-    private func transcribe(_ sound: ArraySlice<Int16>, in code: String) -> [Word] {
-        guard let model = try? model(for: code), let file = tinyasr_file_new(model, code, 0, nil, 0) else { return [] }
-        defer { tinyasr_file_free(file) }
+    func hole(_ sound: ArraySlice<Int16>, not code: String, among chosen: [String]) -> [Word] {
+        guard let heard = detect(Sound.floats(sound), among: chosen), heard.code != code, let reader = stretch(in: heard.code) else { return [] }
+        let offset = Sound.seconds(sound.startIndex)
         var words: [Word] = []
-        let drain = { while let json = tinyasr_file_next(file) { words += WireWord.list(json) } }
-        for start in stride(from: sound.startIndex, to: sound.endIndex, by: Sound.rate * 5) {
-            let part = Sound.floats(sound[start..<min(start + Sound.rate * 5, sound.endIndex)])
-            tinyasr_file_push(file, part, part.count)
-            drain()
+        for start in stride(from: sound.startIndex, to: sound.endIndex, by: AccuratePass.piece) {
+            words += reader.push(sound[start..<min(start + AccuratePass.piece, sound.endIndex)])
         }
-        tinyasr_file_finish(file)
-        drain()
-        return words.map { $0.later(by: Sound.seconds(sound.startIndex)) }
+        return (words + reader.finish()).map { $0.later(by: offset) }
+    }
+}
+
+/// The library's reading of a stretch of a recording in one language, with a bounded window. Belongs to the engine's
+/// queue.
+final class FileReading: StretchReader {
+    private let pointer: OpaquePointer
+    init(_ pointer: OpaquePointer) { self.pointer = pointer }
+    deinit { tinyasr_file_free(pointer) }
+
+    func push(_ sound: ArraySlice<Int16>) -> [Word] {
+        let part = Sound.floats(sound)
+        tinyasr_file_push(pointer, part, part.count)
+        return drained()
+    }
+
+    func finish() -> [Word] {
+        tinyasr_file_finish(pointer)
+        return drained()
+    }
+
+    private func drained() -> [Word] {
+        var words: [Word] = []
+        while let json = tinyasr_file_next(pointer) { words += WireWord.list(json) }
+        return words
     }
 }
 

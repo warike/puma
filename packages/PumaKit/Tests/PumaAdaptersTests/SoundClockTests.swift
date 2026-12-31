@@ -14,8 +14,8 @@ import Testing
     /// Ten tenths of a second, each a little louder than the one before, so that a tenth out of place shows.
     private func tenths(_ range: Range<Int>) -> [[Float]] { range.map { [Float](repeating: Float($0 + 1) / 100, count: tenth) } }
 
-    private func heard(_ pushes: [(sound: [Float], at: Double)], began: Date) async -> [Int16] {
-        let reader = engine.reader(for: Listening(languages: ["en"], last: "en", began: began)) { _ in }
+    private func heard(_ pushes: [(sound: [Float], at: Double)], began: Date, ear: (any VoiceEar)? = nil) async -> [Int16] {
+        let reader = engine.reader(for: Listening(languages: ["en"], last: "en", began: began), ear: ear) { _ in }
         for push in pushes { reader.push(push.sound, heardAt: began + push.at) }
         return await reader.finish().sound
     }
@@ -33,6 +33,15 @@ import Testing
         let pushes = first.enumerated().map { ($1, Double($0) / 10) } + then.enumerated().map { ($1, 1 + Double($0) / 10) }
         let heard = await heard(pushes, began: began)
         #expect(heard == Sound.samples(first.flatMap(\.self) + [Float](repeating: 0, count: Sound.rate / 2) + then.flatMap(\.self)))
+    }
+
+    @Test func theVoicesAndTheAccuratePassHearTheSoundWhereItWasHeard() async {
+        // What the reader keeps is what the accurate pass reads while it records; the ear hears the same, gaps included.
+        let began = Date(timeIntervalSinceNow: -2), first = tenths(0..<3), then = tenths(3..<6), ear = KeptEar()
+        let pushes = first.enumerated().map { ($1, Double($0) / 10) } + then.enumerated().map { ($1, 0.8 + Double($0) / 10) }
+        let heard = await heard(pushes, began: began, ear: ear)
+        #expect(heard == Sound.samples(first.flatMap(\.self) + [Float](repeating: 0, count: Sound.rate / 2) + then.flatMap(\.self)))
+        #expect(ear.sound == heard)
     }
 
     @Test func aMicrophoneThatStartsLateStartsWithSilence() async {
@@ -53,4 +62,13 @@ import Testing
         after = Date()
         #expect(arrived >= before - 0.1 - margin && arrived <= after - 0.1 + margin)
     }
+}
+
+/// Keeps what it hears. `lock` guards it.
+private final class KeptEar: VoiceEar, @unchecked Sendable {
+    private let lock = NSLock()
+    private var kept: [Int16] = []
+    var sound: [Int16] { lock.withLock { kept } }
+    func hear(_ sound: [Int16]) { lock.withLock { kept += sound } }
+    func stretches(in sound: [Int16]) async throws -> [VoiceStretch] { [] }
 }
