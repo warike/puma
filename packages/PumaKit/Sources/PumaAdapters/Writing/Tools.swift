@@ -59,15 +59,44 @@ public struct Tools: Sendable {
         home == codexHome ? "keyring" : Self.store(in: home.appendingPathComponent("config.toml"))
     }
 
-    /// What the settings of a Codex home say about where its login is kept; a file when they say nothing.
+    /// What the settings of a Codex home say about where its login is kept; a file when they say nothing. Only the top of the
+    /// file counts, before its first [table]; what stands in a string or an array that runs over several lines is skipped.
     private static func store(in config: URL) -> String {
         let settings = (try? String(contentsOf: config, encoding: .utf8)) ?? ""
-        // Only the top of the file, before any [section], and without what follows a #.
-        let top = settings.split(separator: "\n").map { $0.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false).first ?? "" }
-            .prefix { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("[") }
-        let line = top.first { $0.trimmingCharacters(in: .whitespaces).hasPrefix("cli_auth_credentials_store") }
-        let value = line?.split(separator: "=").last?.trimmingCharacters(in: CharacterSet(charactersIn: " \"'")) ?? ""
-        return ["file", "keyring", "auto"].contains(value) ? value : "file"
+        var closing: String?, depth = 0
+        for raw in settings.split(separator: "\n", omittingEmptySubsequences: false) {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            if let quotes = closing {
+                if line.contains(quotes) { closing = nil }
+                continue
+            }
+            if depth > 0 {
+                depth += Self.opened(line)
+                continue
+            }
+            if line.isEmpty || line.hasPrefix("#") { continue }
+            if line.hasPrefix("[") { break }
+            let parts = line.split(separator: "=", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
+            guard parts.count == 2 else { continue }
+            let (key, value) = (parts[0], parts[1])
+            if let quotes = ["\"\"\"", "'''"].first(where: { value.hasPrefix($0) }) {
+                if !value.dropFirst(3).contains(quotes) { closing = quotes }
+                continue
+            }
+            if value.hasPrefix("[") { depth = Self.opened(value) }
+            guard key == "cli_auth_credentials_store" else { continue }
+            return ["file", "keyring", "auto"].contains(Self.word(value)) ? Self.word(value) : "file"
+        }
+        return "file"
+    }
+
+    /// How many more brackets open than close.
+    private static func opened(_ text: String) -> Int { text.filter { $0 == "[" }.count - text.filter { $0 == "]" }.count }
+
+    /// A value as TOML writes one word: in quotes, or bare up to a space or a comment.
+    private static func word(_ value: String) -> String {
+        guard let quote = value.first, quote == "\"" || quote == "'" else { return String(value.prefix { $0 != " " && $0 != "#" }) }
+        return String(value.dropFirst().prefix { $0 != quote })
     }
 
     /// The Codex home that is signed in: Puma's own first, then the person's. Nil: neither.

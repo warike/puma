@@ -151,7 +151,12 @@ struct FakeTools {
         #expect(fake.tools.credentialStore(of: own) == "file")
         for (settings, store) in [("model = \"x\"\ncli_auth_credentials_store = \"keyring\"\n", "keyring"),
                                   ("cli_auth_credentials_store = \"auto\" # mine\n", "auto"),
-                                  ("[profiles.work]\ncli_auth_credentials_store = \"keyring\"\n", "file")] {
+                                  ("[profiles.work]\ncli_auth_credentials_store = \"keyring\"\n", "file"),
+                                  ("note = \"\"\"\n[not a table]\n\"\"\"\ncli_auth_credentials_store = \"keyring\"\n", "keyring"),
+                                  ("paths = [\n  [\"a\", \"b\"],\n]\ncli_auth_credentials_store = 'keyring'\n", "keyring"),
+                                  ("cli_auth_credentials_store_x = \"keyring\"\n", "file"),
+                                  ("# old = [\ncli_auth_credentials_store = keyring\n", "keyring"),
+                                  ("cli_auth_credentials_store = \"auto\" # \"keyring\"\n", "auto")] {
             try Data(settings.utf8).write(to: own.appendingPathComponent("config.toml"))
             #expect(fake.tools.credentialStore(of: own) == store, "\(settings)")
         }
