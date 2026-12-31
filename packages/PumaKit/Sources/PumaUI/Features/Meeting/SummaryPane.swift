@@ -27,7 +27,7 @@ struct SummaryPane: View {
             MarkdownText(summary)
             HStack(spacing: Space.xs) {
                 CopyButton("Copy summary", edge: .leading) { summary }
-                IconButton("arrow.clockwise", "Write it again", edge: .leading) { app.after.summarize(meeting.note.id) }
+                if app.preferences.writer != nil { IconButton("arrow.clockwise", "Write it again", edge: .leading) { app.after.summarize(meeting.note.id) } }
             }
         } else if meeting.step == nil { missing }
     }
