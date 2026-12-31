@@ -49,6 +49,7 @@ import Testing
             stage.leave()
         }
         #expect(!here.isEmpty)
+        if place == .macOffNote { #expect(here.contains { $0.name.hasPrefix("This Mac, Private. Needs Apple Intelligence") }) }
         if place == .pointedNote { #expect(here.isSuperset(of: ["Open", "Copy transcript", "Move to Trash", "Write the summary"].map { Button(name: $0, number: 0) })) }
     }
 
