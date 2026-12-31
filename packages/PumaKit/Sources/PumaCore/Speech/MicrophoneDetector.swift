@@ -12,7 +12,7 @@ public struct NewMicrophone: Sendable, Equatable {
     }
 }
 
-/// Notices a microphone that was just connected, over Bluetooth or with a cable. Told the microphones each time they
+/// Notices a microphone that was just connected, over Bluetooth or USB. Told the microphones each time they
 /// change; those of the first time were there already.
 public struct MicrophoneDetector: Sendable {
     public typealias Instant = ContinuousClock.Instant

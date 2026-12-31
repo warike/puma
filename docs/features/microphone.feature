@@ -3,10 +3,10 @@ Feature: A microphone is connected
 
   Scenario: Headphones are connected
     Given nothing is recorded and no other card shows
-    When the person connects a microphone, over Bluetooth or with a cable
+    When the person connects a microphone, over Bluetooth or USB
     Then a card says which one was detected and asks whether to use it for Puma
     And a ring around its cross runs out in fifteen seconds, and then the card closes
-    And while the pointer is on the card it stays
+    And while the pointer is on the card it stays, also when it came up under the pointer
 
   Scenario: Switch
     When the person clicks Switch
@@ -16,6 +16,7 @@ Feature: A microphone is connected
   Scenario: Don't Switch
     When the person clicks Don't Switch
     Then dictation and the notetaker keep listening to the microphone they used, also when macOS went over to the new one
+    And when the one chosen in Settings is not connected
 
   Scenario: No answer
     When the person clicks the cross, or the time runs out, or the microphone is disconnected again
@@ -24,5 +25,5 @@ Feature: A microphone is connected
   Scenario: Nothing to ask
     Given the microphone is the one already chosen in Settings
     Or it was away for less than a minute
-    Or it is a phone nearby, the Mac's own, or one that another app made up
+    Or it is a phone nearby, the Mac's own, headphones in its jack, which macOS counts as its own, or one that another app made up
     Then no card shows

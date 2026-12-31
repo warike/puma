@@ -143,11 +143,14 @@ import PumaCore
         island.show(.microphone(new))
     }
 
+    /// It listens to the one macOS uses: nothing is chosen, or what is chosen is not connected.
+    private var followsMacOS: Bool { !microphones.contains { $0.id == preferences.microphone } }
+
     /// No keeps the one used until now, also where macOS went over to the new one by itself.
     public func answer(_ new: NewMicrophone, isYes: Bool) {
         island.closeCard()
         if isYes { preferences.microphone = new.choice.id }
-        else if preferences.microphone == nil, usedMicrophone == new.choice.id { preferences.microphone = new.before }
+        else if followsMacOS, usedMicrophone == new.choice.id { preferences.microphone = new.before }
     }
 
     // MARK: Calls

@@ -35,6 +35,28 @@ import Testing
         #expect(bench.app.preferences.microphone == nil)
     }
 
+    @Test func notSwitchingHoldsWhenTheChosenOneIsAway() async {
+        let bench = await Bench()
+        bench.app.preferences.microphone = "away"
+        bench.sounds.connect(Bench.headphones, isUsed: true)
+        #expect(await bench.settle { bench.app.island.card == Bench.microphoneCard })
+        bench.app.answer(NewMicrophone(Bench.headphones, before: "desk"), isYes: false)
+        #expect(bench.app.preferences.microphone == "desk", "without it Puma follows macOS, which went over to the headphones")
+    }
+
+    @Test func itGoesAwayByItselfButNotUnderThePointer() async {
+        let bench = await Bench(), island = bench.app.island
+        island.secondsToAnswer = 0.05
+        island.point(isInside: true)
+        bench.sounds.connect(Bench.headphones, isUsed: true)
+        #expect(await bench.settle { island.card != nil })
+        try? await Task.sleep(for: .milliseconds(300))
+        #expect(island.card == Bench.microphoneCard)
+        island.point(isInside: false)
+        #expect(await bench.settle { island.card == nil })
+        #expect(bench.app.preferences.microphone == nil)
+    }
+
     @Test func theCrossChangesNothing() async {
         let bench = await asked()
         bench.app.island.closeCard()
