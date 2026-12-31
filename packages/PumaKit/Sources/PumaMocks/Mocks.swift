@@ -51,6 +51,31 @@ public final class HandSounds: SoundSources {
     }
 }
 
+/// Plays sound at the speed of real sound, a tenth of a second at a time, then silence. Off the main actor, like a
+/// microphone: work on the main actor must not hold the sound back, or the reader takes the delay for a gap and puts
+/// silence into the speech.
+public final class PlayedSound: SoundSource {
+    private let sound: [Float]
+    private var player: Task<Void, Never>?
+
+    public init(_ sound: [Float]) { self.sound = sound }
+
+    public func start(onSound: @escaping @Sendable ([Float]) -> Void, onLost: @escaping @MainActor () -> Void) {
+        let step = Sound.rate / 10
+        player = Task.detached { [sound] in
+            let clock = ContinuousClock(), began = clock.now
+            for part in 0... {
+                try? await clock.sleep(until: began + .milliseconds(100 * (part + 1)))
+                if Task.isCancelled { return }
+                let start = min(part * step, sound.count), piece = sound[start..<min(start + step, sound.count)]
+                onSound(piece + [Float](repeating: 0, count: step - piece.count))
+            }
+        }
+    }
+
+    public func stop() { player?.cancel() }
+}
+
 public struct ScriptedVoices: VoiceSorter {
     private let stretches: [VoiceStretch]
     public init(_ stretches: [VoiceStretch] = []) { self.stretches = stretches }
