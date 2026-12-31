@@ -26,6 +26,11 @@ Feature: The notch
     And the icons stay 50 points apart
     And while something is recorded the round buttons beside the camera stand 8 points from the top of the screen and the curve
 
+  Scenario: A screen that sleeps
+    Given the display sleeps
+    When the island changes
+    Then the shape takes its new form at once, without waiting for the display to wake
+
   Scenario: It never takes the keyboard
     Given the person types in another app
     When the island changes or is clicked

@@ -81,20 +81,26 @@ import PumaUI
         return isDone()
     }
 
-    func picture(_ name: String) {
-        check("picture \(name)", pictures.take(name, of: shell.islandPanel, over: .systemIndigo))
-        room(in: name, shell.islandRoom?.breaches() ?? [])
+    /// When a picture is taken. Room is a rule for things at rest: on the way they grow, slide and fade through it.
+    enum Moment {
+        case atRest, onTheWay
     }
 
-    func picture(_ name: String, _ window: WindowsModel.Window) {
+    func picture(_ name: String, caught moment: Moment = .atRest) {
+        check("picture \(name)", pictures.take(name, of: shell.islandPanel, over: .systemIndigo))
+        room(in: name, at: moment, shell.islandRoom?.breaches() ?? [])
+    }
+
+    func picture(_ name: String, _ window: WindowsModel.Window, caught moment: Moment = .atRest) {
         check("picture \(name)", pictures.take(name, of: shell.window(window)))
         let page = shell.window(window), corner = page.map(Self.corner) ?? 0
         check("the round corner of the window in \(name) is known", corner > 0)
-        room(in: name, shell.room(window)?.breaches(window: page?.frame.size, corner: corner) ?? [])
+        room(in: name, at: moment, shell.room(window)?.breaches(window: page?.frame.size, corner: corner) ?? [])
     }
 
     /// Every icon in the picture keeps `Space.edge` from the border of the shape it sits in.
-    private func room(in picture: String, _ breaches: [EdgeProbe.Breach]) {
+    private func room(in picture: String, at moment: Moment, _ breaches: [EdgeProbe.Breach]) {
+        guard moment == .atRest else { return print("     room around the icons in \(picture): not measured, caught on the way") }
         let named = breaches.map { "\($0.icon) \(String(format: "%.1f", $0.gap)) pt from its border (at \(Int($0.frame.minX)), \(Int($0.frame.minY)), \(Int($0.frame.width.rounded())) × \(Int($0.frame.height.rounded())))" }
             .joined(separator: ", ")
         check("room around the icons in \(picture)\(named.isEmpty ? "" : ": " + named)", breaches.isEmpty)

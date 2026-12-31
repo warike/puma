@@ -49,7 +49,7 @@ extension Walk {
         app.island.point(isInside: true)
         // Caught on the way: the buttons still growing out of the mark.
         await pause(0.06)
-        picture(name + "-opening")
+        picture(name + "-opening", caught: .onTheWay)
         await pause(1.14)
         check("the pointer opens the choices", app.island.panel == .choices)
         picture(name)
@@ -228,7 +228,7 @@ extension Walk {
         app.library.settings = .general
         // Caught on the way: the page still dimming and Settings still rising.
         await pause(0.08)
-        picture("32-settings-rising", .library)
+        picture("32-settings-rising", .library, caught: .onTheWay)
         for page in LibraryModel.Settings.allCases {
             app.library.settings = page
             await pause(0.4)
