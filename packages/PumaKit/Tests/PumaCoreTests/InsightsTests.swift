@@ -72,7 +72,12 @@ import Testing
     @Test func aDictationOfNoTimeAtAllDoesNotBreakTheSpeed() {
         #expect(insights([note(.dictation, daysAgo: 0, words: 1, seconds: 1e-18)]).wordsPerMinute == Insights.fastest * 10)
         #expect(insights([note(.notetaker, daysAgo: 0, seconds: .infinity)]).notetakerTime == Insights.Time(amount: 0, isHours: false))
-        #expect(insights([note(.notetaker, daysAgo: 0, seconds: 1e300)]).notetakerTime.isHours)
+        #expect(insights([note(.notetaker, daysAgo: 0, seconds: 1e300)]).notetakerTime == Insights.Time(amount: 876_000, isHours: true))
+        let hour = note(.notetaker, daysAgo: 0, seconds: 3_600)
+        #expect(insights([hour, note(.notetaker, daysAgo: 0, seconds: -3_600)]).notetakerTime == Insights.Time(amount: 1, isHours: true))
+        #expect(insights([hour, note(.notetaker, daysAgo: 0, seconds: .nan)]).notetakerTime == Insights.Time(amount: 1, isHours: true))
+        let timed = note(.dictation, daysAgo: 0, words: 60, seconds: 30)
+        #expect(insights([timed, note(.dictation, daysAgo: 0, words: 5, seconds: .infinity)]).wordsPerMinute == 120)
     }
 
     @Test func theSpeedIsComparedWithTypingOnly() {

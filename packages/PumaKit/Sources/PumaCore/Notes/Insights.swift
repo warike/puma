@@ -55,8 +55,8 @@ public struct Insights: Equatable, Sendable {
         self.notes = notes.count
         dictatedWords = dictations.reduce(0) { $0 + $1.wordCount }
         notetakerNotes = meetings.count
-        notetakerSeconds = meetings.reduce(0) { $0 + $1.seconds }
-        let timed = dictations.filter { $0.seconds > 0 }, seconds = timed.reduce(0) { $0 + $1.seconds }
+        notetakerSeconds = meetings.reduce(0) { $0 + Self.length($1) }
+        let timed = dictations.filter { Self.length($0) > 0 }, seconds = timed.reduce(0) { $0 + $1.seconds }
         // No one speaks ten times faster than fast speech: a note that says so took almost no time, and is held to that.
         let rate = Double(timed.reduce(0) { $0 + $1.wordCount }) / seconds * 60
         wordsPerMinute = timed.isEmpty ? nil : Int(min(rate, Double(Self.fastest * 10)).rounded())
@@ -90,6 +90,9 @@ public struct Insights: Equatable, Sendable {
         default: "As long as a novel, and more."
         }
     }
+
+    /// How long a note took; nothing for a damaged one that says less than nothing or forever.
+    private static func length(_ note: Note) -> Double { note.seconds.isFinite && note.seconds > 0 ? note.seconds : 0 }
 
     /// One note is a quiet day, two or three a busy one, four or more the busiest.
     private static func level(_ notes: Int) -> Int { min(notes, 4) == 4 ? 3 : min(notes, 2) }
