@@ -11,6 +11,7 @@ import Testing
         case home, notetaker, pointedNote, emptyNotetaker, noAccount, writtenNote, noteWithoutSummary, recording, finishing
         case sideChoices, notchChoices, sideDictating, notchDictating, sideNoting, notchNoting, call, meetingSoon, stopped, keep, language
         case summaries, claudeWaiting, wrongCode, chatgptWaiting, toolMissing, noNetwork, connected
+        case opening, tookTooLong, codeExpired, refused, signedOut, notChosen, macOff
     }
 
     /// Opens a panel of macOS over whatever is on the screen.
@@ -72,7 +73,7 @@ struct Button: Hashable {
 
     init(_ place: ButtonTests.Place) async {
         self.place = place
-        bench = await Bench(notes: place == .emptyNotetaker ? [] : Self.notes)
+        bench = await Bench(notes: place == .emptyNotetaker ? [] : Self.notes, writing: ScriptedWriting(ready: place == .macOff ? [] : [.mac]))
         shell = AppShell(app: bench.app, isUnseen: true, laysMenusOpen: true)
         // SwiftUI names its buttons only while an app that reads the screen asks for it.
         _ = NSApplication.shared.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: true as NSNumber, with: "AXEnhancedUserInterface" as NSString)
@@ -120,24 +121,39 @@ struct Button: Hashable {
         case .stopped: app.island.show(.stopped)
         case .keep: app.island.show(.question(.keep(app.notes.saved[0].id)))
         case .language: app.island.show(.question(.add(language: "it")))
-        case .summaries, .claudeWaiting, .wrongCode, .chatgptWaiting, .toolMissing, .noNetwork, .connected: await signIn()
+        case .summaries, .claudeWaiting, .wrongCode, .chatgptWaiting, .toolMissing, .noNetwork, .connected, .opening, .tookTooLong, .codeExpired, .refused,
+             .signedOut, .notChosen, .macOff:
+            await signIn()
         }
     }
 
     /// Summaries and answers, with a card in one step of its sign-in.
     private func signIn() async {
         let app = bench.app, page = URL(string: "https://example.com") ?? URL(fileURLWithPath: "/"), until = Date().addingTimeInterval(600)
-        let provider: Provider = [.chatgptWaiting, .toolMissing].contains(place) ? .chatgpt : .claude
-        bench.signIn.logins = [.claude: place == .connected ? .signedIn(Account(plan: "Claude Pro", isOwnLogin: true)) : .signedOut,
+        let provider: Provider = [.chatgptWaiting, .toolMissing, .codeExpired].contains(place) ? .chatgpt : .claude
+        let isIn = [.connected, .signedOut, .notChosen].contains(place)
+        bench.signIn.logins = [.claude: isIn ? .signedIn(Account(plan: "Claude Pro", isOwnLogin: true)) : .signedOut,
                                .chatgpt: place == .toolMissing ? .missingTool : .signedOut]
-        bench.signIn.script = [.claude: place == .noNetwork ? [.unreachable] : [.opened(.pasteCode(page: page, until: until, isRetry: false))],
-                               .chatgpt: [.opened(.enterCode(code: "K7QM-4DXF", page: page, until: until))]]
+        let claude: [SignInEvent] = switch place {
+        case .noNetwork: [.unreachable]
+        case .opening: []
+        case .tookTooLong: [.expired]
+        case .refused: [.refused("Claude Code stopped.")]
+        default: [.opened(.pasteCode(page: page, until: until, isRetry: false))]
+        }
+        bench.signIn.script = [.claude: claude, .chatgpt: place == .codeExpired ? [.expired] : [.opened(.enterCode(code: "K7QM-4DXF", page: page, until: until))]]
         bench.signIn.answer = .rejected
         app.openLibrary(settings: .summaries)
-        guard place != .summaries else { return }
+        guard ![.summaries, .macOff].contains(place) else { return }
         app.connections.connect(provider)
-        _ = await bench.settle { !app.connections.step(provider).isRunning || app.connections.step(provider).isWaiting }
+        _ = await bench.settle(seconds: place == .opening ? 0.1 : 2) { !app.connections.step(provider).isRunning || app.connections.step(provider).isWaiting }
         if place == .wrongCode { app.connections.paste("old-code-0123456789abc#state-1234", isAsked: true) }
+        if place == .notChosen { app.choose(.mac) }
+        if place == .signedOut {
+            bench.signIn.logins[.claude] = .signedOut
+            app.connections.refresh()
+            _ = await bench.settle { app.connections.step(.claude) == .failed(.signedOut) }
+        }
     }
 
     private func float() {

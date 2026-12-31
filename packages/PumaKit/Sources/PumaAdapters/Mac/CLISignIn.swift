@@ -21,9 +21,13 @@ public final class CLISignIn: SignInTool {
     public func start(_ provider: Provider, onEvent: @escaping @MainActor (SignInEvent) -> Void) {
         cancel(provider)
         guard let path = tools.path(provider) else { return onEvent(.found(.missingTool)) }
-        let run = switch provider {
-        case .claude: ToolRun(path, ["auth", "login"], environment: tools.environment(.claude), errorsToo: true)
-        case .chatgpt: ToolRun(path, ["login", "--device-auth"], environment: tools.environment(.chatgpt, home: tools.preparedCodexHome()), errorsToo: true)
+        let run: ToolRun
+        switch provider {
+        case .claude: run = ToolRun(path, ["auth", "login"], environment: tools.environment(.claude), errorsToo: true)
+        case .chatgpt:
+            // Without its setting, Codex would keep the login in a file.
+            guard let home = tools.preparedCodexHome() else { return onEvent(.refused("Puma could not prepare its folder for Codex.")) }
+            run = ToolRun(path, ["login", "--device-auth"], environment: tools.environment(.chatgpt, home: home), errorsToo: true)
         }
         do { try run.start() } catch { return onEvent(.refused("\(provider.tool) did not start.")) }
         runs[provider] = run
@@ -68,7 +72,7 @@ struct SignInReading {
         last = line
         let lower = line.lowercased()
         if Trouble.isOffline(lower) { isOffline = true }
-        if lower.contains("expired") { return .expired }
+        if isOpened, lower.contains("expired") { return .expired }
         if isOpened, provider == .claude, lower.contains("invalid") || lower.contains("oauth error") { return .rejected }
         if page == nil, let found = Self.link(in: line) { page = found }
         if let found = Self.minutes(in: lower) { minutes = found }

@@ -36,7 +36,8 @@ import PumaCore
             Task {
                 let login = await tool.status(of: provider)
                 asking.remove(provider)
-                if !step(provider).isRunning { handle(.found(login), for: provider) }
+                // Disconnected while it asked: the card stays as Disconnect left it.
+                if !step(provider).isRunning, preferences.connected.contains(provider) { handle(.found(login), for: provider) }
             }
         }
     }
@@ -60,7 +61,8 @@ import PumaCore
         guard step(.claude).wantsCode, let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty,
               let code = isAsked ? text : SignInCode.find(in: text) else { return }
         handle(.pasted, for: .claude)
-        tool.send(code: code, to: .claude)
+        // A code pasted after the end of the wait is not sent: the sign-in has stopped.
+        if case .checkingCode = step(.claude) { tool.send(code: code, to: .claude) }
     }
 
     public func cancel(_ provider: Provider) {
@@ -82,7 +84,8 @@ import PumaCore
 
     private func handle(_ event: SignInEvent, for provider: Provider) {
         let before = step(provider), after = before.next(event, at: now())
-        guard after != before else { return }
+        // A deadline that came before the end the clock reads (it was set back) looks again later.
+        guard after != before || (event == .look && after.isRunning) else { return }
         steps[provider] = after
         deadlines[provider]?.cancel()
         switch after {

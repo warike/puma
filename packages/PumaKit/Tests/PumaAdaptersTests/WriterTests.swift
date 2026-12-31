@@ -109,11 +109,11 @@ struct FakeTools {
         #expect(WrittenSummary(text).title == "Harbour plan")
         #expect(!shown.isEmpty && shown.last.map(text.hasPrefix) == true)
         let arrived = fake.read("stdin.txt")
-        #expect(meeting.split(separator: " ").count > 10_000)
+        #expect(meeting.said.split(separator: " ").count > 10_000)
         for line in [InventedMeeting.first, InventedMeeting.middle, InventedMeeting.last, InventedMeeting.thoughts] + InventedMeeting.speakers {
             #expect(arrived.contains(line), "\(writer) did not get: \(line)")
         }
-        #expect(arrived.contains(meeting))
+        #expect(arrived.contains(meeting.text))
         // One prompt for all: Claude gets it as its system prompt, Codex in its one message.
         #expect(writer == .claude ? fake.read("args.txt").contains(task.instructions) : arrived.hasPrefix(task.instructions))
     }
@@ -203,14 +203,39 @@ struct FakeTools {
         }
         let pieces = read.joined()
         for line in [InventedMeeting.first, InventedMeeting.middle, InventedMeeting.last] { #expect(pieces.contains(line)) }
-        #expect(meeting.split(separator: "\n").filter { $0.contains(": ") && !$0.hasPrefix("Meeting:") && !$0.hasPrefix("Invited:") }.allSatisfy { pieces.contains($0) })
+        #expect(meeting.said.split(separator: "\n").filter { $0.contains(": ") }.allSatisfy { pieces.contains($0) })
         #expect((1...read.count).allSatisfy { short.contains("note \($0)\n") || short.hasSuffix("note \($0)") })
         #expect(short.contains(InventedMeeting.thoughts) && short.contains("Invited: \(InventedMeeting.speakers.joined(separator: ", "))"))
         #expect(short.count < 7_000)
     }
 
+    @Test func notesThatSayTranscriptAreKeptWhole() async throws {
+        var note = InventedMeeting.note()
+        note.thoughts = "Read the Transcript (draft) from last week\nPoint two of my own"
+        let meeting = Material.meeting(note, me: InventedMeeting.speakers[0])
+        let short = try await AppleWriter.shortened(meeting) { _ in "boiled" }
+        #expect(short.contains("Read the Transcript (draft) from last week\nPoint two of my own"))
+        #expect(short.hasPrefix(meeting.known + "\n") && short.count < 7_000)
+    }
+
+    @Test func whatAlwaysStaysTooLongIsSaidAtOnce() async throws {
+        var note = InventedMeeting.note(), boiled = 0
+        note.thoughts = String(repeating: "my own line\n", count: 800)
+        await #expect(throws: WritingError.self) {
+            try await AppleWriter.shortened(Material.meeting(note, me: InventedMeeting.speakers[0])) { _ in
+                boiled += 1
+                return "boiled"
+            }
+        }
+        #expect(boiled == 0)
+    }
+
+    @Test func aTroubleWithoutWordsSaysItStopped() {
+        #expect(Trouble.said(.claude, " ").errorDescription == Trouble.stopped(.claude).errorDescription)
+    }
+
     @Test func whatCannotBeBoiledDownIsSaid() async {
-        await #expect(throws: WritingError.self) { try await AppleWriter.shortened(String(repeating: "word ", count: 3_000)) { $0 } }
+        await #expect(throws: WritingError.self) { try await AppleWriter.shortened(Material.Parts(said: String(repeating: "word ", count: 3_000))) { $0 } }
     }
 
     @Test func thisMacAnswersForItself() { #expect(MacWriting().isReady(.mac) == AppleWriter.isReady) }

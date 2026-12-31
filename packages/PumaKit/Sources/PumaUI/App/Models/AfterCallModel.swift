@@ -20,6 +20,8 @@ import PumaCore
     /// Why a note has no summary.
     public private(set) var troubles: [UUID: String] = [:]
     @ObservationIgnored private var jobs: [UUID: Task<Void, Never>] = [:]
+    /// How long a writer may take over one summary before it is stopped.
+    @ObservationIgnored var patience = Patience.summary
 
     private let notes: NotesModel
     private let preferences: Preferences
@@ -77,6 +79,8 @@ import PumaCore
     private func writeSummary(_ id: UUID) async {
         guard let writer = preferences.writer, let note = notes.note(id), !note.text.isEmpty else { return }
         work[id] = Work(step: .summary)
+        let limit = later(patience) { [weak self] in self?.tookTooLong(id, writer) }
+        defer { limit.cancel() }
         do {
             let task = WritingTask.summary(of: Material.meeting(note, me: preferences.me))
             let full = try await service.write(task, with: writer) { text in
@@ -89,5 +93,13 @@ import PumaCore
                 if (note.title ?? "").isEmpty { note.title = summary.title }
             }
         } catch { if !Task.isCancelled { troubles[id] = error.localizedDescription } }
+    }
+
+    /// The writer is stopped; the note stays as it was, and Write the summary tries again.
+    private func tookTooLong(_ id: UUID, _ writer: Writer) {
+        jobs[id]?.cancel()
+        jobs[id] = nil
+        work[id] = nil
+        troubles[id] = "\(writer.name) took too long to write the summary. Try again."
     }
 }

@@ -42,21 +42,26 @@ public struct Tools: Sendable {
         return environment
     }
 
-    /// Puma's Codex home, with the one setting it needs: Codex keeps its sign-in in the Keychain, not in a file.
-    func preparedCodexHome() -> URL {
+    /// Puma's Codex home, with the one setting it needs: Codex keeps its sign-in in the Keychain, not in a file. Nil: the
+    /// setting could not be written, and nothing may sign in there.
+    func preparedCodexHome() -> URL? {
         let config = codexHome.appendingPathComponent("config.toml")
-        if !FileManager.default.fileExists(atPath: config.path) {
+        if Self.store(in: config) != "keyring" {
             try? FileManager.default.createDirectory(at: codexHome, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
             try? Data("cli_auth_credentials_store = \"keyring\"\n".utf8).write(to: config)
         }
-        return codexHome
+        return Self.store(in: config) == "keyring" ? codexHome : nil
     }
 
     /// Where a Codex home keeps its login: Puma's own in the Keychain; the person's where their settings say, a file unless
     /// they say otherwise.
     func credentialStore(of home: URL) -> String {
-        guard home != codexHome else { return "keyring" }
-        let settings = (try? String(contentsOf: home.appendingPathComponent("config.toml"), encoding: .utf8)) ?? ""
+        home == codexHome ? "keyring" : Self.store(in: home.appendingPathComponent("config.toml"))
+    }
+
+    /// What the settings of a Codex home say about where its login is kept; a file when they say nothing.
+    private static func store(in config: URL) -> String {
+        let settings = (try? String(contentsOf: config, encoding: .utf8)) ?? ""
         // Only the top of the file, before any [section], and without what follows a #.
         let top = settings.split(separator: "\n").map { $0.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false).first ?? "" }
             .prefix { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("[") }
@@ -68,7 +73,7 @@ public struct Tools: Sendable {
     /// The Codex home that is signed in: Puma's own first, then the person's. Nil: neither.
     func signedInCodexHome() async -> (home: URL, isOwn: Bool)? {
         guard let codex = path(.chatgpt) else { return nil }
-        let homes = [(preparedCodexHome(), false)] + (FileManager.default.fileExists(atPath: ownCodexHome.path) ? [(ownCodexHome, true)] : [])
+        let homes = (preparedCodexHome().map { [($0, false)] } ?? []) + (FileManager.default.fileExists(atPath: ownCodexHome.path) ? [(ownCodexHome, true)] : [])
         for (home, isOwn) in homes where await ToolRun.output(codex, ["login", "status"], environment(.chatgpt, home: home)).status == 0 {
             return (home, isOwn)
         }
@@ -188,6 +193,7 @@ enum Trouble {
     static func empty(_ provider: Provider) -> WritingError { WritingError(errorDescription: "\(provider.name) wrote nothing. Try again.") }
 
     static func said(_ provider: Provider, _ why: String) -> WritingError {
+        if why.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return stopped(provider) }
         if isSignedOut(why) { return signedOut(provider) }
         if isOffline(why) { return noNetwork(provider) }
         return WritingError(errorDescription: "\(provider.name): \(why)")

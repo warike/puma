@@ -13,7 +13,7 @@ enum ClaudeWriter {
         guard let path = tools.path(.claude) else { throw Trouble.missing(.claude) }
         let run = ToolRun(path, arguments(task.instructions), environment: tools.environment(.claude))
         try run.start()
-        run.write(task.material, end: true)
+        run.write(task.material.text, end: true)
         return try await run.answer(ClaudeAnswer.self, from: .claude, onText: onText)
     }
 }

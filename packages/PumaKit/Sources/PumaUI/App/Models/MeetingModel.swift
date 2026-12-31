@@ -67,7 +67,7 @@ import PumaCore
 
     public var transcript: String { Transcript.text(turns, voices: voices) }
     public var shared: String { Material.shared(note, voices: voices) }
-    var material: String { Material.meeting(note, turns: turns, me: preferences.me) }
+    var material: Material.Parts { Material.meeting(note, turns: turns, me: preferences.me) }
 
     public func edit(title: String) { edit { $0.title = title } }
     public func edit(thoughts: String) { edit { $0.thoughts = thoughts } }

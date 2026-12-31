@@ -23,8 +23,8 @@ Feature: After the call
     And a question about all meetings sends their summaries, or the start of their words, and says how many do not fit
 
   Scenario: A summary that cannot be written
-    When the writer is signed out, has no network, stops halfway or writes nothing
-    Then the note says why, and offers to write it again
+    When the writer is signed out, has no network, stops halfway, writes nothing, or takes more than ten minutes
+    Then the writer is stopped, the note says why, and offers to write it again
     And the note itself is kept
 
   Scenario: Ask about the meeting

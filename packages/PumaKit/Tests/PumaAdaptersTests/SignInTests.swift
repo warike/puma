@@ -87,6 +87,19 @@ import Testing
         #expect(await until { heard.events.contains(event) })
     }
 
+    @Test func puma_sCodexHomeAlwaysKeepsItsLoginInTheKeychain() throws {
+        let fake = try FakeTools()
+        defer { fake.remove() }
+        try Data("model = \"x\"\n".utf8).write(to: fake.folder.appendingPathComponent("puma-home/config.toml"))
+        _ = fake.tools.preparedCodexHome()
+        #expect(fake.read("puma-home/config.toml").contains(#"cli_auth_credentials_store = "keyring""#))
+    }
+
+    @Test func anExpiredWordBeforeThePageOpensIsNotTheEnd() {
+        var reading = SignInReading(provider: .claude)
+        #expect(reading.read("Your last session expired; signing in again", at: Date()) == nil)
+    }
+
     @Test func cancelStopsTheCommandLine() async throws {
         let fake = try FakeTools()
         defer { fake.remove() }

@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import PumaCore
 import PumaMocks
@@ -106,6 +107,89 @@ import Testing
         bench.writing.fail(saying: nil)
         bench.app.after.summarize(note.id)
         #expect(await bench.settle { bench.store.all().first?.summary == "The page is ready." })
+    }
+
+    @Test func aConnectedProviderSignedOutOnThisMacSaysWhyAndWhatToDo() async {
+        let bench = await Bench()
+        bench.app.connections.connect(.claude)
+        #expect(await bench.settle { bench.app.preferences.writer == .claude })
+        bench.signIn.logins[.claude] = .signedOut
+        bench.app.connections.refresh()
+        #expect(await bench.settle { !bench.app.connections.step(.claude).isSignedIn })
+        let words = CardWords(.claude, bench.app.connections.step(.claude), isChosen: true)
+        #expect(words.status == "Signed out" && words.isTrouble)
+        #expect(words.about == "Claude Code on this Mac is signed out, so Claude writes nothing. Press Connect to sign in again.")
+        #expect(words.actions == [.connect("Connect")])
+        // Choosing it again signs in again, rather than making a signed-out writer of it.
+        bench.app.choose(nil)
+        bench.app.choose(.claude)
+        #expect(await bench.settle { bench.signIn.started == [.claude] })
+    }
+
+    @Test func aSummaryThatTakesTooLongStopsSaysWhyAndTheNoteStays() async {
+        let bench = await Bench(writing: ScriptedWriting(pause: .seconds(60)))
+        bench.app.preferences.choose(.mac)
+        bench.app.after.patience = .milliseconds(100)
+        guard let note = await bench.meet() else { Issue.record("no note"); return }
+        #expect(await bench.settle { bench.app.after.troubles[note.id] != nil })
+        #expect(bench.app.meeting.trouble == "This Mac took too long to write the summary. Try again.")
+        #expect(bench.app.after.work[note.id] == nil)
+        #expect(bench.store.all().first?.text == note.text)
+        // Try again writes it, once the writer answers.
+        bench.app.after.patience = .seconds(60)
+        bench.writing.pause(.zero)
+        bench.app.after.summarize(note.id)
+        #expect(await bench.settle { bench.store.all().first?.summary == "The page is ready." })
+        #expect(bench.app.meeting.trouble == nil)
+    }
+
+    @Test func comingBackReadsOnlyWhatWasCopiedWhileItWaited() {
+        let board = NSPasteboard(name: .init("puma-tests-\(UUID().uuidString)"))
+        board.clearContents()
+        board.setString("a password copied before", forType: .string)
+        var seen = board.changeCount
+        #expect(Clipboard.copied(since: &seen, on: board) == nil)
+        board.clearContents()
+        board.setString("pasted-code-0123456789#state-abcd", forType: .string)
+        #expect(Clipboard.copied(since: &seen, on: board) == "pasted-code-0123456789#state-abcd")
+        // A code that did not work is not sent again by coming back.
+        #expect(Clipboard.copied(since: &seen, on: board) == nil)
+    }
+
+    /// The model on its own, with a clock the test moves.
+    private final class Clock { var now = Date() }
+
+    private func connections(_ signIn: ScriptedSignIn, clock: Clock) -> ConnectionsModel {
+        let suite = "tech.warike.puma.tests.\(UUID().uuidString)", defaults = UserDefaults(suiteName: suite) ?? .standard
+        defaults.removePersistentDomain(forName: suite)
+        return ConnectionsModel(tool: signIn, preferences: Preferences(store: defaults, name: "Sam Rivera"), access: OpenAccess()) { clock.now }
+    }
+
+    @Test func aCodePastedAfterTheEndIsNotSent() async {
+        let clock = Clock()
+        let signIn = ScriptedSignIn(script: [.claude: [.opened(.pasteCode(page: page, until: clock.now.addingTimeInterval(600), isRetry: false))]])
+        let model = connections(signIn, clock: clock)
+        model.connect(.claude)
+        for _ in 0..<200 where !model.step(.claude).wantsCode { try? await Task.sleep(for: .milliseconds(5)) }
+        clock.now = clock.now.addingTimeInterval(700)
+        model.paste("late-code-0123456789#state-abcd", isAsked: true)
+        #expect(model.step(.claude) == .failed(.tookTooLong))
+        #expect(signIn.codes.isEmpty)
+    }
+
+    @Test func aDeadlineThatComesEarlyLooksAgain() async {
+        let clock = Clock(), start = clock.now
+        let signIn = ScriptedSignIn(script: [.claude: [.opened(.pasteCode(page: page, until: start.addingTimeInterval(0.1), isRetry: false))]])
+        let model = connections(signIn, clock: clock)
+        model.connect(.claude)
+        for _ in 0..<200 where !model.step(.claude).wantsCode { try? await Task.sleep(for: .milliseconds(1)) }
+        // The clock is set back while the sign-in waits: its deadline comes before the end the clock reads.
+        clock.now = start.addingTimeInterval(-0.1)
+        try? await Task.sleep(for: .milliseconds(150))
+        #expect(model.step(.claude).wantsCode)
+        clock.now = start.addingTimeInterval(1)
+        for _ in 0..<400 where model.step(.claude) != .failed(.tookTooLong) { try? await Task.sleep(for: .milliseconds(5)) }
+        #expect(model.step(.claude) == .failed(.tookTooLong))
     }
 
     @Test func aMissingToolOffersItsOfficialPage() async {

@@ -70,7 +70,7 @@ import Testing
         note.guests = ["Anna Smit"]
         note.names = ["Them": "Anna Smit"]
         note.write([Turn(who: "You", sentences: ["Hi."]), Turn(who: "Them", sentences: ["Hello."])])
-        let text = Material.meeting(note, me: "Sam")
+        let text = Material.meeting(note, me: "Sam").text
         #expect(text.contains("Invited: Anna Smit"))
         #expect(text.contains("Ask about the page"))
         #expect(text.contains("Sam: Hi.\n\nAnna Smit: Hello."))
@@ -82,8 +82,8 @@ import Testing
             note.summary = String(repeating: "a", count: 10_000)
             return note
         }
-        #expect(Material.allMeetings(notes).count < 151_000)
-        #expect(Material.allMeetings([]).contains("There are no meetings yet."))
+        #expect(Material.allMeetings(notes).text.count < 151_000)
+        #expect(Material.allMeetings([]).text.contains("There are no meetings yet."))
     }
 
     @Test func whatDoesNotFitIsSaidNotDropped() {
@@ -92,7 +92,7 @@ import Testing
             note.summary = String(repeating: "a", count: 10_000)
             return note
         }
-        let text = Material.allMeetings(notes)
+        let text = Material.allMeetings(notes).text
         #expect(text.contains("46 older meetings are left out: they do not fit."))
         #expect(text.count < 151_000)
     }

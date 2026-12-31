@@ -82,11 +82,12 @@ public struct ScriptedVoices: VoiceSorter {
     public func stretches(in sound: [Int16]) async throws -> [VoiceStretch] { stretches }
 }
 
-/// Writes the same text whatever it is asked, bit by bit, and keeps what each writer was asked. `lock` guards what it keeps.
+/// Writes the same text whatever it is asked, bit by bit, and keeps what each writer was asked. `lock` guards what it keeps
+/// and how it writes.
 public final class ScriptedWriting: WritingService, @unchecked Sendable {
     private let summary: String
     private let answer: String
-    private let pause: Duration
+    private var pause: Duration
     private let ready: Set<Writer>
     /// Guards `asked`: tasks write from any thread.
     private let lock = NSLock()
@@ -104,13 +105,16 @@ public final class ScriptedWriting: WritingService, @unchecked Sendable {
     /// Who was asked to write, and what, in order.
     public var tasks: [(writer: Writer, task: WritingTask)] { lock.withLock { asked.map { (writer: $0.0, task: $0.1) } } }
 
+    /// From now on each writer takes this long between the parts it writes.
+    public func pause(_ pause: Duration) { lock.withLock { self.pause = pause } }
+
     /// From now on each writer fails, and says this; nil: it writes again.
     public func fail(saying why: String?) { lock.withLock { self.why = why } }
 
     public func write(_ task: WritingTask, with writer: Writer, onText: @escaping @MainActor (String) -> Void) async throws -> String {
-        let why = lock.withLock {
+        let (why, pause) = lock.withLock {
             asked.append((writer, task))
-            return self.why
+            return (self.why, self.pause)
         }
         if let why { throw ScriptedTrouble(errorDescription: why) }
         guard task.instructions.hasPrefix("You write the notes") else { return answer }

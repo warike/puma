@@ -12,6 +12,17 @@ import SwiftUI
 
     /// Read only while a sign-in waits for a code the person copied.
     public static var text: String? { board.string(forType: .string) }
+
+    /// How many times anything was copied: a mark to read only what comes after it.
+    static var changes: Int { board.changeCount }
+
+    /// What was copied after the mark `seen`, which then moves on; nil: nothing new. What was there before is never read, and
+    /// nothing is read twice.
+    static func copied(since seen: inout Int, on board: NSPasteboard = board) -> String? {
+        guard board.changeCount != seen else { return nil }
+        seen = board.changeCount
+        return board.string(forType: .string)
+    }
 }
 
 /// Copies, and shows for a moment that it did.

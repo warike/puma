@@ -37,6 +37,10 @@ import Testing
         #expect(walk([.expired], from: waiting) == .failed(.tookTooLong))
     }
 
+    @Test func aToolGoneBeforeItsSignInStartsIsSaidMissing() {
+        #expect(walk([.found(.missingTool)], from: .opening) == .failed(.missingTool))
+    }
+
     @Test func everyRunningStepCanFailOrBeCancelled() {
         for step in [SignIn.checking, .opening, .waiting(paste), .checkingCode(paste)] {
             #expect(step.isRunning)
@@ -54,9 +58,11 @@ import Testing
         #expect(walk([.connect], from: .waiting(paste)) == .waiting(paste))
     }
 
-    @Test func disconnectingOrSigningOutElsewhereLeavesItIdle() {
+    @Test func disconnectingLeavesItIdleAndSigningOutElsewhereSaysSo() {
         #expect(walk([.disconnect], from: .signedIn(account)) == .idle)
-        #expect(walk([.found(.signedOut)], from: .signedIn(account)) == .idle)
+        #expect(walk([.found(.signedOut)], from: .signedIn(account)) == .failed(.signedOut))
+        #expect(walk([.found(.signedOut)]) == .failed(.signedOut))
+        #expect(walk([.connect, .found(.signedOut)], from: .failed(.signedOut)) == .opening)
         #expect(walk([.found(.signedIn(account))]) == .signedIn(account))
     }
 

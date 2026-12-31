@@ -25,6 +25,9 @@ Feature: Connect Claude or ChatGPT
     And no network says Puma could not reach the company, with Try again
     And a wrong code asks for it again
     And a sign-in that waits too long, or a code that expires, stops and offers to start again
+    And a code pasted after the end is not sent
+    And a provider that was connected and whose command line signed out says so, and Connect signs in again
+    And choosing a signed-out provider signs in again; it does not become a writer that cannot write
     And Cancel stops it at every step
 
   Scenario: Enabled means it writes
@@ -41,4 +44,4 @@ Feature: Connect Claude or ChatGPT
   Scenario: Every writer reads the whole meeting
     Given an hour of meeting with three speakers
     Then each writer gets the same instructions and the whole transcript, the names and the person's own notes
-    And This Mac reads every piece of it, a few pages at a time
+    And This Mac reads every piece of what was said, a few pages at a time, and keeps the meeting, the names and the notes whole

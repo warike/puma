@@ -43,6 +43,8 @@ public enum SignIn: Sendable, Equatable {
         case noNetwork
         /// The wait, or the code, ran out before the person finished.
         case tookTooLong
+        /// It was connected, and its command line on this Mac is signed out now.
+        case signedOut
         /// The command line stopped, and said why.
         case refused(String)
     }
@@ -74,6 +76,7 @@ public enum SignIn: Sendable, Equatable {
         switch (self, event) {
         case (.idle, .connect), (.failed, .connect), (.cancelled, .connect): .checking
         case (.checking, .found(.signedOut)): .opening
+        case (.opening, .found(.missingTool)): .failed(.missingTool)
         case (_, .found(let login)) where !isRunning || self == .checking: Self.resting(login, from: self)
         case (.opening, .opened(let waiting)), (.waiting, .opened(let waiting)): now < waiting.until ? .waiting(waiting) : .failed(.tookTooLong)
         case (.waiting(.pasteCode(let page, let until, _)), .pasted):
@@ -91,14 +94,14 @@ public enum SignIn: Sendable, Equatable {
         }
     }
 
-    /// What a look at the command line shows, while nothing runs.
+    /// What a look at a command line the person connected shows, while nothing runs.
     private static func resting(_ login: Login, from step: SignIn) -> SignIn {
         switch login {
         case .signedIn(let account): .signedIn(account)
         case .missingTool: .failed(.missingTool)
         case .signedOut:
             switch step {
-            case .signedIn, .checking, .failed(.missingTool): .idle
+            case .signedIn, .idle, .failed(.missingTool): .failed(.signedOut)
             default: step
             }
         }

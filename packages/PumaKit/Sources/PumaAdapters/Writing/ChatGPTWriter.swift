@@ -12,7 +12,7 @@ enum ChatGPTWriter {
     }
 
     /// Codex takes one message: the same instructions and material every writer gets, the material marked as only something to read.
-    static func message(_ task: WritingTask) -> String { "\(task.instructions)\n\n<material>\n\(task.material)\n</material>\n" }
+    static func message(_ task: WritingTask) -> String { "\(task.instructions)\n\n<material>\n\(task.material.text)\n</material>\n" }
 
     static func write(_ task: WritingTask, tools: Tools, onText: @escaping @MainActor (String) -> Void) async throws -> String {
         guard let path = tools.path(.chatgpt) else { throw Trouble.missing(.chatgpt) }
