@@ -56,6 +56,8 @@ struct FakeTools {
           case "$CODEX_HOME" in *puma-home) look=puma ;; esac
           [ -f "$here/breaks-$look" ] && exit 2
           [ -f "$here/hangs-up-$look" ] && kill -HUP $$
+          # A look that takes its time, and finishes even when it is told to stop.
+          [ -f "$here/slow-$look" ] && { trap '' TERM; sleep 0.5; }
           if [ -f "$CODEX_HOME/$login" ]; then echo "Logged in using ChatGPT"; exit 0; fi; echo "Not logged in"; exit 1
         fi
         if [ "$1 $2" = "login --device-auth" ]; then
@@ -183,6 +185,17 @@ struct FakeTools {
                 Issue.record("\(writer) in \(mode) wrote")
             } catch { #expect(error.localizedDescription.contains(says), "\(writer): \(error.localizedDescription)") }
         }
+    }
+
+    @Test func aSummaryStoppedWhileCodexIsAskedSendsNothing() async throws {
+        let fake = try FakeTools(signedIn: ["own-codex"])
+        defer { fake.remove() }
+        try Data().write(to: fake.folder.appendingPathComponent("slow-file"))
+        let writing = Task { try await MacWriting(tools: fake.tools).write(.summary(of: Material.Parts(said: "Hi.")), with: .chatgpt) { _ in } }
+        try await Task.sleep(for: .milliseconds(250))
+        writing.cancel()
+        _ = try? await writing.value
+        #expect(fake.read("args.txt").isEmpty, "codex exec ran after the summary was stopped")
     }
 
     @Test func aCodexNobodySignedInToSendsNothing() async throws {

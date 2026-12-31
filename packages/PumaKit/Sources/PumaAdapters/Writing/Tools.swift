@@ -107,14 +107,18 @@ final class ToolRun: @unchecked Sendable {
     /// A command line that stops before it read all it was given must not take Puma with it.
     private static let ignoresBrokenPipes: Void = { signal(SIGPIPE, SIG_IGN) }()
 
-    /// The ends the command line has are closed here, so its output ends when it does.
+    /// The ends the command line has are closed here, so its output ends when it does. Work that was stopped starts nothing,
+    /// so no meeting goes to a writer after it was called off.
     func start() throws {
         Self.ignoresBrokenPipes
         defer {
             try? output.fileHandleForWriting.close()
             try? input.fileHandleForReading.close()
         }
-        do { try process.run() } catch {
+        do {
+            try Task.checkCancellation()
+            try process.run()
+        } catch {
             ending.end(-1)
             throw error
         }
