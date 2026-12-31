@@ -28,7 +28,7 @@ public struct CapsuleButtonStyle: ButtonStyle {
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(isLarge ? Typeface.strong : Typeface.detailStrong).foregroundStyle(Palette.ink)
             .padding(.horizontal, isLarge ? Space.l : Space.m).frame(height: isLarge ? Metrics.bar : Metrics.chip)
-            .background(isLit ? Palette.edge : isLarge ? Palette.card : Palette.side, in: .capsule)
+            .background(isLit ? Palette.side : Palette.card, in: .capsule)
             .overlay(Capsule().strokeBorder(isLit ? Palette.faint : Palette.edge))
             .pressed(configuration)
     }
