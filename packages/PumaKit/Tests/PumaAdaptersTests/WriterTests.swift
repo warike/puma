@@ -64,8 +64,7 @@ struct FakeTools {
         cat > "$here/stdin.txt"
         echo '{"type":"thread.started","thread_id":"t1"}'
         # Without its settings, Codex looks for a login file only: each home must be told where it keeps its own.
-        want=file; case "$CODEX_HOME" in *puma-home) want=keyring ;; esac
-        [ -f "$CODEX_HOME/config.toml" ] && grep -q 'cli_auth_credentials_store = "keyring"' "$CODEX_HOME/config.toml" && want=keyring
+        want=keyring; [ -f "$CODEX_HOME/auth.json" ] && want=file
         case " $* " in *" cli_auth_credentials_store=\"$want\" "*) ;; *) mode=signedout ;; esac
         case "$mode" in
           ok) echo '{"type":"item.updated","item":{"id":"i1","type":"agent_message","text":"# Harbour plan"}}'
@@ -88,7 +87,7 @@ struct FakeTools {
         for home in ["puma-home", "own-home"] { try FileManager.default.createDirectory(at: folder.appendingPathComponent(home), withIntermediateDirectories: true) }
         try set(mode)
         if signedIn.contains("claude") { try Data().write(to: folder.appendingPathComponent("claude-in")) }
-        if signedIn.contains("own-codex") { try Data().write(to: folder.appendingPathComponent("own-home/in")) }
+        if signedIn.contains("own-codex") { for name in ["in", "auth.json"] { try Data().write(to: folder.appendingPathComponent("own-home/\(name)")) } }
         if signedIn.contains("puma-codex") { try Data().write(to: folder.appendingPathComponent("puma-home/in")) }
     }
 
@@ -144,24 +143,16 @@ struct FakeTools {
         #expect(fake.read("args.txt").contains(#"cli_auth_credentials_store="keyring""#))
     }
 
-    @Test func thePerson_sCodexKeepsItsLoginWhereItsSettingsSay() throws {
+    @Test func thePerson_sCodexIsToldToLookWhereItsLoginIs() throws {
         let fake = try FakeTools()
         defer { fake.remove() }
         let own = fake.folder.appendingPathComponent("own-home")
+        // Codex keeps a login in a file only as auth.json; signed in without one, it is in the Keychain. Puma reads neither.
+        try Data("cli_auth_credentials_store = \"file\"\n".utf8).write(to: own.appendingPathComponent("config.toml"))
+        #expect(fake.tools.credentialStore(of: own) == "keyring")
+        try Data().write(to: own.appendingPathComponent("auth.json"))
         #expect(fake.tools.credentialStore(of: own) == "file")
-        for (settings, store) in [("model = \"x\"\ncli_auth_credentials_store = \"keyring\"\n", "keyring"),
-                                  ("cli_auth_credentials_store = \"auto\" # mine\n", "auto"),
-                                  ("[profiles.work]\ncli_auth_credentials_store = \"keyring\"\n", "file"),
-                                  ("note = \"\"\"\n[not a table]\n\"\"\"\ncli_auth_credentials_store = \"keyring\"\n", "keyring"),
-                                  ("paths = [\n  [\"a\", \"b\"],\n]\ncli_auth_credentials_store = 'keyring'\n", "keyring"),
-                                  ("cli_auth_credentials_store_x = \"keyring\"\n", "file"),
-                                  ("# old = [\ncli_auth_credentials_store = keyring\n", "keyring"),
-                                  ("notify = [] # [\ncli_auth_credentials_store = \"keyring\"\n", "keyring"),
-                                  ("x = [\"[a\"]\ncli_auth_credentials_store = \"keyring\"\n", "keyring"),
-                                  ("cli_auth_credentials_store = \"auto\" # \"keyring\"\n", "auto")] {
-            try Data(settings.utf8).write(to: own.appendingPathComponent("config.toml"))
-            #expect(fake.tools.credentialStore(of: own) == store, "\(settings)")
-        }
+        #expect(fake.tools.credentialStore(of: fake.folder.appendingPathComponent("puma-home")) == "keyring")
     }
 
     @Test(arguments: [
