@@ -99,7 +99,7 @@ import Testing
     @Test func anAppInACallForTwoSecondsIsOffered() async {
         let bench = await Bench(calls: [AppSound(pid: 7, usesMicrophone: true, plays: true)])
         #expect(bench.app.island.card == nil)
-        #expect(await bench.settle(seconds: 3) { bench.app.island.card == .call(.init(title: "Meeting detected", when: "Now")) })
+        #expect(await bench.settle { bench.app.island.card == .call(.init(title: "Meeting detected", when: "Now")) })
     }
 
     @Test func aMeetingThatIsAboutToStartIsAnnouncedOnce() async {
