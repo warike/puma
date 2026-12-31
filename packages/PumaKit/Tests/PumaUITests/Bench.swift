@@ -1,3 +1,4 @@
+import CoreText
 import Foundation
 import PumaCore
 import PumaMocks
@@ -19,6 +20,7 @@ import PumaMocks
          canType: Bool = true, microphone: Permission = .granted, calls: [AppSound] = [], writing: ScriptedWriting = ScriptedWriting(),
          signIn: ScriptedSignIn = ScriptedSignIn(logins: [.claude: .signedIn(Account(plan: "Claude Pro", isOwnLogin: true))]),
          meaning: ScriptedMeaning = ScriptedMeaning()) async {
+        _ = Self.typefaces
         store = MemoryNotes(notes)
         typer = PaperTyper(canType: canType)
         access = OpenAccess(microphone: microphone)
@@ -33,9 +35,19 @@ import PumaMocks
         await app.recorder.load()
     }
 
-    /// Lets the work that was started run, until `isDone`. False: it never was, in 30 s, a limit only to fail by.
-    func settle(until isDone: () -> Bool) async -> Bool {
-        for _ in 0..<6_000 where !isDone() { try? await Task.sleep(for: .milliseconds(5)) }
+    /// The app's own typefaces, which the app finds in its bundle. Without them each text asks a weight of a font that is
+    /// not there, and macOS says so in a dozen lines, a million lines in a run of the tests.
+    private static let typefaces: Void = {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appending(path: "../../../../apps/macos/Resources/fonts").standardized
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        for file in files where file.pathExtension == "ttf" { CTFontManagerRegisterFontsForURL(file as CFURL, .process, nil) }
+    }()
+
+    /// Lets the work that was started run, until `isDone`. False: it never was within `bound`, a limit only to fail by,
+    /// counted on the clock so that a slow `isDone` cannot stretch it.
+    func settle(within bound: Duration = .seconds(30), until isDone: () -> Bool) async -> Bool {
+        let end = ContinuousClock.now + bound
+        while !isDone(), ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(5)) }
         return isDone()
     }
 

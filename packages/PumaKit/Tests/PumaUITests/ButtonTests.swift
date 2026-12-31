@@ -17,20 +17,33 @@ import Testing
     /// Found, never pressed, and why.
     private static let unpressed = ["Share": "opens a panel of macOS over whatever is on the screen",
                                     "Copied": "a copy button for a moment after it copied, pressed under its own name"]
-    /// Every button found so far, in any place.
-    private static var reached: Set<Button> = []
+    /// Every button pressed so far, in any place, by what it was expected to do and whether it was turned on.
+    private static var pressed: Set<Pressed> = []
+    private struct Pressed: Hashable {
+        let key: String, number: Int, isOn: Bool
+    }
+
+    /// Its line in the table: the one for the place, where the place makes it do something else, or the one for its name.
+    /// A place's line is for what the place shows; what comes up later, like a window it opens, is what it is everywhere.
+    private static func key(_ button: Button, shownBy place: Place?) -> String {
+        guard let place, expected["\(place.rawValue): \(button.name)"] != nil else { return button.name }
+        return "\(place.rawValue): \(button.name)"
+    }
 
     @Test(arguments: Place.allCases) func everyButtonDoesWhatItsNameSays(in place: Place) async {
         Clipboard.board = NSPasteboard(name: .init("puma-tests"))
-        // How to get to each button: the ones to press before it. What a place shows is pressed there; what comes up later
-        // is pressed the first time it is found, or each place would walk through the whole app.
+        // How to get to each button: the ones to press before it. A button is pressed once in every place where it can do
+        // something else: the first time it is found, again where the table has a line for that place, or where it is turned
+        // off. Pressed again for every way to reach it, each place would walk through the whole app.
         var ways: [[Button]] = [[]], here: Set<Button> = []
         while !ways.isEmpty {
             let way = ways.removeFirst(), stage = await Stage(place)
             for button in way.dropLast() { await stage.press(button) }
-            if let last = way.last { await stage.check(last, Self.expected["\(place.rawValue): \(last.name)"] ?? Self.expected[last.name]) }
+            if let last = way.last { await stage.check(last, Self.expected[Self.key(last, shownBy: way.count == 1 ? place : nil)]) }
+            let off = stage.turnedOff()
             for button in stage.buttons() where Self.unpressed[button.name] == nil && here.insert(button).inserted {
-                if Self.reached.insert(button).inserted || way.isEmpty { ways.append(way + [button]) }
+                let pressed = Pressed(key: Self.key(button, shownBy: way.isEmpty ? place : nil), number: button.number, isOn: !off.contains(button))
+                if Self.pressed.insert(pressed).inserted { ways.append(way + [button]) }
             }
             stage.leave()
         }
@@ -166,13 +179,15 @@ struct Button: Hashable {
         app.connections.connect(provider)
         // Opening never ends here: it waits until the sign-in runs. The others wait until it asks or stops.
         let step = { app.connections.step(provider) }
-        _ = await bench.settle { place == .opening ? step().isRunning : !step().isRunning || step().isWaiting }
+        let isThere = await bench.settle(within: .seconds(5)) { place == .opening ? step().isRunning : !step().isRunning || step().isWaiting }
+        #expect(isThere, "\(place.rawValue): the sign-in never got to its step")
         if place == .wrongCode { app.connections.paste("old-code-0123456789abc#state-1234", isAsked: true) }
         if place == .notChosen { app.choose(.mac) }
         if place == .signedOut {
             bench.signIn.logins[.claude] = .signedOut
             app.connections.refresh()
-            _ = await bench.settle { app.connections.step(.claude) == .failed(.signedOut) }
+            let isOut = await bench.settle(within: .seconds(5)) { app.connections.step(.claude) == .failed(.signedOut) }
+            #expect(isOut, "signedOut: the sign-in never saw it")
         }
     }
 
@@ -207,16 +222,19 @@ struct Button: Hashable {
         case (.nothing, _), (_, true): #expect(changes().isEmpty, "\(said) should change nothing, changed \(changes().map(\.rawValue))")
         case (.leaves(let wanted, _), false) where wasSo: #expect(Set(changes()).isSubset(of: wanted), "\(said) is so already; it changed \(changes().map(\.rawValue))")
         case (.changes(let wanted), false):
-            let isSeen = await bench.settle { !Set(changes()).isDisjoint(with: wanted) }
+            let isSeen = await bench.settle(within: Change.bound(wanted)) { !Set(changes()).isDisjoint(with: wanted) }
             #expect(isSeen, "\(said) should change \(wanted.map(\.rawValue)), changed \(changes().map(\.rawValue))")
         case (.leaves(let wanted, let isSo), false):
-            let isSeen = await bench.settle { isSo(app) || !Set(changes()).isDisjoint(with: wanted) }
+            let isSeen = await bench.settle(within: Change.bound(wanted)) { isSo(app) || !Set(changes()).isDisjoint(with: wanted) }
             #expect(isSeen, "\(said) did not leave the app as its name says; it changed \(changes().map(\.rawValue))")
         }
     }
 
     /// Turned on: a press can do something.
     func isOn(_ button: Button) -> Bool { nodes()[button].map { Self.isTrue($0, "isAccessibilityEnabled") != false } ?? false }
+
+    /// The buttons shown that are turned off: a press changes nothing.
+    func turnedOff() -> Set<Button> { Set(nodes().filter { Self.isTrue($0.value, "isAccessibilityEnabled") == false }.keys) }
 
     /// What Share would hand over.
     var shared: String { bench.app.meeting.shared }

@@ -71,6 +71,12 @@ enum Change: String, CaseIterable {
     case writing
     /// The recorder starts or stops.
     case recording
+
+    /// How long a press may take to show: a press changes the app at once, but a sign-in, a writer, a calendar and the
+    /// recorder are ports whose mocks answer on a task of their own. A limit only to fail by.
+    static func bound(_ changes: [Change]) -> Duration {
+        changes.contains { [.signIn, .writing, .calendar, .recording].contains($0) } ? .seconds(5) : .seconds(1)
+    }
 }
 
 enum Expected {
