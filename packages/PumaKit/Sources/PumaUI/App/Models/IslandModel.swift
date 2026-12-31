@@ -22,6 +22,8 @@ import PumaCore
         case call(CallOffer)
         case stopped
         case question(Question)
+        /// Use this one?
+        case microphone(NewMicrophone)
     }
 
     /// Another app is in a call, or a meeting is about to start.
@@ -46,7 +48,7 @@ import PumaCore
     }
 
     public static let secondsToResume = 7.0
-    private static let secondsToAnswer = 15.0
+    static let secondsToAnswer = 15.0
     /// Enough to cross a gap, too short to notice.
     private static let secondsToLeave = 0.05
     /// How many icons the open row has.
@@ -139,7 +141,7 @@ import PumaCore
     private func expire() {
         expiring?.cancel()
         let seconds: Double? = switch card {
-        case .call: Self.secondsToAnswer
+        case .call, .microphone: Self.secondsToAnswer
         case .stopped: Self.secondsToResume
         case .question, nil: nil
         }

@@ -43,6 +43,7 @@ extension ButtonTests {
         "Light": .leaves { $0.preferences.theme == .light }, "Dark": .leaves { $0.preferences.theme == .dark }, "System": .leaves { $0.preferences.theme == .system },
         "Side of the screen": .leaves { $0.preferences.place == .side }, "Notch": .leaves { $0.preferences.place == .notch },
         "Desk microphone": .leaves { $0.preferences.microphone == "desk" }, "Same as macOS": .leaves { $0.preferences.microphone == nil },
+        "Switch": .leaves { $0.preferences.microphone == "phones" }, "Don't Switch": .leaves { $0.preferences.microphone == "desk" },
         "Hear calls": .changes([.setting]), "Live text": .changes([.setting]), "Notice meetings": .changes([.setting]),
         "Add Italian": .leaves { $0.preferences.languages.contains("it") }, "Afrikaans": .changes([.setting]), "Danish": .changes([.setting]),
         "Dutch": .changes([.setting]), "English": .changes([.setting]), "Icelandic": .changes([.setting]), "Italian": .changes([.setting]),

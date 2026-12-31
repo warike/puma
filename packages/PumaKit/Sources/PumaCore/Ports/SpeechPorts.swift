@@ -14,15 +14,35 @@ import Foundation
     /// `microphone`: the id of the chosen one; nil: whichever macOS uses.
     func source(for side: Side, microphone: String?) throws -> any SoundSource
     var microphones: [MicrophoneChoice] { get }
+    /// The microphones each time one comes or goes, or macOS uses another; the first time at once. Only the latest waits to
+    /// be read.
+    func changes() -> AsyncStream<Microphones>
 }
 
 public struct MicrophoneChoice: Sendable, Hashable, Identifiable {
+    /// How the person connected it. None: nobody did. It is the Mac's own, a phone nearby, or made up by an app.
+    public enum Link: Sendable { case none, bluetooth, cable }
+
     public let id: String
     public let name: String
+    public let link: Link
 
-    public init(id: String, name: String) {
+    public init(id: String, name: String, link: Link = .none) {
         self.id = id
         self.name = name
+        self.link = link
+    }
+}
+
+/// The microphones of this Mac at one moment.
+public struct Microphones: Sendable, Equatable {
+    public let all: [MicrophoneChoice]
+    /// The id of the one macOS uses.
+    public let used: String?
+
+    public init(all: [MicrophoneChoice], used: String?) {
+        self.all = all
+        self.used = used
     }
 }
 

@@ -18,7 +18,7 @@ extension Walk {
         app.island.show(.call(.init(title: "Weekly design call", when: "Now")))
         await pause(1.2)
         picture("43-notch-call")
-        app.island.closeCard()
+        await microphoneCard("44-notch-microphone")
         app.preferences.place = .side
         await pause(0.5)
     }
@@ -39,10 +39,17 @@ extension Walk {
         app.island.show(.stopped)
         await pause(0.6)
         picture("13-right-card")
-        app.island.closeCard()
+        await microphoneCard("14-right-microphone")
         app.preferences.drop(at: .left, height: 0.5)
         app.island.point(isInside: false)
         await pause(1)
+    }
+
+    private func microphoneCard(_ name: String) async {
+        app.island.show(.microphone(NewMicrophone(MicrophoneChoice(id: "phones", name: "Studio headphones", link: .bluetooth), before: nil)))
+        await pause(4)
+        picture(name)
+        app.island.closeCard()
     }
 
     private func openAndClose(_ name: String) async {

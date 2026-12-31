@@ -79,6 +79,12 @@ import Testing
         #expect(first?.contains { $0.pid == getpid() } == false)
     }
 
+    @Test func theMicrophonesAreToldAtOnce() async {
+        let sound = MacSound()
+        var changes = sound.changes().makeAsyncIterator()
+        #expect(await changes.next()?.all == sound.microphones)
+    }
+
     @Test func aCalendarNobodyAllowedGivesNoMeetings() {
         let calendars = MacCalendars(access: SystemAccess(store: store))
         var readings = 0

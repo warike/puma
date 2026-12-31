@@ -41,6 +41,34 @@ extension AudioObjectID {
         }
         return status == noErr && device != none ? device : nil
     }
+
+    /// The id of the microphone macOS uses.
+    static var usedMicrophone: String? {
+        guard let device = system.values(kAudioHardwarePropertyDefaultInputDevice, none).first, device != none else { return nil }
+        var address = address(kAudioDevicePropertyDeviceUID)
+        var uid: Unmanaged<CFString>?, size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
+        guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, &uid) == noErr else { return nil }
+        return uid?.takeRetainedValue() as String?
+    }
+}
+
+/// Calls `told` at once, and then each time one of some properties of the Mac's sound changes, until it is stopped. All
+/// of it happens on `queue`.
+final class SystemWatch: @unchecked Sendable {
+    private let queue = DispatchQueue(label: "sound of the Mac", qos: .utility)
+    private let selectors: [AudioObjectPropertySelector]
+    private let changed: AudioObjectPropertyListenerBlock
+
+    init(_ selectors: [AudioObjectPropertySelector], told: @escaping @Sendable () -> Void) {
+        self.selectors = selectors
+        changed = { _, _ in told() }
+        queue.async { [self] in
+            for selector in selectors { _ = AudioObjectID.system.listen(selector, on: queue, changed) }
+            told()
+        }
+    }
+
+    func stop() { queue.async { [self] in for selector in selectors { AudioObjectID.system.stopListening(selector, on: queue, changed) } } }
 }
 
 /// The other apps using sound.
