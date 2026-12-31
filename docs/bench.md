@@ -8,7 +8,7 @@ RUNS=3 IDLE=60 make bench     # three runs, a minute at rest
 BENCH_LOCK=/path/lock make bench   # wait for other benches that use the same lock
 ```
 
-It writes `build/bench/<machine>-<commit>.json`, with every run and the median, the least and the most of each measure, and prints a table. The commit ends in `-dirty` when the code differs from it. Before each run it waits while the load of the last minute is above 3 (`MAX_LOAD`), and keeps the load in the file. Compare two files of the same Mac only. `PumaCheck call long.wav 3 a.wav` runs only the call, three times, after dictating `a.wav`, and prints each note.
+It writes `build/bench/<machine>-<commit>.json`, with every run and the median, the least and the most of each measure, and prints a table. The commit ends in `-dirty` when the code differs from it. Before each run it waits while the load of the last minute is above 3 (`MAX_LOAD`), and keeps the load in the file. Compare two files of the same Mac only. `PumaCheck call out.json room.wav call.wav 3 a.wav` runs only a call, three times, after dictating `a.wav`: the room from one file and the Mac's sound from the other, or silence for `-`. It prints each note and writes what each call measured to `out.json`.
 
 | Measure | What it is |
 | --- | --- |

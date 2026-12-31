@@ -85,9 +85,11 @@ extension Benchmark {
                       speakers: Set(stretches.map(\.id)).count)
     }
 
-    func take(_ clip: Clip) async -> Called {
+    /// `call`: what the Mac plays meanwhile; nil: silence.
+    func take(_ clip: Clip, call: URL? = nil) async -> Called {
         _ = await wait(30) { app.recorder.mode == .idle }
         sounds.files = [.room: clip.url]
+        sounds.files[.call] = call
         app.notetaker.begin()
         var peak = 0.0
         let began = clock.now
