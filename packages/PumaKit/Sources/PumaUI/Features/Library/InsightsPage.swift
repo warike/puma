@@ -58,7 +58,7 @@ struct InsightsPage: View {
                 Text(Insights.comparedWithTyping(wordsPerMinute)).textStyle(.body, .onGreenSoft)
                 SpeedGauge(wordsPerMinute, of: Insights.fastest, unit: "words a minute").padding(.top, Space.xl)
             } else {
-                Text("Not known yet: no dictation has its length.").textStyle(.body, .onGreenSoft)
+                Text("Not known yet. Hold \(app.shortcuts.dictate) and speak, and it is worked out from how long you took.").textStyle(.body, .onGreenSoft)
             }
             Text("typing is about \(Insights.typing)").textStyle(.body, .onGreenSoft).frame(maxWidth: .infinity).padding(.top, Space.s)
         }
