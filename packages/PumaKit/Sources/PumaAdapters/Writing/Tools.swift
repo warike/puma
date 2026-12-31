@@ -42,15 +42,15 @@ public struct Tools: Sendable {
         return environment
     }
 
-    /// Puma's Codex home, with the one setting it needs: Codex keeps its sign-in in the Keychain, not in a file. Nil: the
-    /// setting could not be written, and nothing may sign in there.
+    /// Puma's Codex home, with the one setting it holds and nothing else: Codex keeps its sign-in in the Keychain, not in a
+    /// file. Nil: the setting could not be written, and nothing may sign in there.
     func preparedCodexHome() -> URL? {
-        let config = codexHome.appendingPathComponent("config.toml")
-        if Self.store(in: config) != "keyring" {
+        let config = codexHome.appendingPathComponent("config.toml"), setting = Data("cli_auth_credentials_store = \"keyring\"\n".utf8)
+        if (try? Data(contentsOf: config)) != setting {
             try? FileManager.default.createDirectory(at: codexHome, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-            try? Data("cli_auth_credentials_store = \"keyring\"\n".utf8).write(to: config)
+            try? setting.write(to: config)
         }
-        return Self.store(in: config) == "keyring" ? codexHome : nil
+        return (try? Data(contentsOf: config)) == setting ? codexHome : nil
     }
 
     /// Where a Codex home keeps its login: Puma's own in the Keychain; the person's where their settings say, a file unless

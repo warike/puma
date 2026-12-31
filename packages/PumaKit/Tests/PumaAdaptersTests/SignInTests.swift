@@ -90,9 +90,11 @@ import Testing
     @Test func puma_sCodexHomeAlwaysKeepsItsLoginInTheKeychain() throws {
         let fake = try FakeTools()
         defer { fake.remove() }
-        try Data("model = \"x\"\n".utf8).write(to: fake.folder.appendingPathComponent("puma-home/config.toml"))
-        _ = fake.tools.preparedCodexHome()
-        #expect(fake.read("puma-home/config.toml").contains(#"cli_auth_credentials_store = "keyring""#))
+        for settings in ["model = \"x\"\n", "note = \"\"\"\ncli_auth_credentials_store = \"keyring\"\n\"\"\"\n", "cli_auth_credentials_store_x = \"keyring\"\n"] {
+            try Data(settings.utf8).write(to: fake.folder.appendingPathComponent("puma-home/config.toml"))
+            #expect(fake.tools.preparedCodexHome() != nil)
+            #expect(fake.read("puma-home/config.toml") == "cli_auth_credentials_store = \"keyring\"\n", "\(settings)")
+        }
     }
 
     @Test func anExpiredWordBeforeThePageOpensIsNotTheEnd() {
