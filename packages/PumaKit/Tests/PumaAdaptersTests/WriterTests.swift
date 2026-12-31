@@ -56,8 +56,11 @@ struct FakeTools {
           case "$CODEX_HOME" in *puma-home) look=puma ;; esac
           [ -f "$here/breaks-$look" ] && exit 2
           [ -f "$here/hangs-up-$look" ] && kill -HUP $$
-          # A look that takes its time, and finishes even when it is told to stop.
-          [ -f "$here/slow-$look" ] && { trap '' TERM; sleep 0.5; }
+          # A look held until the test lets it go, which finishes even when it is told to stop. It says it was asked.
+          if [ -f "$here/held-$look" ]; then
+            trap '' TERM; touch "$here/asked-$look"
+            while [ -d "$here" ] && [ ! -f "$here/go-on" ]; do sleep 0.01; done
+          fi
           if [ -f "$CODEX_HOME/$login" ]; then echo "Logged in using ChatGPT"; exit 0; fi; echo "Not logged in"; exit 1
         fi
         if [ "$1 $2" = "login --device-auth" ]; then
@@ -105,6 +108,13 @@ struct FakeTools {
 
     func set(_ mode: String) throws { try Data(mode.utf8).write(to: folder.appendingPathComponent("mode")) }
     func read(_ name: String) -> String { (try? String(contentsOf: folder.appendingPathComponent(name), encoding: .utf8)) ?? "" }
+    /// Waits until the fake writes `name`. False: it did not in 30 s, a limit only to fail by.
+    func appears(_ name: String) async -> Bool {
+        let file = folder.appendingPathComponent(name).path
+        for _ in 0..<3_000 where !FileManager.default.fileExists(atPath: file) { try? await Task.sleep(for: .milliseconds(10)) }
+        return FileManager.default.fileExists(atPath: file)
+    }
+
     func remove() { try? FileManager.default.removeItem(at: folder) }
 }
 
@@ -190,10 +200,12 @@ struct FakeTools {
     @Test func aSummaryStoppedWhileCodexIsAskedSendsNothing() async throws {
         let fake = try FakeTools(signedIn: ["own-codex"])
         defer { fake.remove() }
-        try Data().write(to: fake.folder.appendingPathComponent("slow-file"))
+        try Data().write(to: fake.folder.appendingPathComponent("held-file"))
         let writing = Task { try await MacWriting(tools: fake.tools).write(.summary(of: Material.Parts(said: "Hi.")), with: .chatgpt) { _ in } }
-        try await Task.sleep(for: .milliseconds(250))
+        // Stopped while the login check is asked, which then answers.
+        #expect(await fake.appears("asked-file"))
         writing.cancel()
+        try Data().write(to: fake.folder.appendingPathComponent("go-on"))
         _ = try? await writing.value
         #expect(fake.read("args.txt").isEmpty, "codex exec ran after the summary was stopped")
     }
