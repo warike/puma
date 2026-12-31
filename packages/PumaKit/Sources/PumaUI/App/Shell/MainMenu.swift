@@ -3,13 +3,18 @@ import AppKit
 /// The menu bar while Puma is in front. The keys for copy, paste and quit work only because they are in it.
 @MainActor enum MainMenu {
     static func make(app: AppModel) -> NSMenu {
-        let menu = NSMenu()
-        for part in [puma(app), edit(), window(app)] {
-            let item = NSMenuItem()
-            item.submenu = part
-            menu.addItem(item)
-        }
+        let menu: NSMenu = NSMenu()
+        menu.addItem(holding(puma(app)))
+        menu.addItem(holding(edit()))
+        menu.addItem(holding(window(app)))
         return menu
+    }
+
+    /// The item in the menu bar that opens one menu.
+    private static func holding(_ submenu: NSMenu) -> NSMenuItem {
+        let item: NSMenuItem = NSMenuItem()
+        item.submenu = submenu
+        return item
     }
 
     private static func puma(_ app: AppModel) -> NSMenu {
