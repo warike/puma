@@ -33,8 +33,8 @@ public actor VoiceSorting: VoiceSorter {
         for (index, part) in heard.enumerated() {
             guard let ear = part.ear as? WindowEar else { continue }
             let windows = try await ear.windows(), next = index + 1 < heard.count ? heard[index + 1].at : .infinity
-            for (packed, start) in zip(windows.features, windows.starts) where part.at + start < next {
-                features.append(try PropertyListDecoder().decode(DiarizationFeatures.self, from: packed))
+            for (window, start) in zip(windows.features, windows.starts) where part.at + start < next {
+                features.append(window)
                 starts.append(part.at + start)
             }
         }
