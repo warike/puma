@@ -207,10 +207,10 @@ struct Button: Hashable {
         case (.nothing, _), (_, true): #expect(changes().isEmpty, "\(said) should change nothing, changed \(changes().map(\.rawValue))")
         case (.leaves(let wanted, _), false) where wasSo: #expect(Set(changes()).isSubset(of: wanted), "\(said) is so already; it changed \(changes().map(\.rawValue))")
         case (.changes(let wanted), false):
-            let isSeen = await bench.settle(seconds: 1) { !Set(changes()).isDisjoint(with: wanted) }
+            let isSeen = await bench.settle { !Set(changes()).isDisjoint(with: wanted) }
             #expect(isSeen, "\(said) should change \(wanted.map(\.rawValue)), changed \(changes().map(\.rawValue))")
         case (.leaves(let wanted, let isSo), false):
-            let isSeen = await bench.settle(seconds: 1) { isSo(app) || !Set(changes()).isDisjoint(with: wanted) }
+            let isSeen = await bench.settle { isSo(app) || !Set(changes()).isDisjoint(with: wanted) }
             #expect(isSeen, "\(said) did not leave the app as its name says; it changed \(changes().map(\.rawValue))")
         }
     }
