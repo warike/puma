@@ -55,21 +55,23 @@ public struct Tools: Sendable {
 
     /// The Codex home that is signed in, and where its login is: Puma's own first, in the Keychain; then the person's, when
     /// their own settings find a login and it is the only one, in the Keychain or in a file. With one in each, which may be
-    /// two accounts, or one their settings do not look at, Puma cannot tell which the person uses: their home is not used.
-    /// Nil: neither.
+    /// two accounts, one their settings do not look at, or a look that cannot say (`codex login status` says 0 signed in, 1
+    /// not, anything else nothing), Puma cannot tell which the person uses: their home is not used. Nil: neither.
     func signedInCodexHome() async -> (home: URL, isOwn: Bool, store: String)? {
         guard let codex = path(.chatgpt) else { return nil }
-        if let home = preparedCodexHome(), await isSignedIn(codex, home, store: "keyring") { return (home, false, "keyring") }
-        guard FileManager.default.fileExists(atPath: ownCodexHome.path),
-              await ToolRun.output(codex, ["login", "status"], environment(.chatgpt, home: ownCodexHome)).status == 0 else { return nil }
-        var stores: [String] = []
-        for store in ["keyring", "file"] where await isSignedIn(codex, ownCodexHome, store: store) { stores.append(store) }
-        return stores.count == 1 ? (ownCodexHome, true, stores[0]) : nil
+        if let home = preparedCodexHome(), await look(codex, home, store: "keyring") == 0 { return (home, false, "keyring") }
+        guard FileManager.default.fileExists(atPath: ownCodexHome.path), await look(codex, ownCodexHome, store: nil) == 0 else { return nil }
+        let keyring = await look(codex, ownCodexHome, store: "keyring"), file = await look(codex, ownCodexHome, store: "file")
+        switch (keyring, file) {
+        case (0, 1): return (ownCodexHome, true, "keyring")
+        case (1, 0): return (ownCodexHome, true, "file")
+        default: return nil
+        }
     }
 
-    /// `codex login status` looking only where `store` says, as `codex exec` is then told to.
-    private func isSignedIn(_ codex: String, _ home: URL, store: String) async -> Bool {
-        await ToolRun.output(codex, ["login", "status", "-c", Self.store(store)], environment(.chatgpt, home: home)).status == 0
+    /// `codex login status`, looking only where `store` says, as `codex exec` is then told to; nil: where its settings say.
+    private func look(_ codex: String, _ home: URL, store: String?) async -> Int32 {
+        await ToolRun.output(codex, ["login", "status"] + (store.map { ["-c", Self.store($0)] } ?? []), environment(.chatgpt, home: home)).status
     }
 
     /// The setting that tells Codex where its login is.
