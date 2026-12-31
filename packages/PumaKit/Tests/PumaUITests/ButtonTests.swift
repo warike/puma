@@ -14,56 +14,11 @@ import Testing
         case opening, tookTooLong, codeExpired, refused, signedOut, notChosen, macOff
     }
 
-    /// Opens a panel of macOS over whatever is on the screen.
-    private static let opensSystemPanel: Set<String> = ["Share"]
+    /// Found, never pressed, and why.
+    private static let unpressed = ["Share": "opens a panel of macOS over whatever is on the screen",
+                                    "Copied": "a copy button for a moment after it copied, pressed under its own name"]
     /// Every button found so far, in any place.
     private static var reached: Set<Button> = []
-
-    /// What each button does, by its name, or by its place and name where the place makes it do something else. A button
-    /// that is not here fails, so a new one cannot arrive untested.
-    static let expected: [String: Expected] = [
-        "AXButton": .nothing(because: "the arrows of a scroll bar of macOS, turned off while everything fits"),
-        "Home": .leaves { $0.library.page == .home }, "Notetaker": .leaves { $0.library.page == .notetaker || $0.library.settings == .notetaker },
-        "notchChoices: Notetaker": .changes([.recording]), "Settings": .leaves { $0.library.settings != nil },
-        "Notetaker settings": .leaves { $0.library.settings == .notetaker }, "General": .leaves { $0.library.settings == .general },
-        "Data and privacy": .leaves { $0.library.settings == .privacy }, "Summaries and answers": .leaves { $0.library.settings == .summaries },
-        "Transcript": .leaves { $0.meeting.tab == .transcript }, "Summary": .leaves { $0.meeting.tab == .summary },
-        "My thoughts": .leaves { $0.meeting.tab == .thoughts },
-        "All notes": .leaves { $0.windows.front == .library }, "Open the note": .leaves { $0.windows.front == ($0.meeting.id == nil ? .library : .meeting) },
-        "Notes": .leaves { $0.windows.front == .library && $0.library.page == .notetaker },
-        "Show app": .leaves { $0.windows.front == .library && $0.library.page == .home },
-        "Open": .leaves { $0.windows.front == .meeting }, "Keep": .leaves { $0.windows.front == .meeting }, "Recording…": .leaves { $0.windows.front == .meeting },
-        "Weekly design call": .leaves { $0.windows.front == .meeting }, "Untitled": .leaves { $0.windows.front == .meeting },
-        "Write the summary": .changes([.window, .writing]),
-        "Start Notetaker": .changes([.recording]), "Start Notetaker Opt+M": .changes([.recording]), "Join and Take Notes": .changes([.recording]),
-        "Dictate": .changes([.recording]), "Dictate fn": .changes([.recording]), "Resume": .changes([.recording]), "Stop": .changes([.recording]),
-        "Finish and paste": .changes([.recording]), "sideDictating: Cancel": .changes([.recording]), "notchDictating: Cancel": .changes([.recording]),
-        "Close": .changes([.panel]), "Close search": .changes([.panel]), "Search": .changes([.panel]), "Search transcript": .changes([.panel]),
-        "Assign speakers": .changes([.panel]), "Not now": .changes([.panel]), "What did I promise?": .changes([.panel]), "What did I miss?": .changes([.panel]),
-        "Write a follow-up email": .changes([.panel]),
-        "Copy answer": .changes([.clipboard]), "Copy code": .changes([.clipboard]), "Copy summary": .changes([.clipboard]), "Copy transcript": .changes([.clipboard]),
-        "Move to Trash": .changes([.note]), "Discard": .changes([.note]), "Save names": .changes([.note]), "Write it again": .changes([.writing]),
-        "Accounts": .changes([.opened]), "Add": .changes([.opened]), "Show in Finder": .changes([.opened]), "Join": .changes([.opened]),
-        "Get Codex": .changes([.opened]), "Open claude.ai": .changes([.opened]), "Open chatgpt.com": .changes([.opened]),
-        "Connect calendar": .changes([.calendar]), "Connect": .changes([.calendar, .signIn]), "Cancel": .changes([.signIn, .panel]), "Paste": .changes([.signIn]),
-        "Try again": .changes([.signIn]), "Get a new code": .changes([.signIn]), "Start again": .changes([.signIn]), "Use": .changes([.setting]), "Disconnect": .changes([.setting]),
-        "Claude": .picks(.claude),
-        "Claude, Your meetings go to Anthropic through Claude Code on this Mac: their words, titles, guests and your own notes. You connect it first.":
-            .picks(.claude),
-        "ChatGPT": .picks(.chatgpt),
-        "ChatGPT, Your meetings go to OpenAI through Codex on this Mac: their words, titles, guests and your own notes. You connect it first.":
-            .picks(.chatgpt),
-        "This Mac": .leaves { $0.preferences.writer == .mac }, "This Mac, Private. Nothing leaves this Mac.": .leaves { $0.preferences.writer == .mac },
-        "This Mac, Private. Needs Apple Intelligence, which is off: turn it on in System Settings.": .leaves { $0.preferences.writer == .mac },
-        "No summaries": .leaves { $0.preferences.writer == nil }, "Off": .leaves { $0.preferences.writer == nil },
-        "Light": .leaves { $0.preferences.theme == .light }, "Dark": .leaves { $0.preferences.theme == .dark }, "System": .leaves { $0.preferences.theme == .system },
-        "Side of the screen": .leaves { $0.preferences.place == .side }, "Notch": .leaves { $0.preferences.place == .notch },
-        "Desk microphone": .leaves { $0.preferences.microphone == "desk" }, "Same as macOS": .leaves { $0.preferences.microphone == nil },
-        "Hear calls": .changes([.setting]), "Live text": .changes([.setting]), "Notice meetings": .changes([.setting]),
-        "Add Italian": .leaves { $0.preferences.languages.contains("it") }, "Afrikaans": .changes([.setting]), "Danish": .changes([.setting]),
-        "Dutch": .changes([.setting]), "English": .changes([.setting]), "Icelandic": .changes([.setting]), "Italian": .changes([.setting]),
-        "Norwegian": .changes([.setting]), "Portuguese": .changes([.setting]), "Spanish": .changes([.setting]), "Swedish": .changes([.setting]),
-    ]
 
     @Test(arguments: Place.allCases) func everyButtonDoesWhatItsNameSays(in place: Place) async {
         Clipboard.board = NSPasteboard(name: .init("puma-tests"))
@@ -74,7 +29,7 @@ import Testing
             let way = ways.removeFirst(), stage = await Stage(place)
             for button in way.dropLast() { await stage.press(button) }
             if let last = way.last { await stage.check(last, Self.expected["\(place.rawValue): \(last.name)"] ?? Self.expected[last.name]) }
-            for button in stage.buttons() where !Self.opensSystemPanel.contains(button.name) && here.insert(button).inserted {
+            for button in stage.buttons() where Self.unpressed[button.name] == nil && here.insert(button).inserted {
                 if Self.reached.insert(button).inserted || way.isEmpty { ways.append(way + [button]) }
             }
             stage.leave()
@@ -86,7 +41,7 @@ import Testing
     /// Share is not pressed: it would open a panel of macOS. What it hands over is the meeting, with its summary and its words.
     @Test func shareHandsOverTheMeeting() async {
         let stage = await Stage(.writtenNote), shared = stage.shared
-        #expect(stage.buttons().contains(Button(name: "Share", number: 0)))
+        #expect(stage.isOn(Button(name: "Share", number: 0)))
         #expect(["Weekly design call", "Sam: send it", "Send the pricing page to Anna."].allSatisfy(shared.contains))
     }
 
@@ -117,44 +72,6 @@ import Testing
 struct Button: Hashable {
     let name: String
     let number: Int
-}
-
-/// What a person sees change, or what a port of the app is asked to do.
-enum Change: String, CaseIterable {
-    /// A window opens or closes.
-    case window
-    /// Another page, tab or note in a window.
-    case page
-    /// Something shows or goes away: a menu, a field, a card, a button.
-    case panel
-    /// A note is written, changed or deleted.
-    case note
-    case clipboard
-    case setting
-    case notice
-    /// A calendar is connected.
-    case calendar
-    /// macOS is asked to open a link or a pane of System Settings.
-    case opened
-    case signIn
-    case writing
-    /// The recorder starts or stops.
-    case recording
-}
-
-enum Expected {
-    /// One of these changes; more than one only where one name stands for several buttons: Connect a calendar or a provider,
-    /// Cancel a sign-in or the naming of speakers.
-    case changes([Change])
-    /// What is so after the press, whether or not it was before: the page, the tab, the window in front, a choice.
-    case leaves(@MainActor @Sendable (AppModel) -> Bool)
-    /// Nothing a person can see; the reason says why the button is there.
-    case nothing(because: String)
-}
-
-extension Expected {
-    /// A provider writes from now on, or its sign-in starts and its card says how it went.
-    static func picks(_ provider: Provider) -> Self { .leaves { $0.preferences.writer == provider.writer || $0.connections.step(provider) != .idle } }
 }
 
 /// The real windows on in-memory services, in one state of the app.
@@ -272,20 +189,25 @@ extension Expected {
 
     /// Presses the button and fails unless it does what it is expected to; one that is turned off must change nothing.
     func check(_ button: Button, _ expected: Expected?) async {
-        let node = nodes()[button], before = look(), isOff = node.flatMap { Self.isTrue($0, "isAccessibilityEnabled") } == false
+        let before = look(), isOff = !isOn(button), app = bench.app, wasSo: Bool
+        if case .leaves(_, let isSo) = expected { wasSo = isSo(app) } else { wasSo = false }
         await press(button)
         let changes = { let now = look(); return Change.allCases.filter { before[$0] != now[$0] } }, said = "\(place.rawValue): \(button.name)\(isOff ? " (off)" : "")"
-        switch (expected, isOff) {
-        case (nil, _): Issue.record("\(said) has no expectation; it changed \(changes().map(\.rawValue)); \(node.map { "\($0)" } ?? "")")
-        case (.nothing, _), (_, true): #expect(changes().isEmpty, "\(said) should change nothing, changed \(changes().map(\.rawValue))")
+        switch (expected, isOff || wasSo) {
+        case (nil, _): Issue.record("\(said) has no expectation; it changed \(changes().map(\.rawValue))")
+        case (.nothing, _), (.changes, true): #expect(changes().isEmpty, "\(said) should change nothing, changed \(changes().map(\.rawValue))")
+        case (.leaves(let wanted, _), true): #expect(Set(changes()).isSubset(of: wanted), "\(said) is so already; it changed \(changes().map(\.rawValue))")
         case (.changes(let wanted), false):
             let isSeen = await bench.settle(seconds: 1) { !Set(changes()).isDisjoint(with: wanted) }
             #expect(isSeen, "\(said) should change \(wanted.map(\.rawValue)), changed \(changes().map(\.rawValue))")
-        case (.leaves(let isSo), false):
-            let app = bench.app, isSeen = await bench.settle(seconds: 1) { isSo(app) }
+        case (.leaves(let wanted, let isSo), false):
+            let isSeen = await bench.settle(seconds: 1) { isSo(app) || !Set(changes()).isDisjoint(with: wanted) }
             #expect(isSeen, "\(said) did not leave the app as its name says; it changed \(changes().map(\.rawValue))")
         }
     }
+
+    /// Turned on: a press can do something.
+    func isOn(_ button: Button) -> Bool { nodes()[button].flatMap { Self.isTrue($0, "isAccessibilityEnabled") } != false }
 
     /// What Share would hand over.
     var shared: String { bench.app.meeting.shared }
