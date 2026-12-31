@@ -136,7 +136,7 @@ public struct WriterCardTop<Buttons: View>: View {
 
     public var body: some View {
         HStack(spacing: Space.m) {
-            Image(systemName: symbol).font(Typeface.symbol(15)).foregroundStyle(Palette.soft).frame(width: Metrics.glyph)
+            Image(systemName: symbol).font(Typeface.symbol(15)).edgeIcon(name).foregroundStyle(Palette.soft).frame(width: Metrics.glyph)
             VStack(alignment: .leading, spacing: Space.xxs) {
                 Text(name).textStyle(.bodyStrong)
                 Text(status).textStyle(.detail, isTrouble ? .alarm : isGood ? .ink : .soft)
