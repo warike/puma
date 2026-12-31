@@ -79,6 +79,21 @@ import PumaUI
     func picture(_ name: String) { check("picture \(name)", pictures.take(name, of: shell.islandPanel, over: .systemIndigo)) }
     func picture(_ name: String, _ window: WindowsModel.Window) { check("picture \(name)", pictures.take(name, of: shell.window(window))) }
 
+    /// Whether the scroll view at the middle of the window, on top, holds no more than it shows.
+    func showsWhole(_ window: WindowsModel.Window) -> Bool {
+        guard let view = shell.window(window)?.contentView, let front = view.hitTest(NSPoint(x: view.bounds.midX, y: view.bounds.midY))?.enclosingScrollView,
+              let held = front.documentView else { return false }
+        return held.frame.height <= front.contentView.bounds.height
+    }
+
+    /// As the person may have made it.
+    func resize(_ window: WindowsModel.Window, to size: CGSize) { shell.window(window)?.setContentSize(size) }
+
+    func fitsScreen(_ window: WindowsModel.Window) -> Bool {
+        guard let window = shell.window(window), let room = window.screen?.visibleFrame else { return false }
+        return room.contains(window.frame)
+    }
+
     var pillFrame: NSRect { shell.islandPanel.frame }
 
     /// Points at each icon of the open row in turn.

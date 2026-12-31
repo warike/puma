@@ -229,8 +229,15 @@ extension Walk {
         for page in LibraryModel.Settings.allCases {
             app.library.settings = page
             await pause(0.4)
+            check("Settings \(page.rawValue) shows whole, with nothing to scroll", showsWhole(.library))
             picture("32-settings-\(page.rawValue)", .library)
         }
+        app.library.settings = nil
+        resize(.library, to: Metrics.libraryMinimum)
+        app.library.settings = .general
+        await pause(0.4)
+        check("Settings makes a small window taller until General shows whole", showsWhole(.library))
+        check("and the window still fits the screen", fitsScreen(.library))
         app.library.settings = nil
         if let note = app.notes.saved.first(where: { $0.kind == .notetaker }) { app.open(note) }
         await pause(0.5)

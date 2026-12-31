@@ -37,7 +37,8 @@ public enum Metrics {
     public static let timeColumn: CGFloat = 58
 
     // The app's own window.
-    public static let library = CGSize(width: 1_020, height: 650)
+    /// Opens as tall as Settings' tallest page (General) needs, with a line to spare; a taller page grows the window.
+    public static let library = CGSize(width: 1_020, height: 720)
     public static let libraryMinimum = CGSize(width: 860, height: 540)
     public static let titleBar: CGFloat = 38
     public static let sidebar: CGFloat = 162
