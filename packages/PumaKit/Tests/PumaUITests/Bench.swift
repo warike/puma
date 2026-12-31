@@ -37,6 +37,9 @@ import PumaMocks
         await app.recorder.load()
     }
 
+    static let headphones = MicrophoneChoice(id: "phones", name: "Studio headphones", link: .bluetooth)
+    static let microphoneCard = IslandModel.Card.microphone(NewMicrophone(headphones, before: "desk"))
+
     /// The app's own typefaces, which the app finds in its bundle. Without them each text asks a weight of a font that is
     /// not there, and macOS says so in a dozen lines, a million lines in a run of the tests.
     private static let typefaces: Void = {

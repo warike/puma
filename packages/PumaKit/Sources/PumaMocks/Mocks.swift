@@ -47,8 +47,23 @@ public final class HandSounds: SoundSources {
     }
 
     public private(set) var sources: [Side: Source] = [:]
-    public let microphones = [MicrophoneChoice(id: "desk", name: "Desk microphone")]
-    public init() {}
+    public private(set) var microphones = [MicrophoneChoice(id: "desk", name: "Desk microphone")]
+    private let news = AsyncStream.makeStream(of: Microphones.self, bufferingPolicy: .unbounded)
+    public init() { use("desk") }
+
+    public func changes() -> AsyncStream<Microphones> { news.stream }
+
+    public func connect(_ microphone: MicrophoneChoice, isUsed: Bool) {
+        microphones.append(microphone)
+        use(isUsed ? microphone.id : "desk")
+    }
+
+    public func disconnect(_ id: String) {
+        microphones.removeAll { $0.id == id }
+        use("desk")
+    }
+
+    private func use(_ id: String) { news.continuation.yield(Microphones(all: microphones, used: id)) }
 
     public func source(for side: Side, microphone: String?) -> any SoundSource {
         let source = Source()

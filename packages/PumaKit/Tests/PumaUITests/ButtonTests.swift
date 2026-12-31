@@ -9,7 +9,7 @@ import Testing
 @MainActor @Suite(.serialized) struct ButtonTests {
     enum Place: String, CaseIterable, Sendable {
         case home, notetaker, pointedNote, emptyNotetaker, noAccount, writtenNote, noteWithoutSummary, chosenWriter, recording, finishing
-        case sideChoices, notchChoices, sideDictating, notchDictating, sideNoting, notchNoting, call, meetingSoon, stopped, keep, language
+        case sideChoices, notchChoices, sideDictating, notchDictating, sideNoting, notchNoting, call, meetingSoon, stopped, keep, language, microphone
         case summaries, claudeWaiting, wrongCode, chatgptWaiting, toolMissing, noNetwork, connected
         case opening, tookTooLong, codeExpired, refused, signedOut, notChosen, macOff, macOffNote
     }
@@ -161,6 +161,9 @@ struct Button: Hashable {
         case .stopped: app.island.show(.stopped)
         case .keep: app.island.show(.question(.keep(app.notes.saved[0].id)))
         case .language: app.island.show(.question(.add(language: "it")))
+        case .microphone: 
+            bench.sounds.connect(Bench.headphones, isUsed: true)
+            _ = await bench.settle { app.island.card != nil }
         case .summaries, .claudeWaiting, .wrongCode, .chatgptWaiting, .toolMissing, .noNetwork, .connected, .opening, .tookTooLong, .codeExpired, .refused,
              .signedOut, .notChosen, .macOff:
             await signIn()

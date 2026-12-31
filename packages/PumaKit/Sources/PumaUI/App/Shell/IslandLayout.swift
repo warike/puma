@@ -20,6 +20,7 @@ enum IslandLayout {
         case .card(.call): return outline(island.callCard)
         case .card(.stopped): return outline(island.stoppedCard)
         case .card(.question): return outline(island.questionCard)
+        case .card(.microphone): return outline(island.microphoneCard)
         }
     }
 

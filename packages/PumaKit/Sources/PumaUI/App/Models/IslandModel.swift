@@ -22,6 +22,8 @@ import PumaCore
         case call(CallOffer)
         case stopped
         case question(Question)
+        /// Use this one?
+        case microphone(NewMicrophone)
     }
 
     /// Another app is in a call, or a meeting is about to start.
@@ -46,7 +48,6 @@ import PumaCore
     }
 
     public static let secondsToResume = 7.0
-    private static let secondsToAnswer = 15.0
     /// Enough to cross a gap, too short to notice.
     private static let secondsToLeave = 0.05
     /// How many icons the open row has.
@@ -59,6 +60,8 @@ import PumaCore
     /// The icon of the open row that the pointer is on, or was on last.
     public private(set) var pointed = 0
     public private(set) var card: Card?
+    /// How long an offer waits.
+    @ObservationIgnored var secondsToAnswer = 15.0
     @ObservationIgnored private var leaving: Task<Void, Never>?
     @ObservationIgnored private var expiring: Task<Void, Never>?
 
@@ -139,7 +142,9 @@ import PumaCore
     private func expire() {
         expiring?.cancel()
         let seconds: Double? = switch card {
-        case .call: Self.secondsToAnswer
+        case .call: secondsToAnswer
+        // It may come up under the pointer, and then waits until the pointer leaves.
+        case .microphone: isPointed ? nil : secondsToAnswer
         case .stopped: Self.secondsToResume
         case .question, nil: nil
         }

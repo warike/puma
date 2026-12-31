@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreAudio
 import PumaCore
 
 struct SoundError: LocalizedError { let errorDescription: String? }
@@ -11,9 +12,28 @@ public final class MacSound: SoundSources {
         side == .room ? Microphone(microphone) : SystemSound()
     }
 
-    public var microphones: [MicrophoneChoice] {
+    public var microphones: [MicrophoneChoice] { Self.connected }
+
+    public func changes() -> AsyncStream<Microphones> {
+        AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
+            let watch = SystemWatch([kAudioHardwarePropertyDevices, kAudioHardwarePropertyDefaultInputDevice]) {
+                continuation.yield(Microphones(all: Self.connected, used: AudioObjectID.usedMicrophone))
+            }
+            continuation.onTermination = { _ in watch.stop() }
+        }
+    }
+
+    private nonisolated static var connected: [MicrophoneChoice] {
         AVCaptureDevice.DiscoverySession(deviceTypes: [.microphone, .external], mediaType: .audio, position: .unspecified).devices
-            .map { MicrophoneChoice(id: $0.uniqueID, name: $0.localizedName) }
+            .map { MicrophoneChoice(id: $0.uniqueID, name: $0.localizedName, link: link(UInt32(bitPattern: $0.transportType))) }
+    }
+
+    private nonisolated static func link(_ transport: UInt32) -> MicrophoneChoice.Link {
+        switch transport {
+        case kAudioDeviceTransportTypeBluetooth, kAudioDeviceTransportTypeBluetoothLE: .bluetooth
+        case kAudioDeviceTransportTypeUSB, kAudioDeviceTransportTypeThunderbolt, kAudioDeviceTransportTypeFireWire: .cable
+        default: .none
+        }
     }
 }
 

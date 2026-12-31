@@ -12,6 +12,8 @@ import PumaMocks
 
     init(room: URL, speed: Double = 1) { (files, self.speed) = ([.room: room], speed) }
 
+    func changes() -> AsyncStream<Microphones> { AsyncStream(bufferingPolicy: .bufferingNewest(1)) { $0.finish() } }
+
     func source(for side: Side, microphone: String?) throws -> any SoundSource {
         let sound = try files[side].map(FileSound.init) ?? FileSound()
         return PlayedSound(count: sound.count, speed: speed, piece: sound.piece)

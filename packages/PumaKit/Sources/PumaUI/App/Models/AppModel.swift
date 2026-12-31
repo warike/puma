@@ -55,7 +55,10 @@ import PumaCore
     let services: Services
 
     @ObservationIgnored private var detector = CallDetector()
-    @ObservationIgnored private var watching: Task<Void, Never>?
+    @ObservationIgnored private var newcomers = MicrophoneDetector()
+    /// The microphone macOS used when last told.
+    @ObservationIgnored private var usedMicrophone: String?
+    @ObservationIgnored private var watching: [Task<Void, Never>] = []
     /// The apps that used sound when last told.
     @ObservationIgnored private var sounding: [AppSound] = []
     /// Armed only while a rule of the detector waits.
@@ -99,12 +102,14 @@ import PumaCore
         services.access.askEarly { [weak self] in self?.bindKeys() }
         agenda.start()
         connections.refresh()
-        watching = Task { [weak self, calls = services.calls] in
+        watching = [Task { [weak self, calls = services.calls] in
             for await apps in calls.changes() {
                 self?.sounding = apps
                 self?.lookForCall()
             }
-        }
+        }, Task { [weak self, sounds = services.sounds] in
+            for await microphones in sounds.changes() { self?.look(at: microphones) }
+        }]
     }
 
     public var isRecording: Bool { recorder.mode != .idle }
@@ -125,7 +130,28 @@ import PumaCore
     public var side: Preferences.Side { preferences.side ?? (shortcuts.isShared ? .right : .left) }
     /// The version of the app that runs.
     public var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
+
+    // MARK: Microphones
+
     public var microphones: [MicrophoneChoice] { services.sounds.microphones }
+
+    private func look(at microphones: Microphones) {
+        usedMicrophone = microphones.used
+        if case .microphone(let asked) = island.card, !microphones.all.contains(asked.choice) { island.closeCard() }
+        guard let new = newcomers.look(at: microphones, at: .now), new.choice.id != preferences.microphone, recorder.mode == .idle, island.card == nil
+        else { return }
+        island.show(.microphone(new))
+    }
+
+    /// It listens to the one macOS uses: nothing is chosen, or what is chosen is not connected.
+    private var followsMacOS: Bool { !microphones.contains { $0.id == preferences.microphone } }
+
+    /// No keeps the one used until now, also where macOS went over to the new one by itself.
+    public func answer(_ new: NewMicrophone, isYes: Bool) {
+        island.closeCard()
+        if isYes { preferences.microphone = new.choice.id }
+        else if followsMacOS, usedMicrophone == new.choice.id { preferences.microphone = new.before }
+    }
 
     // MARK: Calls
 
