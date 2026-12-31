@@ -111,7 +111,7 @@ private struct WaitingSteps: View {
                 }
                 Button("Open \(provider.site)", action: actions.openPage).buttonStyle(.words())
             }
-            .padding(.horizontal, Space.m).frame(minHeight: Metrics.control).surface(.quiet, radius: Metrics.controlRadius)
+            .padding(.horizontal, Space.m).frame(minHeight: Metrics.iconBar).surface(.quiet, radius: Metrics.controlRadius)
         }
     }
 }

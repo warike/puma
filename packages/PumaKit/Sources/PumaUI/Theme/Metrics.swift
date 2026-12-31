@@ -16,6 +16,8 @@ public enum Metrics {
     // Controls.
     public static let iconButton: CGFloat = 28
     public static let control: CGFloat = 32
+    /// A bar that holds an icon button, `Space.edge` above and below its light.
+    public static let iconBar: CGFloat = iconButton + 2 * Space.edge
     public static let largeControl: CGFloat = 36
     public static let bar: CGFloat = 48
     public static let nameField: CGFloat = 50
