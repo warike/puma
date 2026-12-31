@@ -70,7 +70,7 @@ struct MeetingPage: View {
                     }
                 }
                 .buttonStyle(.capsule(isLarge: true))
-                AskBar(hint: "Ask anything", example: isRecording ? "What did I miss?" : "Write a follow-up email") { app.meetingTalk.ask($0) }
+                AskBar(hint: "Ask anything", suggestion: .about(meeting.note, isRecording: isRecording)) { app.meetingTalk.ask($0) }
             }
         }
         .padding(.horizontal, Space.xxl).padding(.top, Space.m).padding(.bottom, Space.xl)

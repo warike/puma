@@ -32,7 +32,7 @@ struct NotetakerPage: View {
         .overlay(alignment: .bottom) {
             VStack(spacing: Space.m) {
                 TalkAnswer(app: app, talk: app.libraryTalk)
-                AskBar(hint: "Ask anything about your meetings", example: "What did I promise?") { app.libraryTalk.ask($0) }
+                AskBar(hint: "Ask anything about your meetings", suggestion: .promised) { app.libraryTalk.ask($0) }
             }
             .padding(.horizontal, Space.page).padding(.bottom, Space.l)
         }

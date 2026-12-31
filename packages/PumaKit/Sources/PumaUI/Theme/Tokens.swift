@@ -47,6 +47,8 @@ public enum Motion {
 
     /// How a selection moves to its new row: with the swing, or at once for someone who asked for less motion.
     public static func slide(isStill: Bool) -> Animation? { isStill ? nil : swing }
+    /// How a control takes its new look when it is pointed at or clicked into: softly, or at once for less motion.
+    public static func fade(isStill: Bool) -> Animation? { isStill ? nil : .easeOut(duration: appear) }
 }
 
 /// How long Puma waits for work it cannot see the end of.
@@ -63,6 +65,8 @@ public struct Shadow: Sendable {
 
     public static let none = Shadow(opacity: 0, radius: 0, drop: 0)
     public static let bar = Shadow(opacity: 0.05, radius: 6, drop: 3)
+    /// A bar under the pointer, a little higher.
+    public static let lifted = Shadow(opacity: 0.08, radius: 8, drop: 4)
     public static let list = Shadow(opacity: 0.12, radius: 8, drop: 4)
     public static let card = Shadow(opacity: 0.1, radius: 12, drop: 4)
     public static let sheet = Shadow(opacity: 0.28, radius: 22, drop: 9)
