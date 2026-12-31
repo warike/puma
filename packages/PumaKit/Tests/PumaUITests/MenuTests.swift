@@ -22,6 +22,16 @@ import Testing
         }
     }
 
+    /// While the meeting is being written down, Move to Trash is turned off, and drawn as the others.
+    @Test func moveToTrashIsGreyWhileItCannotBeChosen() async throws {
+        let bench = await Bench()
+        bench.app.notetaker.begin()
+        bench.app.openMeeting()
+        #expect(bench.app.meeting.phase != .done)
+        let trash = try #require(await Self.opened(AnyView(MeetingBar(app: bench.app)))?.items.first { $0.title == "Move to Trash" })
+        #expect(!trash.isEnabled && !Self.isRed(trash))
+    }
+
     private static var note: Note {
         var note = Note(kind: .notetaker)
         note.title = "Weekly design call"
@@ -45,12 +55,15 @@ import Testing
         window.contentView = NSHostingView(rootView: content)
         window.orderFrontRegardless()
         defer { window.orderOut(nil) }
-        try? await Task.sleep(for: .milliseconds(300))
         func popUps(in view: NSView) -> [NSPopUpButton] { ((view as? NSPopUpButton).map { [$0] } ?? []) + view.subviews.flatMap(popUps) }
-        for button in popUps(in: window.contentView ?? NSView()) {
-            guard let menu = button.menu else { continue }
-            _ = (menu.delegate as AnyObject?)?.perform(NSSelectorFromString("popUpButtonCell:willShowMenu:"), with: button.cell, with: menu)
-            if menu.items.contains(where: { $0.title == "Move to Trash" }) { return menu }
+        // SwiftUI puts the button in on a later pass; a busy Mac takes longer.
+        for _ in 0..<50 {
+            for button in popUps(in: window.contentView ?? NSView()) {
+                guard let menu = button.menu else { continue }
+                _ = (menu.delegate as AnyObject?)?.perform(NSSelectorFromString("popUpButtonCell:willShowMenu:"), with: button.cell, with: menu)
+                if menu.items.contains(where: { $0.title == "Move to Trash" }) { return menu }
+            }
+            try? await Task.sleep(for: .milliseconds(100))
         }
         return nil
     }

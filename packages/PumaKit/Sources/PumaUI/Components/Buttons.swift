@@ -194,6 +194,7 @@ public struct MenuItem: View {
 
     private let kind: Kind
     private let act: () -> Void
+    @Environment(\.isEnabled) private var isEnabled
 
     public init(_ kind: Kind, act: @escaping () -> Void) {
         self.kind = kind
@@ -207,8 +208,8 @@ public struct MenuItem: View {
         }
     }
 
-    /// macOS draws the line in the colour of its title, and leaves `role` to VoiceOver: what destroys gets the alarm.
+    /// macOS draws the line in the colour of its title, and leaves `role` to VoiceOver: what destroys gets the alarm, while it can be chosen.
     @ViewBuilder private var name: some View {
-        if kind.role == .destructive { Text(kind.name).foregroundStyle(Palette.alarm) } else { Text(kind.name) }
+        if kind.role == .destructive, isEnabled { Text(kind.name).foregroundStyle(Palette.alarm) } else { Text(kind.name) }
     }
 }
