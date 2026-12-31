@@ -2,7 +2,7 @@ import AppKit
 import PumaCore
 import SwiftUI
 
-/// What a card in Summaries and answers can do.
+/// What a card in Agents can do.
 @MainActor public struct ConnectActions {
     let connect: () -> Void
     let cancel: () -> Void
@@ -25,7 +25,7 @@ import SwiftUI
     }
 }
 
-/// One provider: its name in words, a neutral mark, where its sign-in stands and what can be done. Its height follows the step.
+/// One provider: its name in words, a neutral mark, where its sign-in stands and what can be done.
 public struct ConnectCard: View {
     private let provider: Provider
     private let step: SignIn
@@ -43,16 +43,10 @@ public struct ConnectCard: View {
 
     public var body: some View {
         let words = CardWords(provider, step, isChosen: isChosen)
-        VStack(alignment: .leading, spacing: Space.m) {
-            WriterCardTop(provider.name, symbol: "text.bubble", status: words.status, isTrouble: words.isTrouble, isGood: step.isSignedIn) {
-                if step.isRunning { ProgressView().controlSize(.small) }
-                if isChosen, step.isSignedIn { Text("In use").textStyle(.small, .soft) }
-                ForEach(words.actions) { button($0) }
-            }
-            if let about = words.about { Text(about).textStyle(.detail, words.isTrouble ? .alarm : .soft).fixedSize(horizontal: false, vertical: true) }
-            if case .waiting(let waiting) = step { WaitingSteps(provider: provider, waiting: waiting, actions: actions).arrives(.veil) }
+        WriterCard(provider.name, symbol: "text.bubble", status: words.status, sign: words.sign, isTrouble: words.isTrouble) {
+            if step.isRunning, !step.isWaiting { ProgressView().controlSize(.small) }
+            ForEach(words.actions) { button($0) }
         }
-        .padding(Space.l).surface(.card, radius: Metrics.fieldRadius)
         .eases(with: words)
         .onChange(of: step.wantsCode, initial: true) { _, wantsCode in if wantsCode { seen = Clipboard.changes } }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -64,8 +58,11 @@ public struct ConnectCard: View {
         switch action {
         case .connect(let name): Button(name, action: actions.connect).buttonStyle(.filled(isMain: true))
         case .getTool(let name): Button(name, action: actions.getTool).buttonStyle(.filled(isMain: true))
-        case .cancel: Button("Cancel", action: actions.cancel).buttonStyle(.filled())
-        case .disconnect: Button("Disconnect", action: actions.disconnect).buttonStyle(.filled())
+        case .copyCode(let code): CopyButton("Copy code", edge: .trailing) { code }
+        case .paste: Button("Paste") { actions.paste(Clipboard.text, true) }.buttonStyle(.filled(isMain: true))
+        case .openPage: IconButton("arrow.up.right", "Open page", edge: .trailing, act: actions.openPage)
+        case .cancel: IconButton("xmark", "Cancel", edge: .trailing, act: actions.cancel)
+        case .disconnect: IconButton("rectangle.portrait.and.arrow.right", "Disconnect", edge: .trailing, act: actions.disconnect)
         case .use: Button("Use", action: actions.use).buttonStyle(.filled(isMain: true))
         }
     }
@@ -84,68 +81,68 @@ public struct MacCard: View {
     }
 
     public var body: some View {
-        WriterCardTop("This Mac", symbol: "laptopcomputer", status: isReady ? "Apple Intelligence: nothing leaves this Mac" : "Needs Apple Intelligence, which is off",
-                      isTrouble: !isReady) {
-            if isChosen { Text("In use").textStyle(.small, .soft) } else { Button("Use", action: use).buttonStyle(.filled(isMain: true)) }
-        }
-        .padding(Space.l).surface(.card, radius: Metrics.fieldRadius)
-    }
-}
-
-/// What the person does on the provider's page: the steps, and the code to paste or to type there.
-private struct WaitingSteps: View {
-    let provider: Provider
-    let waiting: SignIn.Waiting
-    let actions: ConnectActions
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            ForEach(CardWords.steps(provider, waiting)) { Text($0.text).textStyle(.detail, .soft) }
-            HStack(spacing: Space.s) {
-                switch waiting {
-                case .pasteCode:
-                    Text("Waiting for the code…").textStyle(.body, .faint)
-                    Spacer()
-                    Button("Paste") { actions.paste(Clipboard.text, true) }.buttonStyle(.filled())
-                case .enterCode(let code, _, _):
-                    Text(code).textStyle(.heading).textSelection(.enabled)
-                    CopyButton("Copy code") { code }
-                    Spacer()
-                }
-                Button("Open \(provider.site)", action: actions.openPage).buttonStyle(.words())
-            }
-            .padding(.horizontal, Space.m).frame(minHeight: Metrics.iconBar).surface(.quiet, radius: Metrics.controlRadius)
+        WriterCard("This Mac", symbol: "laptopcomputer", status: isReady ? "Apple Intelligence: nothing leaves this Mac" : "Needs Apple Intelligence, which is off",
+                   sign: !isReady ? nil : isChosen ? .inUse : .about, isTrouble: !isReady) {
+            if !isChosen || !isReady { Button(isChosen ? "Turn on" : "Use", action: use).buttonStyle(.filled(isMain: true)) }
         }
     }
 }
 
-/// The top of a card of a writer: a neutral mark, its name, where it stands, and its buttons.
-public struct WriterCardTop<Buttons: View>: View {
+/// The card of a writer: a neutral mark, its name, where it stands, and its buttons. Every one is equally high, whatever it
+/// says.
+private struct WriterCard<Buttons: View>: View {
     private let name: String
     private let symbol: String
     private let status: String
+    private let sign: CardWords.Sign?
     private let isTrouble: Bool
-    private let isGood: Bool
     private let buttons: Buttons
 
-    public init(_ name: String, symbol: String, status: String, isTrouble: Bool = false, isGood: Bool = false, @ViewBuilder buttons: () -> Buttons) {
+    init(_ name: String, symbol: String, status: String, sign: CardWords.Sign?, isTrouble: Bool = false, @ViewBuilder buttons: () -> Buttons) {
         self.name = name
         self.symbol = symbol
         self.status = status
+        self.sign = sign
         self.isTrouble = isTrouble
-        self.isGood = isGood
         self.buttons = buttons()
     }
 
-    public var body: some View {
+    var body: some View {
         HStack(spacing: Space.m) {
             Image(systemName: symbol).font(Typeface.symbol(15)).edgeIcon(name).foregroundStyle(Palette.soft).frame(width: Metrics.glyph)
             VStack(alignment: .leading, spacing: Space.xxs) {
-                Text(name).textStyle(.bodyStrong)
-                Text(status).textStyle(.detail, isTrouble ? .alarm : isGood ? .ink : .soft)
+                HStack(spacing: Space.s) {
+                    Text(name).textStyle(.bodyStrong)
+                    if let sign { SignMark(sign: sign, words: status) }
+                }
+                if sign == nil { Text(status).textStyle(.detail, isTrouble ? .alarm : .soft).lineLimit(1).textSelection(.enabled).help(status) }
             }
-            Spacer()
-            buttons
+            Spacer(minLength: 0)
+            HStack(spacing: Space.s) { buttons }.fixedSize()
+        }
+        .padding(.horizontal, Space.l).frame(height: Metrics.writerCard).surface(.card, radius: Metrics.fieldRadius)
+    }
+}
+
+/// Where a writer stands, in one sign beside its name. Its words come up under the pointer.
+private struct SignMark: View {
+    let sign: CardWords.Sign
+    let words: String
+
+    private var symbol: String {
+        switch sign {
+        case .about: "info.circle"
+        case .connected: "checkmark.circle"
+        case .inUse: "checkmark.circle.fill"
         }
     }
+
+    private var colour: Color {
+        switch sign {
+        case .about, .connected: Palette.soft
+        case .inUse: Palette.toggle
+        }
+    }
+
+    var body: some View { Image(systemName: symbol).font(Typeface.symbol(13)).edgeIcon(words).foregroundStyle(colour).tip(words, edge: .leading) }
 }

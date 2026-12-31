@@ -20,14 +20,16 @@ private struct EdgeLabelStyle: LabelStyle {
     }
 }
 
-/// A round button on a bar: a question to ask, Stop, Resume.
+/// A round button on a bar: a question to ask, Stop, Resume. `isLit`: what it stands on is pointed at.
 public struct CapsuleButtonStyle: ButtonStyle {
     let isLarge: Bool
+    let isLit: Bool
 
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(isLarge ? Typeface.strong : Typeface.detailStrong).foregroundStyle(Palette.ink)
             .padding(.horizontal, isLarge ? Space.l : Space.m).frame(height: isLarge ? Metrics.bar : Metrics.chip)
-            .background(isLarge ? Palette.card : Palette.side, in: .capsule).overlay(Capsule().strokeBorder(Palette.edge))
+            .background(isLit ? Palette.side : Palette.card, in: .capsule)
+            .overlay(Capsule().strokeBorder(isLit ? Palette.faint : Palette.edge))
             .pressed(configuration)
     }
 }
@@ -63,7 +65,7 @@ extension ButtonStyle where Self == FilledButtonStyle {
 }
 
 extension ButtonStyle where Self == CapsuleButtonStyle {
-    public static func capsule(isLarge: Bool = false) -> Self { Self(isLarge: isLarge) }
+    public static func capsule(isLarge: Bool = false, isLit: Bool = false) -> Self { Self(isLarge: isLarge, isLit: isLit) }
 }
 
 extension ButtonStyle where Self == RowButtonStyle {

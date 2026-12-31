@@ -41,6 +41,16 @@ Feature: After the call
     When the person asks a question below the note
     Then the answer comes from that meeting
 
+  Scenario: The suggestion in the ask bar
+    Then the bar offers one suggestion in a few whole words, never cut off: the hint gives way
+    And while the meeting records it offers "What did I miss?"
+    And a meeting with other people in it, invited or heard, offers "Follow-up email", which asks for a follow-up email
+    And a note where only the person speaks offers "Sum up my points"
+    And Notetaker offers "What did I promise?" about all meetings
+    And under the pointer the bar lifts a little and the suggestion lights; clicked into, it shows a ring
+    And typing swaps the suggestion for the send button
+    And with Reduce Motion the bar changes at once
+
   Scenario: Copy and search
     Then the whole transcript can be copied
     And a search marks where the words were said

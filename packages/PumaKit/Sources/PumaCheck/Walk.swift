@@ -55,6 +55,7 @@ import PumaUI
         app.start()
         await app.recorder.load()
         check("the models load", app.recorder.isReady)
+        await emptyInsights()
         await notch()
         await side()
         await dictation()
@@ -64,6 +65,19 @@ import PumaUI
         await loudspeaker()
         guard failed == 0 else { fail("\(failed) checks") }
         print("PASS")
+    }
+
+    /// Before any note: every card of Insights says plainly that there is nothing yet.
+    func emptyInsights() async {
+        for theme in [Preferences.Theme.light, .dark] {
+            app.preferences.theme = theme
+            app.openLibrary(page: .insights)
+            await pause(1.2)
+            picture("35-insights-empty-\(theme.rawValue)", .library)
+        }
+        app.preferences.theme = .light
+        app.library.page = .notetaker
+        app.windows.hide(.library)
     }
 
     // MARK: Tools

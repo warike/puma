@@ -11,7 +11,7 @@ public struct BrandMark: View {
 }
 
 /// Drawn in a square of 20 by 20.
-private struct Mountain: Shape {
+struct Mountain: Shape {
     static let line: CGFloat = 2.25 / 20
     private static let points = [(6, 1), (10, 9), (15, 4), (20, 19), (0, 19)].map { CGPoint(x: Double($0) / 20, y: Double($1) / 20) }
 

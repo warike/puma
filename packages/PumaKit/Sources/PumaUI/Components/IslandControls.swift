@@ -2,7 +2,7 @@ import SwiftUI
 
 /// A round button beside the camera while it records.
 public struct IslandDot: View {
-    public enum Look { case cancel, finish, stop, open }
+    public enum Look { case cancel, finish, stop, open, close }
     private let look: Look
     private let size: CGFloat
     private let act: () -> Void
@@ -19,12 +19,13 @@ public struct IslandDot: View {
         case .finish: "Finish and paste"
         case .stop: "Stop"
         case .open: "Open the note"
+        case .close: "Close"
         }
     }
 
     private var symbol: String? {
         switch look {
-        case .cancel: "xmark"
+        case .cancel, .close: "xmark"
         case .finish: "checkmark"
         case .stop: nil
         case .open: "arrow.up.right"
@@ -91,10 +92,40 @@ private struct IslandFillStyle<Outline: Shape>: ButtonStyle {
     }
 }
 
-/// The camera of a call that was noticed.
-public struct CallMark: View {
-    public init() {}
-    public var body: some View { Image(systemName: "video.fill").font(Typeface.symbol(17)).edgeIcon("Call").foregroundStyle(Palette.Island.ink).accessibilityHidden(true) }
+/// What a card is about: a call or a microphone that was noticed.
+public struct IslandMark: View {
+    public enum Look: String { case call = "video.fill", microphone = "mic.fill" }
+    private let look: Look
+
+    public init(_ look: Look) { self.look = look }
+
+    public var body: some View {
+        Image(systemName: look.rawValue).font(Typeface.symbol(17)).edgeIcon("\(look)").foregroundStyle(Palette.Island.ink).accessibilityHidden(true)
+    }
+}
+
+/// The cross that closes a card, in the time left until the card closes by itself. The time stands still while `isHeld`,
+/// and then starts again.
+public struct CloseRing: View {
+    private let seconds: Double
+    private let isHeld: Bool
+    private let close: () -> Void
+    @State private var isOver = false
+
+    public init(seconds: Double, isHeld: Bool, close: @escaping () -> Void) {
+        self.seconds = seconds
+        self.isHeld = isHeld
+        self.close = close
+    }
+
+    public var body: some View {
+        IslandDot(.close, size: Metrics.Island.close, act: close).padding(Space.xxs).overlay {
+            Circle().trim(from: 0, to: isOver ? 0 : 1)
+                .stroke(Palette.Island.bright, style: StrokeStyle(lineWidth: Metrics.Island.spinnerLine, lineCap: .round)).rotationEffect(.degrees(-90))
+                .animation(.linear(duration: isOver ? seconds : Motion.recolour), value: isOver).allowsHitTesting(false).accessibilityHidden(true)
+        }
+        .onChange(of: isHeld, initial: true) { isOver = !isHeld }
+    }
 }
 
 /// The time left to change your mind, running out along the bottom.

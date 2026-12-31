@@ -18,7 +18,7 @@ extension Walk {
         app.island.show(.call(.init(title: "Weekly design call", when: "Now")))
         await pause(1.2)
         picture("43-notch-call")
-        app.island.closeCard()
+        await microphoneCard("44-notch-microphone")
         app.preferences.place = .side
         await pause(0.5)
     }
@@ -39,10 +39,17 @@ extension Walk {
         app.island.show(.stopped)
         await pause(0.6)
         picture("13-right-card")
-        app.island.closeCard()
+        await microphoneCard("14-right-microphone")
         app.preferences.drop(at: .left, height: 0.5)
         app.island.point(isInside: false)
         await pause(1)
+    }
+
+    private func microphoneCard(_ name: String) async {
+        app.island.show(.microphone(NewMicrophone(MicrophoneChoice(id: "phones", name: "Studio headphones", link: .bluetooth), before: nil)))
+        await pause(4)
+        picture(name)
+        app.island.closeCard()
     }
 
     private func openAndClose(_ name: String) async {
@@ -222,8 +229,10 @@ extension Walk {
         app.openLibrary()
         await pause(0.6)
         picture("30-notetaker", .library)
-        app.library.page = .home
+        await insights("35-insights", alsoCounting: true)
         app.preferences.theme = .dark
+        await insights("35-insights-dark")
+        app.library.page = .home
         await pause(0.6)
         picture("31-home-dark", .library)
         linesUpWithTheWindowButtons(.library)
@@ -262,6 +271,17 @@ extension Walk {
         if let note = app.notes.saved.first(where: { $0.kind == .notetaker }) { app.open(note) }
         await pause(0.5)
         picture("27-note-dark", .meeting)
+    }
+
+    /// The walk's own notes counted: on the way up, and after the count up has come to rest.
+    private func insights(_ name: String, alsoCounting: Bool = false) async {
+        app.library.page = .insights
+        if alsoCounting {
+            await pause(0.3)
+            picture("\(name)-counting", .library, caught: .onTheWay)
+        }
+        await pause(1.2)
+        picture(name, .library)
     }
 
     func loudspeaker() async {

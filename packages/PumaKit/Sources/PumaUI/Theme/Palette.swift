@@ -48,6 +48,8 @@ public enum Palette {
     public static let lilac = Color(0xE9D8FC)
     public static let unsorted = Color(0xFFFFFF, 0x55534F)
     public static let white = Color(0xFFFFFF)
+    /// Text on `green`.
+    public static let onGreenSoft = Color(0xC7D3D0)
 
     public enum Island {
         public static let fill = Color(0x000000)

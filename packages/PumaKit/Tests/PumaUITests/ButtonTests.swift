@@ -8,8 +8,8 @@ import Testing
 /// stops the tests; the last line that was printed names it.
 @MainActor @Suite(.serialized) struct ButtonTests {
     enum Place: String, CaseIterable, Sendable {
-        case home, notetaker, pointedNote, emptyNotetaker, noAccount, writtenNote, noteWithoutSummary, chosenWriter, recording, finishing
-        case sideChoices, notchChoices, sideDictating, notchDictating, sideNoting, notchNoting, call, meetingSoon, stopped, keep, language
+        case home, notetaker, insights, emptyInsights, pointedNote, emptyNotetaker, noAccount, writtenNote, noteWithoutSummary, chosenWriter, recording, finishing
+        case sideChoices, notchChoices, sideDictating, notchDictating, sideNoting, notchNoting, call, meetingSoon, stopped, keep, language, microphone
         case summaries, claudeWaiting, wrongCode, chatgptWaiting, toolMissing, noNetwork, connected
         case opening, tookTooLong, codeExpired, refused, signedOut, notChosen, macOff, macOffNote
     }
@@ -85,6 +85,17 @@ import Testing
         }
     }
 
+    /// The suggestion of the ask bar fits the note, and keeps its whole words in the meeting window: the hint gives way.
+    @Test(arguments: zip([Place.writtenNote, .noteWithoutSummary, .recording], ["Follow-up email", "Sum up my points", "What did I miss?"]))
+    func theSuggestionFitsTheNoteAndIsNeverCut(in place: Place, says label: String) async throws {
+        let stage = await Stage(place), chip = Button(name: label, number: 0)
+        defer { stage.leave() }
+        let narrow = try #require(stage.width(of: chip), "\(place.rawValue) offers no \(label)")
+        await stage.widenTheMeeting()
+        let wide = try #require(stage.width(of: chip))
+        #expect(abs(narrow - wide) < 0.5, "\(label) is \(narrow) pt wide in the meeting window, \(wide) pt at its own width")
+    }
+
     @Test func aSearchOpensTakesTextAndCloses() async {
         for place in [Place.notetaker, .writtenNote] {
             let stage = await Stage(place)
@@ -111,7 +122,7 @@ struct Button: Hashable {
 
     init(_ place: ButtonTests.Place) async {
         self.place = place
-        bench = await Bench(notes: place == .emptyNotetaker ? [] : Self.notes, writing: ScriptedWriting(ready: [.macOff, .macOffNote].contains(place) ? [] : [.mac]))
+        bench = await Bench(notes: [.emptyNotetaker, .emptyInsights].contains(place) ? [] : Self.notes, writing: ScriptedWriting(ready: [.macOff, .macOffNote].contains(place) ? [] : [.mac]))
         shell = AppShell(app: bench.app, isUnseen: true, laysMenusOpen: true)
         // SwiftUI names its buttons only while an app that reads the screen asks for it.
         _ = NSApplication.shared.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: true as NSNumber, with: "AXEnhancedUserInterface" as NSString)
@@ -137,6 +148,7 @@ struct Button: Hashable {
             bench.calendar.show([MeetingEvent(id: "a", title: "Planning", start: soon, end: soon.addingTimeInterval(1_800), guests: ["Clara Weber"], link: URL(string: "https://example.com"))])
             app.openLibrary(page: .notetaker)
         case .emptyNotetaker: app.openLibrary(page: .notetaker)
+        case .insights, .emptyInsights: app.openLibrary(page: .insights)
         case .pointedNote:
             app.openLibrary(page: .notetaker)
             app.library.pointed = app.library.meetings.first { $0.summary == nil }?.id
@@ -161,13 +173,16 @@ struct Button: Hashable {
         case .stopped: app.island.show(.stopped)
         case .keep: app.island.show(.question(.keep(app.notes.saved[0].id)))
         case .language: app.island.show(.question(.add(language: "it")))
+        case .microphone: 
+            bench.sounds.connect(Bench.headphones, isUsed: true)
+            _ = await bench.settle { app.island.card != nil }
         case .summaries, .claudeWaiting, .wrongCode, .chatgptWaiting, .toolMissing, .noNetwork, .connected, .opening, .tookTooLong, .codeExpired, .refused,
              .signedOut, .notChosen, .macOff:
             await signIn()
         }
     }
 
-    /// Summaries and answers, with a card in one step of its sign-in.
+    /// Agents, with a card in one step of its sign-in.
     private func signIn() async {
         let app = bench.app, page = URL(string: "https://example.com") ?? URL(fileURLWithPath: "/"), until = Date().addingTimeInterval(600)
         let provider: Provider = [.chatgptWaiting, .toolMissing, .codeExpired].contains(place) ? .chatgpt : .claude
@@ -244,6 +259,18 @@ struct Button: Hashable {
 
     /// The buttons shown that are turned off: a press changes nothing.
     func turnedOff() -> Set<Button> { Set(nodes().filter { Self.isTrue($0.value, "isAccessibilityEnabled") == false }.keys) }
+
+    /// How wide a button is drawn.
+    func width(of button: Button) -> CGFloat? {
+        let frame = NSSelectorFromString("accessibilityFrame")
+        return nodes()[button].flatMap { $0.responds(to: frame) ? ($0.value(forKey: "accessibilityFrame") as? NSValue)?.rectValue.width : nil }
+    }
+
+    /// The meeting window three times as wide, so that nothing in it is short of room.
+    func widenTheMeeting() async {
+        shell.window(.meeting)?.setContentSize(CGSize(width: Metrics.meeting.width * 3, height: Metrics.meeting.height))
+        await draw()
+    }
 
     /// What Share would hand over.
     var shared: String { bench.app.meeting.shared }

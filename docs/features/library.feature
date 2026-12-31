@@ -45,8 +45,12 @@ Feature: The main window
 
   Scenario: Settings
     Then the person can choose the microphone, languages, theme and live text
-    And Summaries and answers has a card for Claude, ChatGPT and This Mac, where the writer is chosen
+    And Agents has a card for Claude, ChatGPT and This Mac, where the writer is chosen
+    And every card is equally high, also while the person signs in
+    And where a writer stands is a sign beside its name, whose words come up under the pointer; words show only when the person has something to do
+    And the page says once what of a meeting Claude and ChatGPT get
     And there is always at least one language
+    And every select and field is equally wide, and the name of every page stands on one line
     And the window opens tall enough that every page of Settings shows whole, with nothing to scroll
     And a page that does not fit makes the window taller until it shows whole
     And on a screen too small for that the window fits the screen, and Settings scrolls
@@ -58,7 +62,7 @@ Feature: The main window
     And closing it is at once
 
   Scenario: Changing page
-    When the person goes from Home to Notetaker, between the pages of Settings, or between the tabs of a note
+    When the person goes between Home, Notetaker and Insights, between the pages of Settings, or between the tabs of a note
     Then the highlight slides to the chosen row or tab
     And the page comes in out of a short blur, the way the notch's cards do
     And answers, tips, the jump to the bottom and the list of names come in the same way and go at once

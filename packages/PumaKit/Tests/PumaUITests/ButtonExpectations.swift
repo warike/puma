@@ -7,9 +7,9 @@ extension ButtonTests {
     static let expected: [String: Expected] = [
         "AXButton": .nothing(because: "the arrows of a scroll bar of macOS, turned off while everything fits"),
         "Home": .leaves { $0.library.page == .home }, "Notetaker": .leaves(or: [.page, .panel]) { $0.library.page == .notetaker || $0.library.settings == .notetaker },
-        "notchChoices: Notetaker": .changes([.recording]), "Settings": .leaves { $0.library.settings == .general },
+        "Insights": .leaves { $0.library.page == .insights }, "notchChoices: Notetaker": .changes([.recording]), "Settings": .leaves { $0.library.settings == .general },
         "Notetaker settings": .leaves { $0.library.settings == .notetaker }, "General": .leaves { $0.library.settings == .general },
-        "Data and privacy": .leaves { $0.library.settings == .privacy }, "Summaries and answers": .leaves { $0.library.settings == .summaries },
+        "Data Privacy": .leaves { $0.library.settings == .privacy }, "Agents": .leaves { $0.library.settings == .summaries },
         "Transcript": .leaves { $0.meeting.tab == .transcript }, "Summary": .leaves { $0.meeting.tab == .summary },
         "My thoughts": .leaves { $0.meeting.tab == .thoughts },
         "All notes": .leaves { $0.windows.front == .library }, "Open the note": .leaves { $0.windows.front == ($0.meeting.id == nil ? .library : .meeting) },
@@ -22,19 +22,21 @@ extension ButtonTests {
         "Dictate": .changes([.recording]), "Dictate fn": .changes([.recording]), "Resume": .changes([.recording]), "Stop": .changes([.recording]),
         "Finish and paste": .changes([.recording]), "sideDictating: Cancel": .changes([.recording]), "notchDictating: Cancel": .changes([.recording]),
         "Close": .changes([.panel]), "Close search": .changes([.panel]), "Search": .changes([.panel]), "Search transcript": .changes([.panel]),
-        "Assign speakers": .changes([.panel]), "Not now": .changes([.panel]), "What did I promise?": .changes([.panel]), "What did I miss?": .changes([.panel]),
-        "Write a follow-up email": .changes([.panel]),
+        "Assign speakers": .changes([.panel]), "Not now": .changes([.panel]),
+        // A suggestion shows a few words, and sends its whole question.
+        "What did I promise?": .leaves { $0.libraryTalk.asked == "What did I promise?" }, "What did I miss?": .leaves { $0.meetingTalk.asked == "What did I miss?" },
+        "Follow-up email": .leaves { $0.meetingTalk.asked == "Write a follow-up email" }, "Sum up my points": .leaves { $0.meetingTalk.asked == "Sum up my points" },
         "Copy answer": .changes([.clipboard]), "Copy code": .changes([.clipboard]), "Copy summary": .changes([.clipboard]), "Copy transcript": .changes([.clipboard]),
         "Move to Trash": .changes([.note]), "Discard": .changes([.note]), "Save names": .changes([.note]), "Write it again": .changes([.writing]),
         "Accounts": .changes([.opened]), "Add": .changes([.opened]), "Show in Finder": .changes([.opened]), "Join": .changes([.opened]),
-        "Get Codex": .changes([.opened]), "Open claude.ai": .changes([.opened]), "Open chatgpt.com": .changes([.opened]),
+        "Get Codex": .changes([.opened]), "Open page": .changes([.opened]), "Turn on": .changes([.opened]),
         "Connect calendar": .changes([.calendar]), "Connect": .changes([.calendar, .signIn]), "Cancel": .changes([.signIn, .panel]), "Paste": .changes([.signIn]),
         "Try again": .changes([.signIn]), "Get a new code": .changes([.signIn]), "Start again": .changes([.signIn]), "Use": .changes([.setting]), "Disconnect": .changes([.setting]),
         "Claude": .picks(.claude),
-        "Claude, Your meetings go to Anthropic through Claude Code on this Mac: their words, titles, guests and your own notes. You connect it first.":
+        "Claude, Your meetings go to Anthropic through Claude Code on this Mac: their words, titles, guests and notes. You connect it first.":
             .picks(.claude),
         "ChatGPT": .picks(.chatgpt),
-        "ChatGPT, Your meetings go to OpenAI through Codex on this Mac: their words, titles, guests and your own notes. You connect it first.":
+        "ChatGPT, Your meetings go to OpenAI through Codex on this Mac: their words, titles, guests and notes. You connect it first.":
             .picks(.chatgpt),
         "This Mac": .leaves { $0.preferences.writer == .mac }, "This Mac, Private. Nothing leaves this Mac.": .leaves { $0.preferences.writer == .mac },
         "This Mac, Private. Needs Apple Intelligence, which is off: turn it on in System Settings.": .leaves { $0.preferences.writer == .mac },
@@ -43,6 +45,7 @@ extension ButtonTests {
         "Light": .leaves { $0.preferences.theme == .light }, "Dark": .leaves { $0.preferences.theme == .dark }, "System": .leaves { $0.preferences.theme == .system },
         "Side of the screen": .leaves { $0.preferences.place == .side }, "Notch": .leaves { $0.preferences.place == .notch },
         "Desk microphone": .leaves { $0.preferences.microphone == "desk" }, "Same as macOS": .leaves { $0.preferences.microphone == nil },
+        "Switch": .leaves { $0.preferences.microphone == "phones" }, "Don't Switch": .leaves { $0.preferences.microphone == "desk" },
         "Hear calls": .changes([.setting]), "Live text": .changes([.setting]), "Notice meetings": .changes([.setting]),
         "Add Italian": .leaves { $0.preferences.languages.contains("it") }, "Afrikaans": .changes([.setting]), "Danish": .changes([.setting]),
         "Dutch": .changes([.setting]), "English": .changes([.setting]), "Icelandic": .changes([.setting]), "Italian": .changes([.setting]),

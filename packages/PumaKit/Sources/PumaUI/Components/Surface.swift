@@ -3,8 +3,12 @@ import SwiftUI
 /// What a group of things stands on.
 public enum Surface {
     case page, side, preview, card, quiet, warm
+    /// The one card that stands out on a page, in green.
+    case green
     /// A card over the page, with its shadow.
     case floating, bar, list, sheet
+    /// The bar under the pointer: its edge a little darker, and lifted. While it is typed in: a ring.
+    case pointedBar, typedBar
     /// A text that is still being written.
     case draft
 
@@ -15,7 +19,8 @@ public enum Surface {
         case .preview: Palette.preview
         case .quiet: Palette.edge
         case .warm: Palette.warm
-        case .card, .floating, .bar, .list, .sheet: Palette.card
+        case .green: Palette.green
+        case .card, .floating, .bar, .pointedBar, .typedBar, .list, .sheet: Palette.card
         case .draft: .clear
         }
     }
@@ -23,8 +28,10 @@ public enum Surface {
     var line: Color {
         switch self {
         case .page, .card, .floating, .bar, .list: Palette.edge
+        case .pointedBar: Palette.faint
+        case .typedBar: Palette.focus
         case .draft: Palette.dashed
-        case .side, .preview, .quiet, .warm, .sheet: .clear
+        case .side, .preview, .quiet, .warm, .green, .sheet: .clear
         }
     }
 
@@ -32,13 +39,15 @@ public enum Surface {
         switch self {
         case .floating: .card
         case .bar: .bar
+        case .pointedBar: .lifted
+        case .typedBar: .card
         case .list: .list
         case .sheet: .sheet
         default: .none
         }
     }
 
-    var stroke: StrokeStyle { StrokeStyle(lineWidth: Metrics.hairline, dash: self == .draft ? [3, 2] : []) }
+    var stroke: StrokeStyle { StrokeStyle(lineWidth: self == .typedBar ? Metrics.focusLine : Metrics.hairline, dash: self == .draft ? [3, 2] : []) }
 }
 
 extension View {

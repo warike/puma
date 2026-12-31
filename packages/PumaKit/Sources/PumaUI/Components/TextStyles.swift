@@ -2,7 +2,7 @@ import SwiftUI
 
 /// What a piece of text is. A screen names the role; the look is set here.
 public enum TextStyle {
-    case noteTitle, sheetTitle, pageTitle, heading, brand, figure, live
+    case noteTitle, sheetTitle, pageTitle, heading, brand, figure, bigFigure, live
     case reading, readingTitle, prompt, row, rowStrong, strong, body, bodyStrong, button, detail, detailStrong, small, smallStrong
     /// Small capitals over a group.
     case caps
@@ -15,6 +15,7 @@ public enum TextStyle {
         case .heading: Typeface.heading
         case .brand: Typeface.brand
         case .figure: Typeface.figure
+        case .bigFigure: Typeface.bigFigure
         case .live: Typeface.live
         case .reading: Typeface.reading
         case .readingTitle: Typeface.readingTitle
@@ -53,6 +54,8 @@ public enum TextStyle {
 
 public enum Tone {
     case ink, soft, faint, mine, alarm, onStrong
+    /// On a green card.
+    case onGreen, onGreenSoft
     case island, islandSoft
 
     var color: Color {
@@ -63,6 +66,8 @@ public enum Tone {
         case .mine: Palette.mine
         case .alarm: Palette.alarm
         case .onStrong: Palette.onStrong
+        case .onGreen: Palette.white
+        case .onGreenSoft: Palette.onGreenSoft
         case .island: Palette.Island.ink
         case .islandSoft: Palette.Island.soft
         }
