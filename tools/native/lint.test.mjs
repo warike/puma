@@ -170,6 +170,8 @@ test('edge-token finds no room at all inside a shape, and leaves room outside it
   assert.ok(!(await found('Image(systemName: "mic").padding(0).padding(Space.edge).background(Palette.card)')).includes('edge-token'));
   assert.ok(!(await found('Image(systemName: "mic").padding(Space.xs).frame(width: Metrics.control, height: Metrics.control).background(Palette.card, in: .circle)')).includes('edge-token'));
   assert.ok((await found('Image(systemName: "mic")')).includes('edge-icon'));
+  assert.ok((await found('Label("Dictate", systemImage: "mic")')).includes('edge-icon'));
+  assert.ok(!(await found('Button("Dictate", systemImage: "mic") { dictate() }.buttonStyle(.filled())')).includes('edge-icon'));
 });
 
 test('a waiver covers its own line and the next, and only the rule it names', async () => {

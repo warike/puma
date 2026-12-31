@@ -6,10 +6,17 @@ public struct FilledButtonStyle: ButtonStyle {
     let height: CGFloat
 
     public func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(Typeface.button).foregroundStyle(isMain ? Palette.onStrong : Palette.ink)
+        configuration.label.labelStyle(EdgeLabelStyle()).font(Typeface.button).foregroundStyle(isMain ? Palette.onStrong : Palette.ink)
             .padding(.horizontal, Space.m).frame(height: height)
             .background(isMain ? Palette.strong : Palette.edge, in: .rect(cornerRadius: Metrics.controlRadius))
             .pressed(configuration)
+    }
+}
+
+/// A title and its icon, as a button shows them, with the icon measured by a walk.
+private struct EdgeLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Label { configuration.title } icon: { configuration.icon.edgeIcon("The icon of a button") }.labelStyle(.titleAndIcon)
     }
 }
 

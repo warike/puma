@@ -8,7 +8,7 @@ export const RULES = {
   'font-token': 'Font sizes belong in Typeface',
   'spacing-token': 'Room between things belongs in Space',
   'edge-token': 'An icon keeps Space.edge from the border of the shape it sits in: a glyph padded inside its shape gets Space.edge or more',
-  'edge-icon': 'Every glyph is measured: an Image(systemName:) carries .edgeIcon(...), so the walk measures its room in the shape it sits in',
+  'edge-icon': 'Every glyph is measured: an Image(systemName:) carries .edgeIcon(...), and a systemImage: sits on a .filled button, which marks it, so the walk measures its room in the shape it sits in',
   'radius-token': 'Corner radii belong in Metrics',
   'opacity-token': 'Opacities belong in Opacity',
   'effect-token': 'Shadows and blurs belong in Shadow and Space',
@@ -157,6 +157,8 @@ function checkTokens(call, report) {
 function checkEdge(call, report) {
   if (call.parent?.type === 'navigation_expression') return;
   const chain = chainOf(call), base = chain.length > 0 ? callee(chain[0]).receiver : call;
+  const isFilled = chain.some((link) => callee(link).name === 'buttonStyle' && argumentsOf(link)[0]?.value.text.startsWith('.filled'));
+  if (base?.type === 'call_expression' && argumentsOf(base).some(({ label }) => label === 'systemImage') && !isFilled) report(callee(base).node, 'edge-icon');
   if (base?.type !== 'call_expression' || callee(base).name !== 'Image' || !argumentsOf(base).some(({ label }) => label === 'systemName')) return;
   if (!chain.some((link) => callee(link).name === 'edgeIcon')) report(callee(base).node, 'edge-icon');
   const shaped = chain.findIndex((link) => SHAPED.has(callee(link).name));
