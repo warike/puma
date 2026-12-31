@@ -54,12 +54,14 @@ public struct Tools: Sendable {
     }
 
     /// The Codex home that is signed in, and where its login is: Puma's own first, in the Keychain; then the person's, when
-    /// it has one login only, in the Keychain or in a file. With one in each, which may be two accounts, Puma cannot tell
-    /// which one the person uses, and their home is not used. Nil: neither.
+    /// their own settings find a login and it is the only one, in the Keychain or in a file. With one in each, which may be
+    /// two accounts, or one their settings do not look at, Puma cannot tell which the person uses: their home is not used.
+    /// Nil: neither.
     func signedInCodexHome() async -> (home: URL, isOwn: Bool, store: String)? {
         guard let codex = path(.chatgpt) else { return nil }
         if let home = preparedCodexHome(), await isSignedIn(codex, home, store: "keyring") { return (home, false, "keyring") }
-        guard FileManager.default.fileExists(atPath: ownCodexHome.path) else { return nil }
+        guard FileManager.default.fileExists(atPath: ownCodexHome.path),
+              await ToolRun.output(codex, ["login", "status"], environment(.chatgpt, home: ownCodexHome)).status == 0 else { return nil }
         var stores: [String] = []
         for store in ["keyring", "file"] where await isSignedIn(codex, ownCodexHome, store: store) { stores.append(store) }
         return stores.count == 1 ? (ownCodexHome, true, stores[0]) : nil

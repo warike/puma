@@ -148,11 +148,15 @@ struct FakeTools {
         #expect(fake.read("args.txt").contains(#"cli_auth_credentials_store="keyring""#))
     }
 
-    @Test(arguments: [(["own-codex"], "file"), (["own-codex-keyring"], "keyring"), (["own-codex", "own-codex-keyring"], nil), ([], nil)] as [([String], String?)])
-    func thePerson_sCodexIsUsedOnlyWithTheOneLoginItHas(logins: [String], store: String?) async throws {
+    @Test(arguments: [(["own-codex"], false, "file"), (["own-codex-keyring"], true, "keyring"), (["own-codex", "own-codex-keyring"], true, nil),
+                      ([], false, nil), (["own-codex-keyring"], false, nil)] as [([String], Bool, String?)])
+    func thePerson_sCodexIsUsedOnlyWithTheOneLoginItsSettingsFind(logins: [String], inKeychain: Bool, store: String?) async throws {
         let fake = try FakeTools(signedIn: Set(logins))
         defer { fake.remove() }
-        // Two logins, in the Keychain and in a file, may be two accounts: Puma cannot tell which one the person uses.
+        if inKeychain {
+            try Data("cli_auth_credentials_store = \"keyring\"\n".utf8).write(to: fake.folder.appendingPathComponent("own-home/config.toml"))
+        }
+        // Two logins may be two accounts, and one their settings do not point to is not theirs now: Puma uses neither.
         let found = await fake.tools.signedInCodexHome()
         #expect(found?.store == store)
         #expect(found.map(\.isOwn) ?? true)
