@@ -7,6 +7,7 @@ export const RULES = {
   'fixed-size': 'Sizes belong in Metrics, so controls share one height',
   'font-token': 'Font sizes belong in Typeface',
   'spacing-token': 'Room between things belongs in Space',
+  'edge-token': 'An icon keeps Space.edge from the border of the shape it sits in: the room given to it is Space.edge or more',
   'radius-token': 'Corner radii belong in Metrics',
   'opacity-token': 'Opacities belong in Opacity',
   'effect-token': 'Shadows and blurs belong in Shadow and Space',
@@ -46,7 +47,7 @@ export const RULES = {
 const UNWAIVABLE = new Set(['raw-look', 'raw-button', 'raw-divider', 'raw-hover', 'raw-color', 'raw-copy', 'raw-text-field', 'raw-more-menu',
   'raw-markdown', 'raw-shimmer', 'unwrapped-binding', ...Object.keys(SCREEN_RULES)]);
 /** On a screen the values cannot be waived either: a screen has no value of its own to explain. */
-const UNWAIVABLE_ON_SCREEN = new Set(['fixed-size', 'font-token', 'spacing-token', 'radius-token', 'opacity-token', 'effect-token', 'motion-token',
+const UNWAIVABLE_ON_SCREEN = new Set(['fixed-size', 'font-token', 'spacing-token', 'edge-token', 'radius-token', 'opacity-token', 'effect-token', 'motion-token',
   'geometry-reader', 'no-italic']);
 const isUnwaivable = (rule, place) => UNWAIVABLE.has(rule) || (place.isScreen && UNWAIVABLE_ON_SCREEN.has(rule));
 
@@ -75,6 +76,10 @@ const COLOURS = new Set(['white', 'black', 'red', 'green', 'blue', 'gray', 'oran
 const SIZES = new Set(['width', 'height', 'minWidth', 'minHeight', 'maxWidth', 'maxHeight', 'idealWidth', 'idealHeight']);
 const ANIMATIONS = new Set(['easeIn', 'easeOut', 'easeInOut', 'linear', 'smooth', 'snappy', 'bouncy', 'spring']);
 const STACKS = new Set(['HStack', 'VStack', 'LazyVStack', 'LazyHStack']);
+/** The controls that are an icon, or the light behind one. */
+const ICONS = new Set(['IconButton', 'RoundButton', 'SideButton', 'IslandDot', 'CopyButton', 'RowIcon', 'MoreMenu']);
+/** Room smaller than `Space.edge`. */
+const NARROW = new Set(['Space.xxs', 'Space.xs']);
 
 /** Where a file stands, and so which rules it follows. */
 function placeOf(path) {
@@ -116,6 +121,7 @@ export async function lintFile(source, path) {
     if (place.isFeature) checkFeatureNode(node, report);
     if (node.type === 'call_expression') {
       if (place.isUI && !place.isTheme) checkTokens(node, report);
+      if (place.isUI && !place.isTheme) checkEdge(node, report);
       if (place.isScreen) checkScreen(node, report);
       checkBehaviour(node, report, place);
     }
@@ -139,6 +145,24 @@ function checkTokens(call, report) {
   if ((name === 'shadow' || name === 'blur') && literal(new Set(['radius', 'x', 'y']))) report(node, 'effect-token');
   if (ANIMATIONS.has(name) && literal(new Set(['duration']))) report(node, 'motion-token');
   if (name === 'Color' && !receiver && args.length > 0) report(node, 'raw-color');
+}
+
+/** An icon padded with less room than `Space.edge`, as `Image(systemName: "mic").padding(Space.xs)`. */
+function checkEdge(call, report) {
+  const { name, node, receiver } = callee(call);
+  if (name !== 'padding' || !receiver || !isIcon(receiver)) return;
+  const amount = argumentsOf(call).at(-1)?.value;
+  const number = numberIn(amount);
+  if (NARROW.has(amount?.text.replace(/\s+/g, '')) || (number !== null && number > 0 && number < 8)) report(node, 'edge-token', amount.text);
+}
+
+/** Whether a chain of modifiers starts at an icon. */
+function isIcon(view) {
+  let base = view;
+  while (base?.type === 'call_expression' && callee(base).receiver) base = callee(base).receiver;
+  if (base?.type !== 'call_expression') return false;
+  const { name } = callee(base);
+  return ICONS.has(name) || (name === 'Image' && argumentsOf(base).some(({ label }) => label === 'systemName'));
 }
 
 function checkScreen(call, report) {

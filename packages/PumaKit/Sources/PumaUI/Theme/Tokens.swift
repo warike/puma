@@ -15,6 +15,9 @@ public enum Space {
     public static let underBar: CGFloat = 90
     /// Clear of the window's own three buttons.
     public static let windowButtons: CGFloat = 84
+    /// The least room between an icon, or the light behind it, and the border of the shape it sits in: a curve, a corner
+    /// or a capsule.
+    public static let edge: CGFloat = 8
 }
 
 public enum Opacity {

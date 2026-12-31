@@ -57,7 +57,7 @@ public struct LiquidStage<Content: View>: View {
             content.frame(width: outline.content, height: outline.depth, alignment: .top)
             if !icons.isEmpty { LiquidIcons(icons: icons, spring: motion.spring).arrives(.veil) }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).clipShape(shape)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).clipShape(shape).edgeShape(shape)
         .onChange(of: outline) { motion.move(to: outline, isStill: isStill) }
         .onDisappear { motion.stop() }
     }

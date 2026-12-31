@@ -224,6 +224,7 @@ extension Walk {
         app.preferences.theme = .dark
         await pause(0.6)
         picture("31-home-dark", .library)
+        linesUpWithTheWindowButtons(.library)
         app.library.settings = .general
         // Caught on the way: the page still dimming and Settings still rising.
         await pause(0.08)

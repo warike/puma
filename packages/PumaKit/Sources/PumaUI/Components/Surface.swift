@@ -44,7 +44,7 @@ public enum Surface {
 extension View {
     /// The fill, the line inside its edge, and the shadow of a surface.
     public func surface(_ surface: Surface, radius: CGFloat = Metrics.cardRadius) -> some View {
-        background(surface.fill, in: .rect(cornerRadius: radius))
+        edgeShape(RoundedRectangle(cornerRadius: radius)).background(surface.fill, in: .rect(cornerRadius: radius))
             .clipShape(.rect(cornerRadius: surface == .page || surface == .sheet ? radius : 0))
             .overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(surface.line, style: surface.stroke))
             .castShadow(surface.shadow)

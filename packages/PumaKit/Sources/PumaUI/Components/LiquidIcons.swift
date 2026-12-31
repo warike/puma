@@ -32,6 +32,41 @@ public enum LiquidRow {
     }
 }
 
+/// Where an icon stands at this moment of the springs, and how it looks there.
+struct LiquidPlace {
+    /// From the middle.
+    let across: Double
+    /// From its place in the open row: up at rest, down into the bump.
+    let rise: Double, drop: Double
+    let size: Double
+    /// How much it is the one pointed at.
+    let focus: Double
+    let shown: Double
+
+    init(_ icon: Int, of count: Int, rest: LiquidIcon.Rest, in spring: LiquidSpring) {
+        let open = spring.openness, stand = LiquidRow.place(of: icon, in: count), isHidden = rest == .behindCamera
+        focus = spring.focus(at: stand)
+        shown = isHidden ? min(max((open - 0.25) / 0.6, 0), 1) : 1
+        size = Self.between(isHidden ? 0.3 : 0.8, 1, open) + 0.2 * focus
+        let away: Double = switch rest {
+        case .left: -Metrics.Island.iconRest
+        case .right: Metrics.Island.iconRest
+        case .behindCamera: stand * 0.7
+        }
+        across = Self.between(away, stand, open)
+        rise = Self.between(-Metrics.Island.iconRise, 0, open)
+        drop = Metrics.Island.iconDrop * focus
+    }
+
+    /// The room of its glyph, from the top of the shape and its middle.
+    var box: CGRect {
+        let box = Metrics.Island.iconBox, middle = Metrics.Island.iconTop + Metrics.Island.iconHeight / 2 + rise + drop
+        return CGRect(x: across - box.width * size / 2, y: middle - box.height * size / 2, width: box.width * size, height: box.height * size)
+    }
+
+    private static func between(_ from: Double, _ to: Double, _ part: Double) -> Double { from + (to - from) * part }
+}
+
 /// The icons, on their way between rest and the open row. The one pointed at sinks into the bump, under its name.
 struct LiquidIcons: View {
     let icons: [LiquidIcon]
@@ -42,29 +77,17 @@ struct LiquidIcons: View {
     }
 
     private func icon(_ icon: LiquidIcon) -> some View {
-        let open = spring.openness, stand = LiquidRow.place(of: icon.id, in: icons.count), focus = spring.focus(at: stand)
-        let isHidden = icon.rest == .behindCamera, shown: Double = isHidden ? min(max((open - 0.25) / 0.6, 0), 1) : 1
-        let size: Double = between(isHidden ? 0.3 : 0.8, 1, open) + 0.2 * focus
+        let place = LiquidPlace(icon.id, of: icons.count, rest: icon.rest, in: spring), focus = place.focus
         return Button(action: icon.act) {
             ZStack(alignment: .top) {
                 Text(icon.name).font(Typeface.smallStrong).fixedSize().opacity(max(0, focus * 2 - 1))
-                Image(systemName: icon.symbol).font(Typeface.symbol(17)).scaleEffect(size).frame(height: Metrics.Island.iconHeight)
-                    .offset(y: Metrics.Island.iconDrop * focus)
+                Image(systemName: icon.symbol).font(Typeface.symbol(17)).edgeIcon(icon.symbol, isShown: place.shown > 0.5).scaleEffect(place.size)
+                    .frame(height: Metrics.Island.iconHeight).offset(y: place.drop)
             }
-            .foregroundStyle(Palette.Island.ink.opacity(between(Opacity.resting, 1, focus)))
+            .foregroundStyle(Palette.Island.ink.opacity(Opacity.resting + (1 - Opacity.resting) * focus))
             .frame(width: Metrics.Island.iconGap, height: Metrics.Island.iconHeight + Metrics.Island.iconDrop, alignment: .top).contentShape(.rect)
         }
-        .buttonStyle(.plain).accessibilityLabel(icon.name).opacity(shown).allowsHitTesting(shown > 0.5)
-        .offset(x: between(rest(icon.rest, stand), stand, open), y: between(-Metrics.Island.iconRise, 0, open))
+        .buttonStyle(.plain).accessibilityLabel(icon.name).opacity(place.shown).allowsHitTesting(place.shown > 0.5)
+        .offset(x: place.across, y: place.rise)
     }
-
-    private func rest(_ rest: LiquidIcon.Rest, _ stand: Double) -> Double {
-        switch rest {
-        case .left: -Metrics.Island.iconRest
-        case .right: Metrics.Island.iconRest
-        case .behindCamera: stand * 0.7
-        }
-    }
-
-    private func between(_ from: Double, _ to: Double, _ part: Double) -> Double { from + (to - from) * part }
 }

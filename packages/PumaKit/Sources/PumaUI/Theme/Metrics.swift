@@ -41,6 +41,11 @@ public enum Metrics {
     public static let library = CGSize(width: 1_020, height: 720)
     public static let libraryMinimum = CGSize(width: 860, height: 540)
     public static let titleBar: CGFloat = 38
+    /// The window's own three buttons: how far in from its side, and how far down their middle is.
+    public static let windowButtonsInset: CGFloat = 19
+    public static let windowButtonsMiddle: CGFloat = 26
+    /// A button in the title bar, small enough that its light keeps `Space.edge` from the window's round corner.
+    public static let titleBarButton: CGFloat = 24
     public static let sidebar: CGFloat = 162
     public static let settingsSidebar: CGFloat = 190
     public static let previewColumn: CGFloat = 206
@@ -67,10 +72,14 @@ public enum Metrics {
         /// Between buttons, and between a button and its name.
         public static let gap: CGFloat = 4
         public static let microphone: CGFloat = 50
-        public static let recording: CGFloat = 102
+        /// Room for the bars and a round button at each end, `Space.edge` from them.
+        public static let recording: CGFloat = 104
         public static let noting: CGFloat = 67
-        public static let dot: CGFloat = 19
+        /// A round button in the capsule, `Space.edge` from its sides.
+        public static let dot: CGFloat = width - 2 * Space.edge
         public static let radius: CGFloat = 15
+        /// The size of a glyph on a button of the pill: as large as keeps `Space.edge` inside a button `width` wide.
+        public static let glyph: CGFloat = 11
         /// One line of a name is as tall as its button.
         public static let label = width
         public static let labelInset: CGFloat = 6
@@ -101,7 +110,10 @@ public enum Metrics {
         public static let iconHeight: CGFloat = 32
         public static let iconRise: CGFloat = 31
         public static let iconDrop: CGFloat = 19
-        public static let dot: CGFloat = 23
+        /// The room of the widest glyph of the row, which keeps `Space.edge` from the border of the shape.
+        public static let iconBox = CGSize(width: 24, height: 22)
+        /// A round button beside the camera, `Space.edge` from the top of the screen and the bottom of the shape.
+        public static let dot: CGFloat = wingHeight - 2 * Space.edge
         public static let stop: CGFloat = 8
         public static let action: CGFloat = 36
         public static let bar: CGFloat = 2.6
@@ -119,11 +131,14 @@ public enum Metrics {
         }
 
         // Its forms. Those beside the camera count their widths past the camera area.
-        public static let rest = Form(width: 73, depth: 35, softness: 6, content: 80)
-        public static let recording = Form(width: 171, depth: 35, softness: 6, content: 176)
+        /// Deep enough for `Space.edge` under the icons beside the camera.
+        public static let rest = Form(width: 73, depth: 36, softness: 6, content: 80)
+        /// Deep enough for `Space.edge` under the round buttons beside the camera.
+        public static let recording = Form(width: 171, depth: 38, softness: 6, content: 176)
         public static let hint = Form(width: 175, depth: 62, softness: 10, content: 176)
         /// The open row: at least `width` wide, and `choicesPast` past the camera area, with a bump under the icon pointed at.
-        public static let choices = Form(width: 236, depth: 66, softness: 12, content: 300)
+        /// As wide and deep as keeps `Space.edge` around each icon, wherever the bump is.
+        public static let choices = Form(width: 260, depth: 71, softness: 12, content: 300)
         public static let choicesPast: Double = 51
         public static let choicesBump: Double = 30
         /// A notice, or the words as they are heard: `lineDepth` deeper for each line.

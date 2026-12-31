@@ -18,6 +18,8 @@ const FIXTURES = {
   'fixed-size': [COMPONENT, view('Text("a").frame(width: 40)'), view('Text("a").frame(width: Metrics.control)')],
   'font-token': [COMPONENT, view('Text("a").font(.system(size: 13))'), view('Text("a").font(Typeface.body)')],
   'spacing-token': [COMPONENT, view('HStack(spacing: 8) { Text("a") }'), view('HStack(spacing: Space.s) { Text("a").padding(0) }')],
+  'edge-token': [COMPONENT, view('Image(systemName: "mic").font(Typeface.body).padding(Space.xs).background(Palette.card, in: .circle)'),
+    view('Image(systemName: "mic").font(Typeface.body).padding(Space.edge).background(Palette.card, in: .circle)')],
   'radius-token': [COMPONENT, view('RoundedRectangle(cornerRadius: 8)'), view('RoundedRectangle(cornerRadius: Metrics.radius)')],
   'opacity-token': [COMPONENT, view('Text("a").opacity(0.4)'), view('Text("a").opacity(isOn ? Opacity.pressed : 1)')],
   'effect-token': [COMPONENT, view('Text("a").shadow(radius: 4)'), view('Text("a").shadow(radius: Shadow.card)')],

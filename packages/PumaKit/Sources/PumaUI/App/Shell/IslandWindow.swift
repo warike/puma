@@ -26,11 +26,12 @@ import SwiftUI
         return Place(middle: (left.maxX + right.minX) / 2, top: screen.frame.maxY, notch: right.minX - left.maxX)
     }
 
-    init(app: AppModel, isUnseen: Bool) {
+    /// `room`: what a walk through the app measures in it.
+    init(app: AppModel, isUnseen: Bool, room: EdgeProbe?) {
         self.app = app
         self.isUnseen = isUnseen
         panel = FloatingPanel(size: Metrics.Island.window, isUnseen: isUnseen,
-                              content: FloatingControls(app: app, notch: Self.place.notch).environment(\.showsAllTips, isUnseen))
+                              content: FloatingControls(app: app, notch: Self.place.notch).environment(\.showsAllTips, isUnseen).environment(\.edgeProbe, room))
         app.island.onDrag = { [weak self] in self?.drag(by: $0, isDropped: $1) }
         settle()
         panel.orderFrontRegardless()

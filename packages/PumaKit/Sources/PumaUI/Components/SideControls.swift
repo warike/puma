@@ -13,7 +13,7 @@ private struct SideFill: ViewModifier {
     func body(content: Content) -> some View {
         // Circular: a continuous corner as round as its side is long leaves nicks in the line.
         let shape = RoundedRectangle(cornerRadius: radius, style: .circular)
-        content.background(isLit ? Palette.Island.line : Palette.Island.fill, in: shape)
+        content.edgeShape(shape).background(isLit ? Palette.Island.line : Palette.Island.fill, in: shape)
             .overlay(shape.strokeBorder(isLit ? Palette.Island.lineLit : Palette.Island.line))
     }
 }
@@ -51,7 +51,7 @@ struct SideKey: View {
 
     var body: some View {
         Button(action: choice.act) {
-            Image(systemName: choice.symbol).font(Typeface.symbol(14)).foregroundStyle(Palette.Island.ink).frame(width: Metrics.Side.width, height: choice.height)
+            Image(systemName: choice.symbol).font(Typeface.symbol(Metrics.Side.glyph)).edgeIcon(choice.symbol).foregroundStyle(Palette.Island.ink).frame(width: Metrics.Side.width, height: choice.height)
                 .modifier(SideFill(radius: Metrics.Side.radius, isLit: isLit)).contentShape(.rect(cornerRadius: Metrics.Side.radius))
         }
         .buttonStyle(.plain).accessibilityLabel(choice.name)
@@ -84,7 +84,8 @@ public struct SideCapsule<Content: View>: View {
     }
 
     public var body: some View {
-        VStack(spacing: Space.s) { content }.frame(width: Metrics.Side.width, height: height).modifier(SideFill(radius: Metrics.Side.radius))
+        VStack(spacing: Space.s) { content }.padding(.vertical, Space.edge).frame(width: Metrics.Side.width, height: height)
+            .modifier(SideFill(radius: Metrics.Side.radius))
     }
 }
 

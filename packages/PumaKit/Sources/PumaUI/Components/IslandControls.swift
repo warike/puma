@@ -32,7 +32,7 @@ public struct IslandDot: View {
     }
 
     public var body: some View {
-        Button(action: act) { glyph.font(Typeface.symbol(10, .bold)).frame(width: size, height: size) }
+        Button(action: act) { glyph.font(Typeface.symbol(10, .bold)).frame(width: size, height: size).edgeIcon(name) }
             .buttonStyle(IslandFillStyle(isBright: look == .finish, shape: Circle())).accessibilityLabel(name).help(name)
     }
 }

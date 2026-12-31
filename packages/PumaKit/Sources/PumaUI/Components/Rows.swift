@@ -17,7 +17,7 @@ public struct SideRow: View {
     public var body: some View {
         Button(action: go) {
             HStack(spacing: Space.m) {
-                Image(systemName: symbol).font(Typeface.symbol(13)).frame(width: Metrics.glyph)
+                Image(systemName: symbol).font(Typeface.symbol(13)).edgeIcon(title).frame(width: Metrics.glyph)
                 Text(title).textStyle(.bodyStrong)
             }
         }
@@ -124,7 +124,7 @@ public struct RowIcon: View {
     }
 
     public var body: some View {
-        Image(systemName: symbol).font(Typeface.symbol(14, .regular)).foregroundStyle(look == .calendar ? Palette.calendar : Palette.ink)
+        Image(systemName: symbol).font(Typeface.symbol(14, .regular)).edgeIcon(symbol).foregroundStyle(look == .calendar ? Palette.calendar : Palette.ink)
             .frame(width: Metrics.rowIcon, height: Metrics.rowIcon).surface(look == .calendar ? .card : .quiet, radius: Metrics.controlRadius).accessibilityHidden(true)
     }
 }

@@ -12,10 +12,12 @@ Feature: The pill at the side
     And when the pointer moves to another button the name travels there instead of blinking
     And when the pointer leaves, even while it keeps moving, everything shuts at once
     And with Reduce Motion on, the buttons and the name only fade
+    And each icon stands at least 8 points from the edge of its button
 
   Scenario: While recording
     Then the pill is a capsule with moving bars
     And a dictation has a cross and a tick, and the notetaker a square and an arrow to the note
+    And each of them stands at least 8 points from the edge of the capsule
 
   Scenario: Cards
     When there is an offer or a question
