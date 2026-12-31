@@ -10,8 +10,8 @@ struct SummariesPage: View {
 
     var body: some View {
         VStack(spacing: Space.m) {
-            SettingRow("Who writes them", about: about, isLast: true) {
-                ChoicePicker("Who writes them", selection: .choice(preferences.writer) { app.choose($0) },
+            SettingRow("Who writes summaries", isLast: true) {
+                ChoicePicker("Who writes summaries", selection: .choice(preferences.writer) { app.choose($0) },
                              choices: Provider.allCases.map { ($0.writer, $0.name) } + [(.mac, "This Mac"), (nil, "Off")])
             }
             ForEach(Provider.allCases) { provider in
@@ -21,11 +21,6 @@ struct SummariesPage: View {
         }
         .padding(.vertical, Space.l)
         .task { connections.refresh() }
-    }
-
-    private var about: String {
-        guard let writer = preferences.writer else { return "Nobody reads your meetings" }
-        return writer.provider.map { "\($0.name), through \($0.tool) on this Mac" } ?? "This Mac"
     }
 
     private func actions(_ provider: Provider) -> ConnectActions {

@@ -117,8 +117,7 @@ import Testing
         bench.app.connections.refresh()
         #expect(await bench.settle { !bench.app.connections.step(.claude).isSignedIn })
         let words = CardWords(.claude, bench.app.connections.step(.claude), isChosen: true)
-        #expect(words.status == "Signed out" && words.isTrouble)
-        #expect(words.about == "Claude Code on this Mac is signed out, so Claude writes nothing. Press Connect to sign in again.")
+        #expect(words.status == "Claude Code is signed out on this Mac" && words.isTrouble)
         #expect(words.actions == [.connect("Connect")])
         // Choosing it again signs in again, rather than making a signed-out writer of it.
         bench.app.choose(nil)
