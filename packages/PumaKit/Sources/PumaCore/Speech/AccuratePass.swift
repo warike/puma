@@ -115,20 +115,22 @@ public struct AccuratePass {
     /// One piece, or the end of a stretch; false when there was nothing to do before `limit`.
     @discardableResult
     private mutating func step(_ sound: [Int16], upTo limit: Int, _ library: some AccurateReading) -> Bool {
-        guard var stretch = open else { return false }
+        guard let read = open?.read else { return false }
+        let to: Int
         if let end {
-            if stretch.read >= end {
+            if read >= end, let stretch = open.take() {
                 close(stretch, at: end, sound, library)
-                open = nil
                 follow(plan, library)
                 return true
             }
-            read(&stretch, to: min(stretch.read + Self.piece, end), sound, library)
+            to = min(read + Self.piece, end)
         } else {
-            let last = limit == sound.count
-            guard last ? stretch.read < limit : stretch.read + Self.piece <= limit else { return false }
-            read(&stretch, to: min(stretch.read + Self.piece, limit), sound, library)
+            guard limit == sound.count ? read < limit : read + Self.piece <= limit else { return false }
+            to = min(read + Self.piece, limit)
         }
+        // Taken out while it grows, so that its words are not copied.
+        guard var stretch = open.take() else { return false }
+        self.read(&stretch, to: to, sound, library)
         open = stretch
         return true
     }
