@@ -211,9 +211,10 @@ import PumaCore
         return connections.isConnected(provider)
     }
 
-    /// A provider that is not connected yet is connected first, on its page in Settings; then it is the writer.
+    /// A provider that is not connected, or whose command line signed out, is connected first, on its page in Settings; then
+    /// it is the writer.
     public func choose(_ writer: Writer?) {
-        if let provider = writer?.provider, !preferences.connected.contains(provider) {
+        if let provider = writer?.provider, !connections.isConnected(provider) {
             openLibrary(settings: .summaries)
             return connections.connect(provider)
         }

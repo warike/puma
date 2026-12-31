@@ -71,12 +71,12 @@ actor Peak {
 /// summary names a subject from the start, the middle and the end.
 @MainActor func write(_ writer: Writer, _ path: String?) async throws {
     let invented = InventedMeeting.note()
-    let meeting = try path.map { try String(contentsOfFile: $0, encoding: .utf8) } ?? Material.meeting(invented, me: InventedMeeting.speakers[0])
+    let meeting = try path.map { Material.Parts(said: try String(contentsOfFile: $0, encoding: .utf8)) } ?? Material.meeting(invented, me: InventedMeeting.speakers[0])
     var parts = 0
     let text = try await MacWriting().write(.summary(of: meeting), with: writer) { _ in parts += 1 }
     let summary = WrittenSummary(text)
     print(text)
-    print("\(writer.name): \(meeting.count) letters in, \(text.count) out, streamed in \(parts) parts")
+    print("\(writer.name): \(meeting.text.count) letters in, \(text.count) out, streamed in \(parts) parts")
     guard path == nil else { return }
     let missing = InventedMeeting.subjects.filter { !text.lowercased().contains($0) }
     if summary.title == nil || summary.body.isEmpty { fail("no title or no summary") }

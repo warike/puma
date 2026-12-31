@@ -42,45 +42,54 @@ public struct Tools: Sendable {
         return environment
     }
 
-    /// Puma's Codex home, with the one setting it needs: Codex keeps its sign-in in the Keychain, not in a file.
-    func preparedCodexHome() -> URL {
-        let config = codexHome.appendingPathComponent("config.toml")
-        if !FileManager.default.fileExists(atPath: config.path) {
+    /// Puma's Codex home, with the one setting it holds and nothing else: Codex keeps its sign-in in the Keychain, not in a
+    /// file. Nil: the setting could not be written, and nothing may sign in there.
+    func preparedCodexHome() -> URL? {
+        let config = codexHome.appendingPathComponent("config.toml"), setting = Data("cli_auth_credentials_store = \"keyring\"\n".utf8)
+        if (try? Data(contentsOf: config)) != setting {
             try? FileManager.default.createDirectory(at: codexHome, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-            try? Data("cli_auth_credentials_store = \"keyring\"\n".utf8).write(to: config)
+            try? setting.write(to: config)
         }
-        return codexHome
+        return (try? Data(contentsOf: config)) == setting ? codexHome : nil
     }
 
-    /// Where a Codex home keeps its login: Puma's own in the Keychain; the person's where their settings say, a file unless
-    /// they say otherwise.
-    func credentialStore(of home: URL) -> String {
-        guard home != codexHome else { return "keyring" }
-        let settings = (try? String(contentsOf: home.appendingPathComponent("config.toml"), encoding: .utf8)) ?? ""
-        // Only the top of the file, before any [section], and without what follows a #.
-        let top = settings.split(separator: "\n").map { $0.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false).first ?? "" }
-            .prefix { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("[") }
-        let line = top.first { $0.trimmingCharacters(in: .whitespaces).hasPrefix("cli_auth_credentials_store") }
-        let value = line?.split(separator: "=").last?.trimmingCharacters(in: CharacterSet(charactersIn: " \"'")) ?? ""
-        return ["file", "keyring", "auto"].contains(value) ? value : "file"
-    }
-
-    /// The Codex home that is signed in: Puma's own first, then the person's. Nil: neither.
-    func signedInCodexHome() async -> (home: URL, isOwn: Bool)? {
+    /// The Codex home that is signed in, and where its login is: Puma's own first, in the Keychain; then, when it is surely
+    /// signed out, the person's, when their own settings find a login and it is the only one, in the Keychain or in a file.
+    /// With one in each, which may be two accounts, one their settings do not look at, or a look that cannot say (`codex
+    /// login status` says 0 signed in, 1 not, anything else nothing), Puma cannot tell which account is meant: nil.
+    func signedInCodexHome() async -> (home: URL, isOwn: Bool, store: String)? {
         guard let codex = path(.chatgpt) else { return nil }
-        let homes = [(preparedCodexHome(), false)] + (FileManager.default.fileExists(atPath: ownCodexHome.path) ? [(ownCodexHome, true)] : [])
-        for (home, isOwn) in homes where await ToolRun.output(codex, ["login", "status"], environment(.chatgpt, home: home)).status == 0 {
-            return (home, isOwn)
+        // Puma's own home goes first; only a sure "not signed in" there lets the person's be used.
+        guard let home = preparedCodexHome() else { return nil }
+        switch await look(codex, home, store: "keyring") {
+        case 0: return (home, false, "keyring")
+        case 1: break
+        default: return nil
         }
-        return nil
+        guard FileManager.default.fileExists(atPath: ownCodexHome.path), await look(codex, ownCodexHome, store: nil) == 0 else { return nil }
+        let keyring = await look(codex, ownCodexHome, store: "keyring"), file = await look(codex, ownCodexHome, store: "file")
+        switch (keyring, file) {
+        case (0, 1): return (ownCodexHome, true, "keyring")
+        case (1, 0): return (ownCodexHome, true, "file")
+        default: return nil
+        }
     }
+
+    /// `codex login status`, looking only where `store` says, as `codex exec` is then told to; nil: where its settings say.
+    private func look(_ codex: String, _ home: URL, store: String?) async -> Int32 {
+        await ToolRun.output(codex, ["login", "status"] + (store.map { ["-c", Self.store($0)] } ?? []), environment(.chatgpt, home: home)).status
+    }
+
+    /// The setting that tells Codex where its login is.
+    static func store(_ store: String) -> String { "cli_auth_credentials_store=\"\(store)\"" }
 }
 
 /// One run of a command line: what goes in, and its lines as they come out. Nothing here changes after `init`; the
-/// `Process` and its pipes guard themselves with their own `lock`.
+/// `Process` and its pipes guard themselves with their own `lock`, and `Ending` with its own.
 final class ToolRun: @unchecked Sendable {
     private let process = Process()
     private let input = Pipe(), output = Pipe()
+    private let ending = Ending()
 
     /// `errorsToo`: what it writes to standard error comes with its lines.
     init(_ path: String, _ arguments: [String], environment: [String: String], errorsToo: Bool = false) {
@@ -91,19 +100,28 @@ final class ToolRun: @unchecked Sendable {
         process.standardInput = input
         process.standardOutput = output
         process.standardError = errorsToo ? output : FileHandle.nullDevice
+        // Stopped by a signal is not an answer: -1, never a code a command line could have said.
+        process.terminationHandler = { [ending] in ending.end($0.terminationReason == .exit ? $0.terminationStatus : -1) }
     }
 
     /// A command line that stops before it read all it was given must not take Puma with it.
     private static let ignoresBrokenPipes: Void = { signal(SIGPIPE, SIG_IGN) }()
 
-    /// The ends the command line has are closed here, so its output ends when it does.
+    /// The ends the command line has are closed here, so its output ends when it does. Work that was stopped starts nothing,
+    /// so no meeting goes to a writer after it was called off.
     func start() throws {
         Self.ignoresBrokenPipes
         defer {
             try? output.fileHandleForWriting.close()
             try? input.fileHandleForReading.close()
         }
-        try process.run()
+        do {
+            try Task.checkCancellation()
+            try process.run()
+        } catch {
+            ending.end(-1)
+            throw error
+        }
     }
 
     var lines: AsyncLineSequence<FileHandle.AsyncBytes> { output.fileHandleForReading.bytes.lines }
@@ -119,14 +137,8 @@ final class ToolRun: @unchecked Sendable {
 
     func stop() { if process.isRunning { process.terminate() } }
 
-    func exitStatus() async -> Int32 {
-        await withCheckedContinuation { done in
-            DispatchQueue.global().async { [process] in
-                process.waitUntilExit()
-                done.resume(returning: process.terminationStatus)
-            }
-        }
-    }
+    /// Told by the process when it ends: no thread waits for it.
+    func exitStatus() async -> Int32 { await withCheckedContinuation { ending.wait($0) } }
 
     /// Runs it to the end, for at most `patience` seconds. A command line that cannot start says so with -1.
     static func output(_ path: String, _ arguments: [String], _ environment: [String: String], patience: Double = 20) async -> (status: Int32, text: String) {
@@ -139,6 +151,30 @@ final class ToolRun: @unchecked Sendable {
             do { for try await line in run.lines { text += line + "\n" } } catch { return (-1, text) }
             return (await run.exitStatus(), text)
         } onCancel: { run.stop() }
+    }
+}
+
+/// How a run ended, once it did, and who waits for it. `lock` guards both.
+private final class Ending: @unchecked Sendable {
+    private let lock = NSLock()
+    private var status: Int32?
+    private var waiting: [CheckedContinuation<Int32, Never>] = []
+
+    func end(_ status: Int32) {
+        let waiting = lock.withLock {
+            self.status = self.status ?? status
+            defer { self.waiting = [] }
+            return self.waiting
+        }
+        for one in waiting { one.resume(returning: status) }
+    }
+
+    func wait(_ one: CheckedContinuation<Int32, Never>) {
+        let status: Int32? = lock.withLock {
+            if self.status == nil { waiting.append(one) }
+            return self.status
+        }
+        if let status { one.resume(returning: status) }
     }
 }
 
@@ -188,6 +224,7 @@ enum Trouble {
     static func empty(_ provider: Provider) -> WritingError { WritingError(errorDescription: "\(provider.name) wrote nothing. Try again.") }
 
     static func said(_ provider: Provider, _ why: String) -> WritingError {
+        if why.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return stopped(provider) }
         if isSignedOut(why) { return signedOut(provider) }
         if isOffline(why) { return noNetwork(provider) }
         return WritingError(errorDescription: "\(provider.name): \(why)")

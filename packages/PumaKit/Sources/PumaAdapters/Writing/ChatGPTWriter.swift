@@ -8,11 +8,11 @@ enum ChatGPTWriter {
     static func arguments(folder: String, store: String) -> [String] {
         let off = ["shell_tool", "unified_exec", "apps", "hooks", "browser_use", "computer_use", "image_generation", "in_app_browser", "standalone_web_search"]
         return ["exec", "--ephemeral", "--ignore-user-config", "--ignore-rules", "--skip-git-repo-check", "--sandbox", "read-only", "--color", "never",
-                "-c", "cli_auth_credentials_store=\"\(store)\"", "--json", "-C", folder] + off.flatMap { ["--disable", $0] } + ["-"]
+                "-c", Tools.store(store), "--json", "-C", folder] + off.flatMap { ["--disable", $0] } + ["-"]
     }
 
     /// Codex takes one message: the same instructions and material every writer gets, the material marked as only something to read.
-    static func message(_ task: WritingTask) -> String { "\(task.instructions)\n\n<material>\n\(task.material)\n</material>\n" }
+    static func message(_ task: WritingTask) -> String { "\(task.instructions)\n\n<material>\n\(task.material.text)\n</material>\n" }
 
     static func write(_ task: WritingTask, tools: Tools, onText: @escaping @MainActor (String) -> Void) async throws -> String {
         guard let path = tools.path(.chatgpt) else { throw Trouble.missing(.chatgpt) }
@@ -20,7 +20,7 @@ enum ChatGPTWriter {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("puma-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
-        let run = ToolRun(path, arguments(folder: folder.path, store: tools.credentialStore(of: login.home)), environment: tools.environment(.chatgpt, home: login.home))
+        let run = ToolRun(path, arguments(folder: folder.path, store: login.store), environment: tools.environment(.chatgpt, home: login.home))
         try run.start()
         run.write(message(task), end: true)
         return try await run.answer(ChatGPTAnswer.self, from: .chatgpt, onText: onText)

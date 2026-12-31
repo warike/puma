@@ -49,6 +49,12 @@ public enum Motion {
     public static func slide(isStill: Bool) -> Animation? { isStill ? nil : swing }
 }
 
+/// How long Puma waits for work it cannot see the end of.
+public enum Patience {
+    /// A summary of the longest meeting is written well within this; a writer still busy then has stopped answering.
+    public static let summary = Duration.seconds(600)
+}
+
 /// Radius and drop of a shadow.
 public struct Shadow: Sendable {
     let opacity: Double

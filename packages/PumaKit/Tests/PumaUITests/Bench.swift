@@ -16,12 +16,12 @@ import PumaMocks
     let signIn: ScriptedSignIn
 
     init(speech: ScriptedSpeech = ScriptedSpeech("Move the design review to Thursday at three and tell Anna."), voices: [VoiceStretch] = [], notes: [Note] = [],
-         canType: Bool = true, microphone: Permission = .granted, calls: [AppSound] = [],
+         canType: Bool = true, microphone: Permission = .granted, calls: [AppSound] = [], writing: ScriptedWriting = ScriptedWriting(),
          signIn: ScriptedSignIn = ScriptedSignIn(logins: [.claude: .signedIn(Account(plan: "Claude Pro", isOwnLogin: true))])) async {
         store = MemoryNotes(notes)
         typer = PaperTyper(canType: canType)
         access = OpenAccess(microphone: microphone)
-        writing = ScriptedWriting()
+        self.writing = writing
         self.signIn = signIn
         let suite = "tech.warike.puma.tests.\(UUID().uuidString)", defaults = UserDefaults(suiteName: suite) ?? .standard
         defaults.removePersistentDomain(forName: suite)

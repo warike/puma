@@ -27,22 +27,20 @@ enum AppleWriter {
         return written
     }
 
-    /// A long meeting is first boiled down, every piece of it in turn, until it fits. What stands before the transcript (the
+    /// A long meeting is first boiled down, every piece of what was said in turn, until it fits. What is known of it (the
     /// meeting, its guests, the person's own notes and who is who) is kept as it is.
-    static func shortened(_ material: String, boil: (String) async throws -> String) async throws -> String {
-        let mark = material.range(of: Material.transcriptMark), split = mark.flatMap { material[$0.upperBound...].firstIndex(of: "\n") }
-        let head = split.map { String(material[...$0]) } ?? ""
-        var text = split.map { String(material[material.index(after: $0)...]) } ?? material
-        while head.count + text.count > limit {
+    static func shortened(_ material: Material.Parts, boil: (String) async throws -> String) async throws -> String {
+        let tooLong = WritingError(errorDescription: "This meeting is too long for Apple's model. Choose Claude or ChatGPT in Settings, Summaries and answers.")
+        guard material.known.count < limit else { throw tooLong }
+        var said = material.said
+        while Material.Parts(known: material.known, said: said).text.count > limit {
             var notes: [String] = []
-            for piece in pieces(of: text, size: piece) { notes.append(try await boil(piece)) }
+            for piece in pieces(of: said, size: piece) { notes.append(try await boil(piece)) }
             let shorter = notes.joined(separator: "\n")
-            guard shorter.count < text.count else {
-                throw WritingError(errorDescription: "This meeting is too long for Apple's model. Choose Claude or ChatGPT in Settings, Summaries and answers.")
-            }
-            text = shorter
+            guard shorter.count < said.count else { throw tooLong }
+            said = shorter
         }
-        return head + text
+        return Material.Parts(known: material.known, said: said).text
     }
 
     /// Cuts between lines, and inside a line only when it is longer than a piece.

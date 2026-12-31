@@ -10,6 +10,8 @@ import PumaCore
     @ObservationIgnored var onDisconnect: @MainActor (Provider) -> Void = { _ in }
     @ObservationIgnored private var deadlines: [Provider: Task<Void, Never>] = [:]
     @ObservationIgnored private var asking: Set<Provider> = []
+    /// How many times the person pressed Connect or Disconnect: a look asked before the last press is out of date.
+    @ObservationIgnored private var presses: [Provider: Int] = [:]
     /// How long the command line may take to show its page before the sign-in stops.
     @ObservationIgnored var openingPatience: Duration = .seconds(60)
 
@@ -33,10 +35,12 @@ import PumaCore
     public func refresh() {
         for provider in preferences.connected where !step(provider).isRunning && !asking.contains(provider) {
             asking.insert(provider)
+            let asked = presses[provider, default: 0]
             Task {
                 let login = await tool.status(of: provider)
                 asking.remove(provider)
-                if !step(provider).isRunning { handle(.found(login), for: provider) }
+                // Connect or Disconnect was pressed while it asked: the card stays as that left it.
+                if !step(provider).isRunning, asked == presses[provider, default: 0] { handle(.found(login), for: provider) }
             }
         }
     }
@@ -44,6 +48,7 @@ import PumaCore
     /// Connect, Try again, Start again and Get a new code: a login there already connects at once.
     public func connect(_ provider: Provider) {
         guard !step(provider).isRunning else { return }
+        presses[provider, default: 0] += 1
         // One sign-in at a time: the last one asked for is the one that becomes the writer.
         for other in Provider.allCases where other != provider { cancel(other) }
         handle(.connect, for: provider)
@@ -60,7 +65,8 @@ import PumaCore
         guard step(.claude).wantsCode, let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty,
               let code = isAsked ? text : SignInCode.find(in: text) else { return }
         handle(.pasted, for: .claude)
-        tool.send(code: code, to: .claude)
+        // A code pasted after the end of the wait is not sent: the sign-in has stopped.
+        if case .checkingCode = step(.claude) { tool.send(code: code, to: .claude) }
     }
 
     public func cancel(_ provider: Provider) {
@@ -69,6 +75,7 @@ import PumaCore
 
     /// Puma stops using it. The person stays signed in to the command line: Puma never signs anyone out.
     public func disconnect(_ provider: Provider) {
+        presses[provider, default: 0] += 1
         preferences.disconnect(provider)
         handle(.disconnect, for: provider)
         onDisconnect(provider)
@@ -82,7 +89,8 @@ import PumaCore
 
     private func handle(_ event: SignInEvent, for provider: Provider) {
         let before = step(provider), after = before.next(event, at: now())
-        guard after != before else { return }
+        // A deadline that came before the end the clock reads (it was set back) looks again later.
+        guard after != before || (event == .look && after.isRunning) else { return }
         steps[provider] = after
         deadlines[provider]?.cancel()
         switch after {

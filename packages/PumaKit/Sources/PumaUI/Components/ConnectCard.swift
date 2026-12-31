@@ -31,6 +31,8 @@ public struct ConnectCard: View {
     private let step: SignIn
     private let isChosen: Bool
     private let actions: ConnectActions
+    /// What was on the clipboard when the wait for a code began: coming back reads only what was copied after it.
+    @State private var seen = 0
 
     public init(_ provider: Provider, step: SignIn, isChosen: Bool, actions: ConnectActions) {
         self.provider = provider
@@ -52,8 +54,9 @@ public struct ConnectCard: View {
         }
         .padding(Space.l).surface(.card, radius: Metrics.fieldRadius)
         .eases(with: words)
+        .onChange(of: step.wantsCode, initial: true) { _, wantsCode in if wantsCode { seen = Clipboard.changes } }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            if step.wantsCode { actions.paste(Clipboard.text, false) }
+            if step.wantsCode, let copied = Clipboard.copied(since: &seen) { actions.paste(copied, false) }
         }
     }
 

@@ -12,9 +12,9 @@ import PumaCore
 
     private let service: any WritingService
     private let preferences: Preferences
-    private let material: () -> String
+    private let material: () -> Material.Parts
 
-    init(service: any WritingService, preferences: Preferences, material: @escaping () -> String) {
+    init(service: any WritingService, preferences: Preferences, material: @escaping () -> Material.Parts) {
         self.service = service
         self.preferences = preferences
         self.material = material

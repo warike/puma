@@ -57,6 +57,9 @@ public struct CardWords: Sendable, Equatable {
             self.init("Code expired", isTrouble: true, about: "The code expired before it was entered. Nothing was saved.", [.connect("Get a new code")])
         case .failed(.tookTooLong):
             self.init("Took too long", isTrouble: true, about: "The sign-in waited too long and stopped. Nothing was saved.", [.connect("Start again")])
+        case .failed(.signedOut):
+            self.init("Signed out", isTrouble: true, about: "\(tool) on this Mac is signed out, so \(provider.name) writes nothing. Press Connect to sign in again.",
+                      [.connect("Connect")])
         case .failed(.refused(let why)): self.init("Not connected", isTrouble: true, about: why, [.connect("Try again")])
         }
     }
