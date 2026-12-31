@@ -28,6 +28,9 @@ public enum Opacity {
     public static let scrim = 0.4
     public static let shine = 0.2
     public static let spinner = 0.3
+    /// A day of the grid with a note, and with two or three.
+    public static let someNotes = 0.3
+    public static let moreNotes = 0.6
 }
 
 public enum Motion {
@@ -44,6 +47,8 @@ public enum Motion {
     public static let turn = 2.4
     public static let spin = 0.8
     public static let frame = 1.0 / 30
+    /// The numbers of Insights counting up as the page opens.
+    public static let count = 0.9
 
     /// How a selection moves to its new row: with the swing, or at once for someone who asked for less motion.
     public static func slide(isStill: Bool) -> Animation? { isStill ? nil : swing }

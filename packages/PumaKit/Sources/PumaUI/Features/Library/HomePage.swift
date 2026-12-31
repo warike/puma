@@ -40,7 +40,7 @@ struct HomePage: View {
     }
 
     private var numbers: some View {
-        let numbers = app.library.numbers
+        let numbers = app.library.insights
         return VStack(alignment: .leading, spacing: Space.m) {
             number(numbers.words.formatted(.number.notation(.compactName)), "total words")
             number(numbers.notes.formatted(), "notes recorded")
