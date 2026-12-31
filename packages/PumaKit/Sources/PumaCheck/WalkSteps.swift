@@ -242,6 +242,14 @@ extension Walk {
         picture("33-connect-chatgpt", .library)
         app.connections.cancel(.chatgpt)
         check("Cancel stops it, and Claude stays the writer", app.connections.step(.chatgpt) == .cancelled && app.preferences.writer == .claude)
+        signIn.logins[.claude] = .signedOut
+        app.connections.refresh()
+        check("A Claude signed out on this Mac says so", await wait(3) { app.connections.step(.claude) == .failed(.signedOut) })
+        await pause(0.6)
+        picture("34-claude-signed-out", .library)
+        signIn.logins[.claude] = .signedIn(Account(plan: "Claude Pro", isOwnLogin: true))
+        app.connections.refresh()
+        check("and signed in again, it is connected again", await wait(3) { app.connections.isConnected(.claude) })
         app.library.settings = nil
         resize(.library, to: Metrics.libraryMinimum)
         app.library.settings = .general

@@ -36,7 +36,7 @@ Anthropic's terms for Claude Code say developers "may not collect, store, or int
 | Enabled means it writes; Disconnect, Off and not chosen send nothing | `ConnectTests` in PumaUITests |
 | The whole invented hour arrives; each trouble says why | `WriterTests` with stand-ins |
 | Each writer for real, with the invented hour only | `PumaCheck write claude|chatgpt|mac` |
-| Cards in the walk | `make walk` pictures `32-settings-summaries`, `33-connect-chatgpt` |
+| Cards in the walk | `make walk` pictures `32-settings-summaries`, `33-connect-chatgpt`, `34-claude-signed-out` |
 
 ## Revisions
 

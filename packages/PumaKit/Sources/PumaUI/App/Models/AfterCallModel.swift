@@ -80,8 +80,9 @@ import PumaCore
     }
 
     private func writeSummary(_ id: UUID) async {
-        guard let writer = preferences.writer, let note = notes.note(id), !note.text.isEmpty else { return }
+        guard !Task.isCancelled, let writer = preferences.writer, let note = notes.note(id), !note.text.isEmpty else { return }
         work[id] = Work(step: .summary)
+        limits[id]?.cancel()
         limits[id] = later(patience) { [weak self] in self?.tookTooLong(id, writer) }
         defer { if !Task.isCancelled { limits.removeValue(forKey: id)?.cancel() } }
         do {
