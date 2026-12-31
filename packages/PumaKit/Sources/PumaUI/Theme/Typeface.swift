@@ -8,6 +8,7 @@ enum Typeface {
     static let noteTitle = serif(36)
     static let sheetTitle = serif(26)
     static let figure = serif(23)
+    static let bigFigure = serif(40)
     static let initial = serif(18).weight(.semibold)
     static let pageTitle = sans(22, .medium)
     static let heading = sans(16, .medium)

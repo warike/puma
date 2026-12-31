@@ -227,8 +227,10 @@ extension Walk {
         app.openLibrary()
         await pause(0.6)
         picture("30-notetaker", .library)
-        app.library.page = .home
+        await insights("35-insights", alsoCounting: true)
         app.preferences.theme = .dark
+        await insights("35-insights-dark")
+        app.library.page = .home
         await pause(0.6)
         picture("31-home-dark", .library)
         linesUpWithTheWindowButtons(.library)
@@ -267,6 +269,17 @@ extension Walk {
         if let note = app.notes.saved.first(where: { $0.kind == .notetaker }) { app.open(note) }
         await pause(0.5)
         picture("27-note-dark", .meeting)
+    }
+
+    /// The walk's own notes counted: on the way up, and after the count up has come to rest.
+    private func insights(_ name: String, alsoCounting: Bool = false) async {
+        app.library.page = .insights
+        if alsoCounting {
+            await pause(0.3)
+            picture("\(name)-counting", .library, caught: .onTheWay)
+        }
+        await pause(1.2)
+        picture(name, .library)
     }
 
     func loudspeaker() async {

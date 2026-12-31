@@ -7,7 +7,7 @@ extension ButtonTests {
     static let expected: [String: Expected] = [
         "AXButton": .nothing(because: "the arrows of a scroll bar of macOS, turned off while everything fits"),
         "Home": .leaves { $0.library.page == .home }, "Notetaker": .leaves(or: [.page, .panel]) { $0.library.page == .notetaker || $0.library.settings == .notetaker },
-        "notchChoices: Notetaker": .changes([.recording]), "Settings": .leaves { $0.library.settings == .general },
+        "Insights": .leaves { $0.library.page == .insights }, "notchChoices: Notetaker": .changes([.recording]), "Settings": .leaves { $0.library.settings == .general },
         "Notetaker settings": .leaves { $0.library.settings == .notetaker }, "General": .leaves { $0.library.settings == .general },
         "Data Privacy": .leaves { $0.library.settings == .privacy }, "Agents": .leaves { $0.library.settings == .summaries },
         "Transcript": .leaves { $0.meeting.tab == .transcript }, "Summary": .leaves { $0.meeting.tab == .summary },

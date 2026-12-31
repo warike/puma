@@ -54,6 +54,12 @@ public enum Metrics {
     public static let settingsSidebar: CGFloat = 190
     public static let previewColumn: CGFloat = 206
     public static let numbersColumn: CGFloat = 183
+    // Insights.
+    public static let dayRadius: CGFloat = 3
+    public static let gauge: CGFloat = 110
+    public static let gaugeLine: CGFloat = 14
+    public static let drawingLine: CGFloat = 1.5
+    public static let drawing = CGSize(width: 84, height: 60)
 
     // The window of a meeting.
     public static let meeting = CGSize(width: 500, height: 850)

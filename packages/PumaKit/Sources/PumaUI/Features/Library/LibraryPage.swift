@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The app's own window: Home, Notetaker, and Settings over them.
+/// The app's own window: Home, Notetaker, Insights, and Settings over them.
 struct LibraryPage: View {
     let app: AppModel
     @Environment(\.colorScheme) private var scheme
@@ -30,6 +30,7 @@ struct LibraryPage: View {
         switch library.page {
         case .home: HomePage(app: app)
         case .notetaker: NotetakerPage(app: app, library: library)
+        case .insights: InsightsPage(app: app)
         }
     }
 
@@ -43,6 +44,7 @@ struct LibraryPage: View {
             SelectionGroup(library.page) {
                 SideRow("Home", symbol: "square.grid.2x2", isSelected: library.page == .home) { library.page = .home }
                 SideRow("Notetaker", symbol: "record.circle", isSelected: library.page == .notetaker) { library.page = .notetaker }
+                SideRow("Insights", symbol: "chart.bar", isSelected: library.page == .insights) { library.page = .insights }
             }
         } bottom: {
             Hairline().padding(.vertical, Space.s)

@@ -62,7 +62,7 @@ Feature: The main window
     And closing it is at once
 
   Scenario: Changing page
-    When the person goes from Home to Notetaker, between the pages of Settings, or between the tabs of a note
+    When the person goes between Home, Notetaker and Insights, between the pages of Settings, or between the tabs of a note
     Then the highlight slides to the chosen row or tab
     And the page comes in out of a short blur, the way the notch's cards do
     And answers, tips, the jump to the bottom and the list of names come in the same way and go at once

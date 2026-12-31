@@ -4,16 +4,10 @@ import PumaCore
 
 /// The app's own window: where it stands, and which notes it lists.
 @MainActor @Observable public final class LibraryModel {
-    public enum Page: Sendable { case home, notetaker }
+    public enum Page: Sendable { case home, notetaker, insights }
     public enum Settings: String, CaseIterable, Identifiable, Sendable {
         case general, notetaker, summaries, privacy
         public var id: Self { self }
-    }
-
-    public struct Numbers: Equatable, Sendable {
-        public let words: Int
-        public let notes: Int
-        public let streak: Int
     }
 
     public var page = Page.notetaker
@@ -34,7 +28,6 @@ import PumaCore
     public var preview: Note? { meetings.first { $0.id == pointed } ?? meetings.first }
     public var folder: URL { notes.folder }
 
-    public var numbers: Numbers {
-        Numbers(words: notes.saved.reduce(0) { $0 + $1.wordCount }, notes: notes.saved.count, streak: NoteDay.streak(notes.saved))
-    }
+    /// What the notes add up to: Home's numbers and the Insights page.
+    public var insights: Insights { Insights(notes.saved) }
 }
