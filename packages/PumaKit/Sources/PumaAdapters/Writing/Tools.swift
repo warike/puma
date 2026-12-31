@@ -206,11 +206,11 @@ extension ToolRun {
 /// What goes wrong in a command line, in the same words for each provider, with what to do next.
 enum Trouble {
     static func missing(_ provider: Provider) -> WritingError {
-        WritingError(errorDescription: "\(provider.tool) is not on this Mac. Get it in Settings, Summaries and answers, then try again.")
+        WritingError(errorDescription: "\(provider.tool) is not on this Mac. Get it in Settings, Agents, then try again.")
     }
 
     static func signedOut(_ provider: Provider) -> WritingError {
-        WritingError(errorDescription: "\(provider.tool) is not signed in. Connect \(provider.name) in Settings, Summaries and answers, then try again.")
+        WritingError(errorDescription: "\(provider.tool) is not signed in. Connect \(provider.name) in Settings, Agents, then try again.")
     }
 
     static func noNetwork(_ provider: Provider) -> WritingError {

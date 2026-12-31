@@ -16,7 +16,7 @@ enum AppleWriter {
 
     static func write(_ task: WritingTask, onText: @escaping @MainActor (String) -> Void) async throws -> String {
         guard isReady else {
-            throw WritingError(errorDescription: "Apple Intelligence is off on this Mac. Turn it on in System Settings, or choose another writer in Settings, Summaries and answers.")
+            throw WritingError(errorDescription: "Apple Intelligence is off on this Mac. Turn it on in System Settings, or choose another writer in Settings, Agents.")
         }
         let material = try await shortened(task.material) { try await LanguageModelSession(instructions: boilDown).respond(to: $0).content }
         var written = ""
@@ -30,7 +30,7 @@ enum AppleWriter {
     /// A long meeting is first boiled down, every piece of what was said in turn, until it fits. What is known of it (the
     /// meeting, its guests, the person's own notes and who is who) is kept as it is.
     static func shortened(_ material: Material.Parts, boil: (String) async throws -> String) async throws -> String {
-        let tooLong = WritingError(errorDescription: "This meeting is too long for Apple's model. Choose Claude or ChatGPT in Settings, Summaries and answers.")
+        let tooLong = WritingError(errorDescription: "This meeting is too long for Apple's model. Choose Claude or ChatGPT in Settings, Agents.")
         guard material.known.count < limit else { throw tooLong }
         var said = material.said
         while Material.Parts(known: material.known, said: said).text.count > limit {

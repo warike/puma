@@ -1,8 +1,8 @@
 import SwiftUI
 
 extension View {
-    /// The room a control has at the end of a row in Settings. It stands against the edge, below the switches.
-    public func settingWidth() -> some View { frame(width: Metrics.settingControl, alignment: .trailing) }
+    /// A control at the end of a row in Settings: all of them are equally wide.
+    public func settingWidth() -> some View { buttonSizing(.flexible).frame(width: Metrics.settingControl, alignment: .trailing) }
 }
 
 /// One of several, at the end of a row in Settings.

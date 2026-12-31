@@ -46,8 +46,8 @@ struct SettingsSheet: View {
         switch page {
         case .general: "General"
         case .notetaker: "Notetaker"
-        case .summaries: "Summaries and answers"
-        case .privacy: "Data and privacy"
+        case .summaries: "Agents"
+        case .privacy: "Data Privacy"
         }
     }
 

@@ -76,15 +76,16 @@ import Testing
 @Suite struct CardWordsTests {
     @Test func eachTroubleSaysWhatToDoNext() {
         let missing = CardWords(.chatgpt, .failed(.missingTool), isChosen: false)
-        #expect(missing.status == "Codex is missing" && missing.isTrouble)
+        #expect(missing.status == "Codex is not on this Mac" && missing.isTrouble)
         #expect(missing.actions.first == .getTool("Get Codex"))
         #expect(CardWords(.chatgpt, .failed(.tookTooLong), isChosen: false).actions == [.connect("Get a new code")])
         #expect(CardWords(.claude, .failed(.tookTooLong), isChosen: false).actions == [.connect("Start again")])
-        #expect(CardWords(.claude, .failed(.noNetwork), isChosen: false).about?.contains("could not reach Anthropic") == true)
+        #expect(CardWords(.claude, .failed(.noNetwork), isChosen: false).status == "Could not reach Anthropic")
     }
 
-    @Test func aCardSaysWhatIsSentBeforeItIsConnected() {
-        #expect(CardWords(.chatgpt, .idle, isChosen: false).about == "Your meetings go to OpenAI through Codex on this Mac: their words, titles, guests and your own notes.")
+    @Test func aCardSaysWhereMeetingsGoBeforeItIsConnected() {
+        #expect(CardWords(.chatgpt, .idle, isChosen: false).status == "Meetings go to OpenAI, through Codex")
+        #expect(Provider.chatgpt.sent.hasSuffix("their words, titles, guests and notes"))
         #expect(CardWords(.claude, .idle, isChosen: false).actions == [.connect("Connect")])
     }
 

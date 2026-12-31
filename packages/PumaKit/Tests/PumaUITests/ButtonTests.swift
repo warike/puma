@@ -170,7 +170,7 @@ struct Button: Hashable {
         }
     }
 
-    /// Summaries and answers, with a card in one step of its sign-in.
+    /// Agents, with a card in one step of its sign-in.
     private func signIn() async {
         let app = bench.app, page = URL(string: "https://example.com") ?? URL(fileURLWithPath: "/"), until = Date().addingTimeInterval(600)
         let provider: Provider = [.chatgptWaiting, .toolMissing, .codeExpired].contains(place) ? .chatgpt : .claude

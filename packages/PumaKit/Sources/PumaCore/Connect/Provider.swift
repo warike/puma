@@ -53,7 +53,9 @@ public enum Provider: String, Sendable, CaseIterable, Identifiable {
     }
 
     /// What the person must know before they pick it, in the same words wherever it can be picked. `Material` is what is sent.
-    public var sent: String { "Your meetings go to \(company) through \(tool) on this Mac: their words, titles, guests and your own notes" }
+    public var sent: String { "Your meetings go to \(company) through \(tool) on this Mac: their \(Self.material)" }
+    /// What of a meeting a provider gets.
+    public static let material = "words, titles, guests and notes"
 
     /// How long a sign-in waits for the person when the command line does not say: Claude Code's own wait.
     public static let patience: TimeInterval = 10 * 60
