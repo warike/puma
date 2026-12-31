@@ -12,7 +12,8 @@ import PumaStartup
 // PumaCheck write claude|chatgpt|mac [meeting.txt]  the summary of the meeting in it; without one, of an invented hour
 // PumaCheck walk room.wav call.wav two.wav out   clicks through the real app, unseen, with a picture of each step
 // PumaCheck idle 30 [unloaded]             what the real app, unseen, costs at rest; `unloaded`: without the speech models
-// PumaCheck call out.json room.wav call.wav|- 3 a.wav…   only a call, three times, after dictating a.wav…; - : the Mac is silent
+// PumaCheck call out.json room.wav call.wav|- 3 [x4] a.wav…   a call, three times, after dictating a.wav…; - : the Mac is
+//                                          silent; x4: played four times as fast
 // PumaCheck bench out.json 30 long.wav two.wav a.wav b.wav…   measures the real app, unseen, once; see docs/bench.md
 let arguments = Array(CommandLine.arguments.dropFirst())
 let command = arguments.first ?? "", rest = Array(arguments.dropFirst())
@@ -97,7 +98,9 @@ let work = Task { @MainActor in
         case "idle": await Idle.run(seconds: rest.first.flatMap(Double.init) ?? 30, loaded: !rest.contains("unloaded"))
         case "call" where rest.count >= 4:
             let call = rest[2] == "-" ? nil : URL(fileURLWithPath: rest[2])
-            try await Benchmark(out: rest[0], idleSeconds: 0, long: rest[1], two: rest[1], clips: Array(rest.dropFirst(4))).calls(Int(rest[3]) ?? 1, call: call)
+            // `x4` after the times: played four times as fast as real sound.
+            let speed = rest.count > 4 && rest[4].hasPrefix("x") ? Double(rest[4].dropFirst()) : nil, clips = Array(rest.dropFirst(speed == nil ? 4 : 5))
+            try await Benchmark(out: rest[0], idleSeconds: 0, long: rest[1], two: rest[1], clips: clips, speed: speed ?? 1).calls(Int(rest[3]) ?? 1, call: call)
         case "bench" where rest.count >= 5:
             try await Benchmark(out: rest[0], idleSeconds: Double(rest[1]) ?? 30, long: rest[2], two: rest[3], clips: Array(rest.dropFirst(4))).run()
         default: fail("commands: transcribe, voices, hear, write, walk, idle, call, bench")

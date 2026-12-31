@@ -1,54 +1,17 @@
 # Puts the runs of tools/native/bench.sh together: the median and the spread of each measure, and the words that are
 # wrong against the text that was said. Writes <out>/bench.json and prints the table.
 #   python3 -I tools/native/bench.py build/bench build/bench/clips "Apple M2 Pro" abc1234 26.3
-import difflib, glob, json, re, statistics, sys
+import glob, json, os, statistics, sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from words import changes, wer  # noqa: E402
 
 out, clips, machine, commit, system = sys.argv[1:6]
 runs = [json.load(open(path)) for path in sorted(glob.glob(f"{out}/run-*.json"))]
 if not runs: sys.exit("no runs")
 
 
-# The models write numbers as digits: a number said as a word counts as its digits.
-NUMBERS = {word: str(value) for names in [
-    "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty",
-    "nul een twee drie vier vijf zes zeven acht negen tien elf twaalf dertien veertien vijftien zestien zeventien achttien negentien twintig",
-    "cero uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince dieciséis diecisiete dieciocho diecinueve veinte",
-] for value, word in enumerate(names.split())} | {"thirty": "30", "forty": "40", "fifty": "50", "dertig": "30", "veertig": "40",
-                                                   "treinta": "30", "cuarenta": "40", "cincuenta": "50"}
-# Both sides are read the same way, so "once" in English as 11 does no harm. "een" and "uno" are also "a".
-for word in ["een", "uno"]: NUMBERS.pop(word)
-
-
-def words(text):
-    # Speakers' names before a colon at the start of a line are not what was said.
-    text = re.sub(r"(?m)^[^:\n]{1,40}:\s", " ", text)
-    return [NUMBERS.get(word, word) for word in re.findall(r"\w+(?:['’]\w+)?", text.lower())]
-
-
-def wer(said, heard):
-    """Words wrong for each word said: substituted, left out or added."""
-    said, heard = words(said), words(heard)
-    row = list(range(len(heard) + 1))
-    for i, word in enumerate(said, 1):
-        last, row[0] = row[0], i
-        for j, other in enumerate(heard, 1):
-            last, row[j] = row[j], min(row[j] + 1, row[j - 1] + 1, last + (word != other))
-    return row[-1] / max(1, len(said))
-
-
 def reference(name): return open(f"{clips}/{name}.txt").read()
-
-
-def changes(said, heard):
-    """What came out different, word by word: lost "a b", added "c", or changed "a" to "c"."""
-    said, heard = words(said), words(heard)
-    out = []
-    for op, a, b, c, d in difflib.SequenceMatcher(None, said, heard, autojunk=False).get_opcodes():
-        was, now = " ".join(said[a:b]), " ".join(heard[c:d])
-        if op == "delete": out.append(f'lost "{was}"')
-        elif op == "insert": out.append(f'added "{now}"')
-        elif op == "replace": out.append(f'"{was}" to "{now}"')
-    return out
 
 
 for run in runs:
@@ -98,6 +61,7 @@ measures += [
     ("call: stop to read", "s", lambda r: r["call"]["stopToRead"]),
     ("call: read real-time factor", "x", lambda r: r["call"]["readRealTime"]),
     ("call: stop to note", "s", lambda r: r["call"]["stopToNote"]),
+    ("call: stop to speakers", "s", lambda r: r["call"]["stopToSpeakers"]),
     ("call: words wrong", "%", lambda r: 100 * r["call"]["wer"]),
     ("memory at most, whole run", "MB", lambda r: r["footprintPeakMB"]),
 ]

@@ -2,11 +2,11 @@
 # Measures the real app, unseen, RUNS times (5), each in a fresh process, and writes
 # build/bench/<machine>-<commit>.json and a table beside it. Voices that macOS speaks into files are the microphone;
 # nothing plays, shows or takes the keyboard. About six minutes a run. See docs/bench.md.
-#   RUNS=3 IDLE=30 MAX_LOAD=3 BENCH_LOCK=/path/to/lock bash tools/native/bench.sh
+#   RUNS=3 IDLE=30 MAX_LOAD=3 BENCH_LOCK=/path/to/lock CHECK=build/other/PumaCheck.app bash tools/native/bench.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 runs="${RUNS:-5}" idle="${IDLE:-30}" max_load="${MAX_LOAD:-3}" lock="${BENCH_LOCK:-${TMPDIR:-/tmp}/puma-bench.lock}"
-out=build/bench clips=build/bench/clips check=build/check/PumaCheck.app/Contents/MacOS/PumaCheck
+out=build/bench clips=build/bench/clips check="${CHECK:-build/check/PumaCheck.app}/Contents/MacOS/PumaCheck"
 mkdir -p "$clips"
 
 if [ "${1:-}" = one ]; then

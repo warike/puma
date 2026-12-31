@@ -8,11 +8,12 @@ import PumaUI
 /// Measures the real app, unseen, once: how fast it starts, what it costs at rest, and how fast and how well it hears.
 /// Files stand in for the microphone and a stopwatch for the cursor; the call sensor is the real one, as in the app.
 @MainActor final class Benchmark {
+    /// A sound file, read only when its sound is needed: a long call stays out of the memory that is measured.
     struct Clip {
         let name: String
         let url: URL
-        let sound: [Float]
-        var seconds: Double { Double(sound.count) / Double(Sound.rate) }
+        let seconds: Double
+        var sound: [Float] { PumaCheck.sound(url.path) }
     }
 
     let clock = ContinuousClock()
@@ -27,18 +28,20 @@ import PumaUI
     let out: URL
     private let made = Date()
 
-    /// `clips`: said one after the other, each as a dictation. `two`: two voices, to be told apart. `long`: a call.
-    init(out: String, idleSeconds: Double, long: String, two: String, clips: [String]) {
+    /// `clips`: said one after the other, each as a dictation. `two`: two voices, to be told apart. `long`: a call,
+    /// played `speed` times as fast as real sound.
+    init(out: String, idleSeconds: Double, long: String, two: String, clips: [String], speed: Double = 1) {
         func clip(_ path: String) -> Clip {
             let url = URL(fileURLWithPath: path)
-            return Clip(name: url.deletingPathExtension().lastPathComponent, url: url, sound: sound(path))
+            guard let sound = try? FileSound(url) else { fail("cannot read \(path)") }
+            return Clip(name: url.deletingPathExtension().lastPathComponent, url: url, seconds: Double(sound.count) / Double(Sound.rate))
         }
         self.out = URL(fileURLWithPath: out)
         self.idleSeconds = idleSeconds
         dictations = clips.map(clip)
         self.two = clip(two)
         self.long = clip(long)
-        sounds = FileSounds(room: self.long.url)
+        sounds = FileSounds(room: self.long.url, speed: speed)
         let suite = "tech.warike.puma.check.bench", notes = FileManager.default.temporaryDirectory.appendingPathComponent("puma-bench-\(UUID().uuidString)")
         UserDefaults.standard.removePersistentDomain(forName: suite)
         let preferences = Preferences(store: UserDefaults(suiteName: suite) ?? .standard, name: "Sam Rivera")
