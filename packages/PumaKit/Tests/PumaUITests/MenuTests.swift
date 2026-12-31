@@ -28,8 +28,12 @@ import Testing
         bench.app.notetaker.begin()
         bench.app.openMeeting()
         #expect(bench.app.meeting.phase != .done)
-        let trash = try #require(await Self.opened(AnyView(MeetingBar(app: bench.app)))?.items.first { $0.title == "Move to Trash" })
-        #expect(!trash.isEnabled && !Self.isRed(trash))
+        let trash = await Self.opened(AnyView(MeetingBar(app: bench.app)))?.items.first { $0.title == "Move to Trash" }
+        let isOff = trash.map { !$0.isEnabled && !Self.isRed($0) }
+        // The recording ends here, so nothing of it runs on into the next test.
+        bench.app.notetaker.stop()
+        _ = await bench.settle { bench.app.meeting.phase == .done && bench.app.meeting.step == nil }
+        #expect(try #require(isOff, "the meeting has no ••• menu"))
     }
 
     private static var note: Note {
