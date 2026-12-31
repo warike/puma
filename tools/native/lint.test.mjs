@@ -158,6 +158,13 @@ for (const [rule, [path, bad, good]] of Object.entries(FIXTURES)) {
   });
 }
 
+test('edge-token finds no room at all inside a shape, and leaves room outside it alone', async () => {
+  const found = async (chain) => (await ui.lintFile(view(chain), COMPONENT)).map((finding) => finding.rule);
+  assert.ok((await found('Image(systemName: "mic").padding(0).background(Palette.card, in: .circle)')).includes('edge-token'));
+  assert.ok((await found('Image(systemName: "mic").padding(6).clipShape(.circle)')).includes('edge-token'));
+  assert.ok(!(await found('Image(systemName: "mic").padding(8).background(Palette.card, in: .circle).padding(0)')).includes('edge-token'));
+});
+
 test('a waiver covers its own line and the next, and only the rule it names', async () => {
   const list = 'ForEach(names, id: \\.self) { Text($0) }';
   assert.deepEqual(await ui.lintFile(view(`// lint:allow foreach-self-id each is there once\n    ${list}`), SCREEN), []);

@@ -78,7 +78,8 @@ const ANIMATIONS = new Set(['easeIn', 'easeOut', 'easeInOut', 'linear', 'smooth'
 const STACKS = new Set(['HStack', 'VStack', 'LazyVStack', 'LazyHStack']);
 /** Modifiers that give a view the shape whose border an icon in it keeps its room from. */
 const SHAPED = new Set(['background', 'clipShape', 'surface', 'hoverHighlight', 'modifier']);
-/** Room smaller than `Space.edge`. */
+/** `Space.edge`, and the room smaller than it. */
+const EDGE = 8;
 const NARROW = new Set(['Space.xxs', 'Space.xs']);
 
 /** Where a file stands, and so which rules it follows. */
@@ -158,7 +159,7 @@ function checkEdge(call, report) {
     if (SHAPED.has(callee(link).name)) return;
     if (callee(link).name !== 'padding' || !chain.slice(index + 1).some((later) => SHAPED.has(callee(later).name))) continue;
     const amount = argumentsOf(link).at(-1)?.value, number = numberIn(amount);
-    if (NARROW.has(amount?.text.replace(/\s+/g, '')) || (number !== null && number > 0 && number < 8)) report(callee(link).node, 'edge-token', amount.text);
+    if (NARROW.has(amount?.text.replace(/\s+/g, '')) || (number !== null && number < EDGE)) report(callee(link).node, 'edge-token', amount.text);
   }
 }
 
