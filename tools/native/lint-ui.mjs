@@ -150,18 +150,18 @@ function checkTokens(call, report) {
 }
 
 /** A glyph padded with less room than `Space.edge` inside the shape it is then given, as
- * `Image(systemName: "mic").padding(Space.xs).background(Palette.card, in: .circle)`. Padding outside the shape is room
- * between controls, and the walk measures the rest. */
+ * `Image(systemName: "mic").padding(Space.xs).background(Palette.card, in: .circle)`. Only the clear case: one padding
+ * between the glyph and its shape. Padding outside the shape is room between controls; paddings that add up, and shapes
+ * from a modifier, are left to the walk, which measures every icon at rest. */
 function checkEdge(call, report) {
   if (call.parent?.type === 'navigation_expression') return;
   const chain = chainOf(call), base = chain.length > 0 ? callee(chain[0]).receiver : null;
   if (base?.type !== 'call_expression' || callee(base).name !== 'Image' || !argumentsOf(base).some(({ label }) => label === 'systemName')) return;
-  for (const [index, link] of chain.entries()) {
-    if (SHAPED.has(callee(link).name)) return;
-    if (callee(link).name !== 'padding' || !chain.slice(index + 1).some((later) => SHAPED.has(callee(later).name))) continue;
-    const amount = argumentsOf(link).at(-1)?.value, number = numberIn(amount);
-    if (NARROW.has(amount?.text.replace(/\s+/g, '')) || (number !== null && number < EDGE)) report(callee(link).node, 'edge-token', amount.text);
-  }
+  const shaped = chain.findIndex((link) => SHAPED.has(callee(link).name));
+  const paddings = chain.slice(0, Math.max(shaped, 0)).filter((link) => callee(link).name === 'padding');
+  if (paddings.length !== 1) return;
+  const amount = argumentsOf(paddings[0]).at(-1)?.value, number = numberIn(amount);
+  if (NARROW.has(amount?.text.replace(/\s+/g, '')) || (number !== null && number < EDGE)) report(callee(paddings[0]).node, 'edge-token', amount.text);
 }
 
 function checkScreen(call, report) {
