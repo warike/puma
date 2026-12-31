@@ -114,7 +114,8 @@ extension View {
     func edgeShape(_ shape: some Shape) -> some View { modifier(EdgeShapeMark(shape: shape)) }
 
     /// An icon, or the light behind one, that keeps `Space.edge` from the border of the shape it sits in. `radius`: how
-    /// round its corners are; a glyph is round.
+    /// round its corners are; a glyph is round. A button's own fill is the light behind its glyph: the fill keeps the room
+    /// from the shape around it, and the glyph is not measured against the fill.
     func edgeIcon(_ name: String, radius: CGFloat = .infinity, isShown: Bool = true) -> some View {
         modifier(EdgeIconMark(name: name, radius: radius, isShown: isShown))
     }
