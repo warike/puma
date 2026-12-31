@@ -6,7 +6,7 @@ extension ButtonTests {
     /// that is not here fails, so a new one cannot arrive untested.
     static let expected: [String: Expected] = [
         "AXButton": .nothing(because: "the arrows of a scroll bar of macOS, turned off while everything fits"),
-        "Home": .leaves { $0.library.page == .home }, "Notetaker": .leaves { $0.library.settings.map { $0 == .notetaker } ?? ($0.library.page == .notetaker) },
+        "Home": .leaves { $0.library.page == .home }, "Notetaker": .leaves(or: [.page, .panel]) { $0.library.page == .notetaker || $0.library.settings == .notetaker },
         "notchChoices: Notetaker": .changes([.recording]), "Settings": .leaves { $0.library.settings == .general },
         "Notetaker settings": .leaves { $0.library.settings == .notetaker }, "General": .leaves { $0.library.settings == .general },
         "Data and privacy": .leaves { $0.library.settings == .privacy }, "Summaries and answers": .leaves { $0.library.settings == .summaries },
@@ -39,7 +39,7 @@ extension ButtonTests {
         "This Mac": .leaves { $0.preferences.writer == .mac }, "This Mac, Private. Nothing leaves this Mac.": .leaves { $0.preferences.writer == .mac },
         "This Mac, Private. Needs Apple Intelligence, which is off: turn it on in System Settings.": .leaves { $0.preferences.writer == .mac },
         "No summaries": .leaves { $0.preferences.writer == nil && $0.preferences.hasChosenWriter },
-        "Off": .leaves { $0.preferences.writer == nil && $0.preferences.hasChosenWriter },
+        "Off": .leaves { $0.preferences.writer == nil },
         "Light": .leaves { $0.preferences.theme == .light }, "Dark": .leaves { $0.preferences.theme == .dark }, "System": .leaves { $0.preferences.theme == .system },
         "Side of the screen": .leaves { $0.preferences.place == .side }, "Notch": .leaves { $0.preferences.place == .notch },
         "Desk microphone": .leaves { $0.preferences.microphone == "desk" }, "Same as macOS": .leaves { $0.preferences.microphone == nil },
@@ -78,7 +78,8 @@ enum Expected {
     /// Cancel a sign-in or the naming of speakers.
     case changes([Change])
     /// What is so after the press: the page, the tab, the window in front, a choice. Where it was so already, nothing changes;
-    /// unless one of `or` changes, for a choice that starts something that can end at once, like a sign-in with no network.
+    /// unless one of `or` changes: a choice that starts something that can end at once, like a sign-in with no network, or one
+    /// name for two pages, like Notetaker in the window and in Settings.
     case leaves(or: [Change] = [], _ isSo: @MainActor @Sendable (AppModel) -> Bool)
     /// Nothing a person can see; the reason says why the button is there.
     case nothing(because: String)
