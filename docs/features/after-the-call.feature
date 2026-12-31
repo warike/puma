@@ -2,6 +2,7 @@ Feature: After the call
   Scenario: Voices are told apart
     Given two people spoke on the call
     Then the note shows You, Speaker 1 and Speaker 2
+    And telling them apart adds about 100 MB to what Puma uses, not 500
 
   Scenario: Give the speakers names
     Given the meeting is in the calendar

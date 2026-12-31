@@ -95,6 +95,9 @@ import Testing
         await #expect(throws: (any Error).self) { try await VoiceSorting(models: nowhere).stretches(in: [0]) }
     }
 
+    /// The library's 32 windows at once put about 440 MB more on the peak of a call, for the same stretches.
+    @Test func voicesAreToldApartAFewWindowsAtATime() { #expect(VoiceSorting.config.segmentation.batchSize == 4) }
+
     @Test func soundOfAnyRateComesOutAtTheAppsOwn() throws {
         let tone = (0..<44_100).map { Float(sin(Double($0) * 0.06)) * 0.4 }
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("puma-\(UUID().uuidString).wav")
