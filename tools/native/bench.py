@@ -1,7 +1,7 @@
 # Puts the runs of tools/native/bench.sh together: the median and the spread of each measure, and the words that are
 # wrong against the text that was said. Writes <out>/bench.json and prints the table.
 #   python3 -I tools/native/bench.py build/bench build/bench/clips "Apple M2 Pro" abc1234 26.3
-import glob, json, re, statistics, sys
+import difflib, glob, json, re, statistics, sys
 
 out, clips, machine, commit, system = sys.argv[1:6]
 runs = [json.load(open(path)) for path in sorted(glob.glob(f"{out}/run-*.json"))]
@@ -39,9 +39,23 @@ def wer(said, heard):
 def reference(name): return open(f"{clips}/{name}.txt").read()
 
 
+def changes(said, heard):
+    """What came out different, word by word: lost "a b", added "c", or changed "a" to "c"."""
+    said, heard = words(said), words(heard)
+    out = []
+    for op, a, b, c, d in difflib.SequenceMatcher(None, said, heard, autojunk=False).get_opcodes():
+        was, now = " ".join(said[a:b]), " ".join(heard[c:d])
+        if op == "delete": out.append(f'lost "{was}"')
+        elif op == "insert": out.append(f'added "{now}"')
+        elif op == "replace": out.append(f'"{was}" to "{now}"')
+    return out
+
+
 for run in runs:
     for dictated in run["dictations"]: dictated["wer"] = wer(reference(dictated["clip"]), dictated["text"])
     run["call"]["wer"] = wer(reference("long-en"), run["call"]["text"])
+    for dictated in run["dictations"]: dictated["changes"] = changes(reference(dictated["clip"]), dictated["text"])
+    run["call"]["changes"] = changes(reference("long-en"), run["call"]["text"])
 
 # (name, unit, how to read it from one run)
 measures = [
@@ -106,3 +120,10 @@ print(f"{'measure':34} {'median':>9} {'min':>9} {'max':>9}  unit")
 for name, unit, _ in measures:
     row = summary[name.strip()]
     print(f"{name:34} {row['median']:9.3f} {row['min']:9.3f} {row['max']:9.3f}  {unit}")
+
+# A median hides a run that lost a sentence: every word that came out different, in every run.
+print("\nwords lost and changed, against what was said")
+for name in clip_names + ["call"]:
+    for number, run in enumerate(runs, 1):
+        found = run["call"]["changes"] if name == "call" else next(d["changes"] for d in run["dictations"] if d["clip"] == name)
+        print(f"  {name} run {number}: {'; '.join(found) if found else 'none'}")
