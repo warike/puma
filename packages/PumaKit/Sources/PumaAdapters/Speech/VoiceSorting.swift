@@ -76,12 +76,12 @@ public actor VoiceSorting: VoiceSorter {
 private struct Lent: Sendable { nonisolated(unsafe) let manager: OfflineDiarizerManager }
 
 /// The sound as the models read it, made from the whole numbers it is kept in a piece at a time, so that it is never
-/// all in memory twice.
-private struct Samples: AudioSampleSource {
+/// all in memory twice. The models ask for whole windows: past the end they are left as they are, which is silence.
+struct Samples: AudioSampleSource {
     let sound: [Int16]
     var sampleCount: Int { sound.count }
 
     func copySamples(into destination: UnsafeMutablePointer<Float>, offset: Int, count: Int) throws {
-        for index in 0..<count { destination[index] = Float(sound[offset + index]) / 32_767 }
+        for index in 0..<max(0, min(count, sound.count - offset)) { destination[index] = Float(sound[offset + index]) / 32_767 }
     }
 }
