@@ -11,7 +11,7 @@ Feature: The notch
     When the pointer goes onto the island
     Then it hangs down like a soft hat with the icons of Dictate, Notes, Show app and Notetaker
     And the microphone and the record sign travel there from their places beside the camera
-    When the pointer leaves
+    When the pointer leaves, even while it keeps moving
     Then it folds away at once
 
   Scenario: The bump follows the pointer

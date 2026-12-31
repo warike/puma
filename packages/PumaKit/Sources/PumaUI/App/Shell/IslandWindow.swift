@@ -9,6 +9,9 @@ import SwiftUI
     private let isUnseen: Bool
     private var monitors: [Any] = []
     private var following: [Task<Void, Never>] = []
+    private var pointer = IslandPointer()
+    /// How wide the camera area is. Measured when the screens change, not at each move of the pointer.
+    private var notch = IslandWindow.place.notch
 
     /// Where the camera is, or would be.
     private struct Place { let middle: CGFloat, top: CGFloat, notch: Double }
@@ -35,6 +38,9 @@ import SwiftUI
             for await _ in NotificationCenter.default.notifications(named: NSApplication.didChangeScreenParametersNotification).map({ _ in true }) { self?.settle() }
         }, Task { [weak self, app] in
             for await _ in Observations({ (app.preferences.place, app.preferences.side, app.preferences.height) }) { self?.settle() }
+        }, Task { [weak self, app] in
+            // The shape grows and shrinks under a pointer that stands still.
+            for await _ in Observations({ (app.island.wings, app.island.panel, app.island.pointed, app.side) }) { self?.reshape() }
         }]
         if !isUnseen { followPointer() }
     }
@@ -45,6 +51,7 @@ import SwiftUI
         switch app.preferences.place {
         case .notch:
             let place = Self.place
+            notch = place.notch
             size = Metrics.Island.window
             origin = NSPoint(x: place.middle - size.width / 2, y: place.top - size.height)
         case .side:
@@ -53,6 +60,7 @@ import SwiftUI
             origin = NSPoint(x: app.side == .left ? screen.minX : screen.maxX - size.width, y: screen.minY + (screen.height - size.height) * app.preferences.height)
         }
         panel.setFrame(NSRect(origin: origin, size: size), display: true)
+        reshape()
     }
 
     private static var screen: NSRect { NSScreen.main?.visibleFrame ?? .zero }
@@ -60,6 +68,7 @@ import SwiftUI
     /// The window goes with the pointer, so each step is measured from where it already is.
     private func drag(by step: CGSize, isDropped: Bool) {
         panel.setFrameOrigin(NSPoint(x: panel.frame.minX + step.width, y: panel.frame.minY - step.height))
+        pointer.forget()
         guard isDropped else { return }
         let screen = Self.screen, frame = panel.frame
         let pill = app.side == .left ? frame.minX : frame.maxX
@@ -78,31 +87,35 @@ import SwiftUI
             return event
         }
         monitors = [other, own].compactMap(\.self)
-        // The shape grows and shrinks under a pointer that stands still.
-        following.append(Task { [weak self, app] in
-            for await _ in Observations({ (app.island.wings, app.island.panel) }) { self?.look() }
-        })
     }
 
-    private func look(_ event: NSEvent? = nil) {
-        let isInside = contains(NSEvent.mouseLocation)
-        panel.ignoresMouseEvents = !isInside
-        if isInside { app.island.point(at: LiquidRow.icon(at: NSEvent.mouseLocation.x - panel.frame.midX, in: IslandModel.choices)) }
-        app.island.point(isInside: isInside)
-        if isInside, event?.type == .rightMouseUp { showMenu() }
+    /// The island, its window or the screen changed: the shape is measured again, and the pointer may be on it now.
+    private func reshape() {
+        pointer.forget()
+        if !monitors.isEmpty { look() }
     }
 
-    /// Whether a point of the screen is on something black.
-    func contains(_ point: NSPoint) -> Bool {
-        let island = app.island, frame = panel.frame, reach = Metrics.Island.reach
+    private func look(_ event: NSEvent? = nil) { look(at: NSEvent.mouseLocation, isRightClick: event?.type == .rightMouseUp) }
+
+    /// What a move of the pointer to this point of the screen does. A test can call it without the person's pointer. Far from
+    /// the island it reads nothing and changes nothing.
+    func look(at point: NSPoint, isRightClick: Bool = false) {
+        if let isInside = pointer.move(to: point, reach: reach) {
+            panel.ignoresMouseEvents = !isInside
+            app.island.point(isInside: isInside)
+        }
+        guard pointer.isInside else { return }
+        app.island.point(at: LiquidRow.icon(at: point.x - panel.frame.midX, in: IslandModel.choices))
+        if isRightClick { showMenu() }
+    }
+
+    /// Where the black of what the island shows now is on the screen.
+    private func reach() -> IslandReach {
+        let island = app.island, frame = panel.frame
         switch app.preferences.place {
         case .notch:
-            let outline = IslandLayout.outline(wings: island.wings, panel: island.panel, pointed: island.pointed, notch: Self.place.notch)
-            let across = point.x - frame.midX, down = frame.maxY - point.y
-            return abs(across) <= outline.width / 2 + reach && down <= outline.depth(at: across) + reach && down >= -reach
-        case .side:
-            let at = CGPoint(x: app.side == .left ? point.x - frame.minX : frame.maxX - point.x, y: frame.midY - point.y)
-            return SideLayout.areas(wings: island.wings, panel: island.panel).contains { $0.insetBy(dx: -reach, dy: -reach).contains(at) }
+            return IslandReach(outline: IslandLayout.outline(wings: island.wings, panel: island.panel, pointed: island.pointed, notch: notch), frame: frame)
+        case .side: return IslandReach(areas: SideLayout.areas(wings: island.wings, panel: island.panel), isLeft: app.side == .left, frame: frame)
         }
     }
 
