@@ -163,6 +163,8 @@ extension Walk {
 
     private func summary() async {
         app.choose(.claude)
+        check("choosing Claude, signed in already, connects it and makes it the writer", await wait(3) { app.preferences.writer == .claude })
+        app.windows.hide(.library)
         await pause(0.9)
         check("the summary is written while you watch", !app.meeting.summaryDraft.isEmpty)
         picture("23-draft", .meeting)
@@ -232,6 +234,13 @@ extension Walk {
             check("Settings \(page.rawValue) shows whole, with nothing to scroll", showsWhole(.library))
             picture("32-settings-\(page.rawValue)", .library)
         }
+        app.library.settings = .summaries
+        app.connections.connect(.chatgpt)
+        check("Codex shows its code and waits", await wait(3) { app.connections.step(.chatgpt).isWaiting })
+        await pause(0.6)
+        picture("33-connect-chatgpt", .library)
+        app.connections.cancel(.chatgpt)
+        check("Cancel stops it, and Claude stays the writer", app.connections.step(.chatgpt) == .cancelled && app.preferences.writer == .claude)
         app.library.settings = nil
         resize(.library, to: Metrics.libraryMinimum)
         app.library.settings = .general

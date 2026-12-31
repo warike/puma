@@ -9,6 +9,9 @@ import SwiftUI
         board.clearContents()
         board.setString(text, forType: .string)
     }
+
+    /// Read only while a sign-in waits for a code the person copied.
+    public static var text: String? { board.string(forType: .string) }
 }
 
 /// Copies, and shows for a moment that it did.

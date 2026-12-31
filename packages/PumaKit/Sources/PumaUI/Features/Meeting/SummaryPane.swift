@@ -35,7 +35,7 @@ struct SummaryPane: View {
     @ViewBuilder private var missing: some View {
         if let trouble = meeting.trouble { Text(trouble).textStyle(.body, .alarm) }
         if meeting.turns.isEmpty { Text("Nothing was said").textStyle(.body, .soft) }
-        else if app.preferences.writer == nil { WriterChoice(isMacReady: app.isReady(.mac)) { app.choose($0) }.padding(Space.xl).surface(.quiet) }
+        else if app.preferences.writer == nil { WriterChoice(isReady: app.isReady) { app.choose($0) }.padding(Space.xl).surface(.quiet) }
         else { Button("Write the summary") { app.after.summarize(meeting.note.id) }.buttonStyle(.filled()) }
     }
 

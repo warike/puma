@@ -24,7 +24,8 @@ Feature: The main window
     Then its file is in the Trash
 
   Scenario: Settings
-    Then the person can choose the microphone, languages, theme, live text and who writes summaries
+    Then the person can choose the microphone, languages, theme and live text
+    And Summaries and answers has a card for Claude, ChatGPT and This Mac, where the writer is chosen
     And there is always at least one language
     And the window opens tall enough that every page of Settings shows whole, with nothing to scroll
     And a page that does not fit makes the window taller until it shows whole

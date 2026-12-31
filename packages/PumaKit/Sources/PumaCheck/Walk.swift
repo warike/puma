@@ -22,6 +22,10 @@ import PumaUI
     let room: URL, call: URL, two: URL
     let calendar = ScriptedCalendar()
     let keys = HandKeys()
+    /// Claude Code is signed in already; Codex shows its code and waits.
+    let signIn = ScriptedSignIn(logins: [.claude: .signedIn(Account(plan: "Claude Pro", isOwnLogin: true))], script: [
+        .chatgpt: [.opened(.enterCode(code: "K7QM-4DXF", page: URL(fileURLWithPath: "/"), until: Date().addingTimeInterval(900)))],
+    ])
     let board = NSPasteboard(name: .init("puma-check"))
     let app: AppModel
     private let shell: AppShell
@@ -41,7 +45,8 @@ import PumaUI
         let services = Services(
             speech: SpeechEngine(models: Startup.models), sounds: sounds, sorter: VoiceSorting(models: Startup.models.appendingPathComponent("speakers")),
             writing: ScriptedWriting(summary: Self.summary, pause: .seconds(0.6)), store: NoteFolder(out.appendingPathComponent("notes-\(UUID().uuidString)")),
-            calendar: calendar, calls: ScriptedCalls(), typer: CursorTyper(board: board, canType: { false }), keys: keys, access: OpenAccess())
+            calendar: calendar, calls: ScriptedCalls(), typer: CursorTyper(board: board, canType: { false }), keys: keys, access: OpenAccess(),
+            signIn: signIn)
         app = AppModel(services: services, preferences: preferences)
         shell = AppShell(app: app, isUnseen: true)
     }

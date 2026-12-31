@@ -9,7 +9,7 @@ import PumaCore
     public enum Place: String, CaseIterable, Sendable { case side, notch }
     public enum Side: String, Sendable { case left, right }
 
-    private enum Key: String { case languages, liveText, hearsMac, noticesCalls, microphone, theme, brain, me, people, lastLanguage, place, side, height }
+    private enum Key: String { case languages, liveText, hearsMac, noticesCalls, microphone, theme, brain, connected, me, people, lastLanguage, place, side, height }
     /// What is kept once the person said that nobody may write.
     private static let nobody = "off"
 
@@ -20,6 +20,8 @@ import PumaCore
     public private(set) var writer: Writer?
     /// False: nobody writes until the person said who may.
     public private(set) var hasChosenWriter: Bool
+    /// The providers the person connected in Puma. Signed in to the command line alone is not connected.
+    public private(set) var connected: Set<Provider> { didSet { keep(connected.map(\.rawValue).sorted(), .connected) } }
     /// Names given to speakers before, to pick from the next time.
     public private(set) var people: [String] { didSet { keep(people, .people) } }
 
@@ -46,6 +48,8 @@ import PumaCore
         people = list(.people) ?? []
         writer = text(.brain).flatMap(Writer.init)
         hasChosenWriter = text(.brain) != nil
+        // Before Connect, choosing Claude was all it took.
+        connected = Set((list(.connected) ?? (text(.brain) == Writer.claude.rawValue ? [Provider.claude.rawValue] : [])).compactMap(Provider.init))
         liveText = isOn(.liveText, false)
         hearsMac = isOn(.hearsMac, true)
         noticesCalls = isOn(.noticesCalls, true)
@@ -56,6 +60,7 @@ import PumaCore
         height = store.object(forKey: Key.height.rawValue) as? Double ?? 0.5
         me = text(.me) ?? name
         lastLanguage = text(.lastLanguage) ?? "en"
+        if list(.connected) == nil { keep(connected.map(\.rawValue).sorted(), .connected) }
     }
 
     public var firstName: String? { me.split(separator: " ").first.map(String.init) }
@@ -76,6 +81,9 @@ import PumaCore
         hasChosenWriter = true
         keep(writer?.rawValue ?? Self.nobody, .brain)
     }
+
+    public func connect(_ provider: Provider) { connected.insert(provider) }
+    public func disconnect(_ provider: Provider) { connected.remove(provider) }
 
     public func remember(_ names: some Collection<String>) {
         people = (names.filter { $0 != me && !people.contains($0) }.sorted() + people)

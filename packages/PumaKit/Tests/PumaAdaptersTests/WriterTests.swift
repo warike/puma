@@ -1,0 +1,217 @@
+import Foundation
+@testable import PumaAdapters
+import PumaCore
+import PumaMocks
+import Testing
+
+/// Stand-ins for `claude` and `codex`: they keep what they were given and answer as the file `mode` says.
+struct FakeTools {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("puma-tools-\(UUID().uuidString)")
+    var tools: Tools {
+        Tools(claude: [folder.appendingPathComponent("claude").path], codex: [folder.appendingPathComponent("codex").path],
+              codexHome: folder.appendingPathComponent("puma-home"), ownCodexHome: folder.appendingPathComponent("own-home"))
+    }
+
+    private static let claude = #"""
+        #!/bin/bash
+        here="$(cd "$(dirname "$0")" && pwd)"; mode="$(cat "$here/mode")"
+        if [ "$1 $2" = "auth status" ]; then
+          if [ -f "$here/claude-in" ]; then echo '{"loggedIn": true, "subscriptionType": "pro"}'; else echo '{"loggedIn": false}'; fi; exit 0
+        fi
+        if [ "$1 $2" = "auth login" ]; then
+          [ "$mode" = offline ] && { echo "Error: getaddrinfo ENOTFOUND claude.ai" >&2; exit 1; }
+          echo $$ > "$here/login.pid"
+          echo "Opening browser to sign in…"
+          echo "If the browser didn't open, visit: https://claude.ai/oauth/authorize?code=true"
+          printf "Paste code here if prompted > "
+          read -r code
+          if [ "$code" = "good-code-0123456789#state-1234" ]; then touch "$here/claude-in"; echo "Login successful."; exit 0; fi
+          echo "OAuth error: Invalid code"; exit 1
+        fi
+        printf '%s\n' "$@" > "$here/args.txt"
+        [ "$mode" = early ] && exit 1
+        cat > "$here/stdin.txt"
+        case "$mode" in
+          ok) echo '{"type":"stream_event","event":{"delta":{"text":"# Harbour plan\n"}}}'
+              echo '{"type":"stream_event","event":{"delta":{"text":"The lighthouse, the orchard and the ferry."}}}'
+              echo '{"type":"result","result":"# Harbour plan\nThe lighthouse, the orchard and the ferry."}' ;;
+          signedout) echo '{"type":"result","is_error":true,"result":"Not logged in · Please run /login"}' ;;
+          offline) echo '{"type":"result","is_error":true,"result":"API Error: Connection error. fetch failed"}' ;;
+          halfway) echo '{"type":"stream_event","event":{"delta":{"text":"# Harb"}}}'; exit 1 ;;
+          empty) echo '{"type":"result","result":""}' ;;
+        esac
+        """#
+
+    private static let codex = #"""
+        #!/bin/bash
+        here="$(cd "$(dirname "$0")" && pwd)"; mode="$(cat "$here/mode")"
+        if [ "$1 $2" = "login status" ]; then
+          if [ -f "$CODEX_HOME/in" ]; then echo "Logged in using ChatGPT"; exit 0; fi; echo "Not logged in"; exit 1
+        fi
+        if [ "$1 $2" = "login --device-auth" ]; then
+          [ "$mode" = offline ] && { echo "Error: failed to request device code: error sending request" >&2; exit 1; }
+          echo "Follow these steps to sign in with ChatGPT using device code authorization:"
+          echo "1. Open this link in your browser and sign in to your account"
+          echo $'   \e[94mhttps://auth.openai.com/codex/device\e[0m'
+          echo "2. Enter this one-time code (expires in 15 minutes)"
+          echo $'   \e[94mK7QM-4DXF\e[0m'
+          sleep 0.3
+          [ "$mode" = expired ] && { echo "Error: This device code has expired."; exit 1; }
+          touch "$CODEX_HOME/in"; echo "Successfully logged in"; exit 0
+        fi
+        printf '%s\n' "$@" > "$here/args.txt"; echo "$CODEX_HOME" > "$here/home.txt"
+        [ "$mode" = early ] && exit 1
+        cat > "$here/stdin.txt"
+        echo '{"type":"thread.started","thread_id":"t1"}'
+        # Without its settings, Codex looks for a login file only: each home must be told where it keeps its own.
+        want=file; case "$CODEX_HOME" in *puma-home) want=keyring ;; esac
+        [ -f "$CODEX_HOME/config.toml" ] && grep -q 'cli_auth_credentials_store = "keyring"' "$CODEX_HOME/config.toml" && want=keyring
+        case " $* " in *" cli_auth_credentials_store=\"$want\" "*) ;; *) mode=signedout ;; esac
+        case "$mode" in
+          ok) echo '{"type":"item.updated","item":{"id":"i1","type":"agent_message","text":"# Harbour plan"}}'
+              echo '{"type":"item.completed","item":{"id":"i1","type":"agent_message","text":"# Harbour plan\nThe lighthouse, the orchard and the ferry."}}'
+              echo '{"type":"turn.completed","usage":{}}' ;;
+          signedout) echo '{"type":"turn.failed","error":{"message":"unexpected status 401 Unauthorized"}}' ;;
+          offline) echo '{"type":"error","message":"stream disconnected: error sending request"}' ;;
+          halfway) exit 1 ;;
+          empty) echo '{"type":"turn.completed","usage":{}}' ;;
+        esac
+        """#
+
+    init(mode: String = "ok", signedIn: Set<String> = []) throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for (name, script) in [("claude", Self.claude), ("codex", Self.codex)] {
+            let file = folder.appendingPathComponent(name)
+            try Data(script.utf8).write(to: file)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
+        }
+        for home in ["puma-home", "own-home"] { try FileManager.default.createDirectory(at: folder.appendingPathComponent(home), withIntermediateDirectories: true) }
+        try set(mode)
+        if signedIn.contains("claude") { try Data().write(to: folder.appendingPathComponent("claude-in")) }
+        if signedIn.contains("own-codex") { try Data().write(to: folder.appendingPathComponent("own-home/in")) }
+        if signedIn.contains("puma-codex") { try Data().write(to: folder.appendingPathComponent("puma-home/in")) }
+    }
+
+    func set(_ mode: String) throws { try Data(mode.utf8).write(to: folder.appendingPathComponent("mode")) }
+    func read(_ name: String) -> String { (try? String(contentsOf: folder.appendingPathComponent(name), encoding: .utf8)) ?? "" }
+    func remove() { try? FileManager.default.removeItem(at: folder) }
+}
+
+@MainActor @Suite struct WriterTests {
+    private let meeting = Material.meeting(InventedMeeting.note(), me: InventedMeeting.speakers[0])
+
+    @Test(arguments: [Writer.claude, .chatgpt]) func theWholeHourArrivesAndTheSummaryStreamsBack(writer: Writer) async throws {
+        let fake = try FakeTools(signedIn: ["claude", "own-codex"])
+        defer { fake.remove() }
+        var shown: [String] = []
+        let task = WritingTask.summary(of: meeting)
+        let text = try await MacWriting(tools: fake.tools).write(task, with: writer) { shown.append($0) }
+        #expect(WrittenSummary(text).title == "Harbour plan")
+        #expect(!shown.isEmpty && shown.last.map(text.hasPrefix) == true)
+        let arrived = fake.read("stdin.txt")
+        #expect(meeting.split(separator: " ").count > 10_000)
+        for line in [InventedMeeting.first, InventedMeeting.middle, InventedMeeting.last, InventedMeeting.thoughts] + InventedMeeting.speakers {
+            #expect(arrived.contains(line), "\(writer) did not get: \(line)")
+        }
+        #expect(arrived.contains(meeting))
+        // One prompt for all: Claude gets it as its system prompt, Codex in its one message.
+        #expect(writer == .claude ? fake.read("args.txt").contains(task.instructions) : arrived.hasPrefix(task.instructions))
+    }
+
+    @Test func claudeGetsNoToolsSettingsOrSession() async throws {
+        let fake = try FakeTools(signedIn: ["claude"])
+        defer { fake.remove() }
+        _ = try await MacWriting(tools: fake.tools).write(.summary(of: "Hi."), with: .claude) { _ in }
+        let arguments = fake.read("args.txt").split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        #expect(arguments.contains("--strict-mcp-config") && arguments.contains("--no-session-persistence"))
+        #expect(arguments[(arguments.firstIndex(of: "--tools") ?? 0) + 1].isEmpty)
+    }
+
+    @Test func codexGetsNoToolsFilesSettingsOrSession() async throws {
+        let fake = try FakeTools(signedIn: ["own-codex"])
+        defer { fake.remove() }
+        _ = try await MacWriting(tools: fake.tools).write(.summary(of: "Hi."), with: .chatgpt) { _ in }
+        let arguments = fake.read("args.txt")
+        for flag in ["--ephemeral", "--ignore-user-config", "--ignore-rules", "read-only", "shell_tool", "unified_exec"] { #expect(arguments.contains(flag)) }
+        #expect(fake.read("home.txt").contains("own-home"))
+    }
+
+    @Test func puma_sOwnCodexLoginGoesBeforeThePerson_s() async throws {
+        let fake = try FakeTools(signedIn: ["own-codex", "puma-codex"])
+        defer { fake.remove() }
+        _ = try await MacWriting(tools: fake.tools).write(.summary(of: "Hi."), with: .chatgpt) { _ in }
+        #expect(fake.read("home.txt").contains("puma-home"))
+        #expect(fake.read("args.txt").contains(#"cli_auth_credentials_store="keyring""#))
+    }
+
+    @Test func thePerson_sCodexKeepsItsLoginWhereItsSettingsSay() throws {
+        let fake = try FakeTools()
+        defer { fake.remove() }
+        let own = fake.folder.appendingPathComponent("own-home")
+        #expect(fake.tools.credentialStore(of: own) == "file")
+        for (settings, store) in [("model = \"x\"\ncli_auth_credentials_store = \"keyring\"\n", "keyring"),
+                                  ("cli_auth_credentials_store = \"auto\" # mine\n", "auto"),
+                                  ("[profiles.work]\ncli_auth_credentials_store = \"keyring\"\n", "file")] {
+            try Data(settings.utf8).write(to: own.appendingPathComponent("config.toml"))
+            #expect(fake.tools.credentialStore(of: own) == store, "\(settings)")
+        }
+    }
+
+    @Test(arguments: [
+        ("signedout", "is not signed in. Connect"), ("offline", "could not reach"), ("halfway", "stopped before it finished. Try again."),
+        ("empty", "wrote nothing. Try again."), ("early", "stopped before it finished. Try again."),
+    ]) func eachTroubleSaysWhy(mode: String, says: String) async throws {
+        let fake = try FakeTools(mode: mode, signedIn: ["claude", "own-codex"])
+        defer { fake.remove() }
+        for writer in [Writer.claude, .chatgpt] {
+            do {
+                _ = try await MacWriting(tools: fake.tools).write(.summary(of: meeting), with: writer) { _ in }
+                Issue.record("\(writer) in \(mode) wrote")
+            } catch { #expect(error.localizedDescription.contains(says), "\(writer): \(error.localizedDescription)") }
+        }
+    }
+
+    @Test func aCodexNobodySignedInToSendsNothing() async throws {
+        let fake = try FakeTools()
+        defer { fake.remove() }
+        await #expect(throws: WritingError.self) { try await MacWriting(tools: fake.tools).write(.summary(of: "Hi."), with: .chatgpt) { _ in } }
+        #expect(fake.read("stdin.txt").isEmpty)
+    }
+
+    @Test func aMissingToolSaysWhereToGetIt() async {
+        let none = Tools(claude: [], codex: [], codexHome: URL(fileURLWithPath: "/nowhere"), ownCodexHome: URL(fileURLWithPath: "/nowhere"))
+        #expect(!MacWriting(tools: none).isReady(.chatgpt))
+        do {
+            _ = try await MacWriting(tools: none).write(.summary(of: "Hi."), with: .claude) { _ in }
+            Issue.record("wrote without Claude Code")
+        } catch { #expect(error.localizedDescription.contains("Claude Code is not on this Mac")) }
+    }
+}
+
+@Suite struct AppleWriterTests {
+    @Test func aLongMeetingIsCutBetweenLines() {
+        let pieces = AppleWriter.pieces(of: "aaaa\nbbbb\n\ncccccccccccc", size: 9)
+        #expect(pieces == ["aaaa\nbbbb\n", "ccccccccc\n", "ccc\n"])
+    }
+
+    @Test func everyPieceOfTheHourIsReadAndNoneIsLost() async throws {
+        let meeting = Material.meeting(InventedMeeting.note(), me: InventedMeeting.speakers[0])
+        var read: [String] = []
+        let short = try await AppleWriter.shortened(meeting) { piece in
+            read.append(piece)
+            return "note \(read.count)"
+        }
+        let pieces = read.joined()
+        for line in [InventedMeeting.first, InventedMeeting.middle, InventedMeeting.last] { #expect(pieces.contains(line)) }
+        #expect(meeting.split(separator: "\n").filter { $0.contains(": ") && !$0.hasPrefix("Meeting:") && !$0.hasPrefix("Invited:") }.allSatisfy { pieces.contains($0) })
+        #expect((1...read.count).allSatisfy { short.contains("note \($0)\n") || short.hasSuffix("note \($0)") })
+        #expect(short.contains(InventedMeeting.thoughts) && short.contains("Invited: \(InventedMeeting.speakers.joined(separator: ", "))"))
+        #expect(short.count < 7_000)
+    }
+
+    @Test func whatCannotBeBoiledDownIsSaid() async {
+        await #expect(throws: WritingError.self) { try await AppleWriter.shortened(String(repeating: "word ", count: 3_000)) { $0 } }
+    }
+
+    @Test func thisMacAnswersForItself() { #expect(MacWriting().isReady(.mac) == AppleWriter.isReady) }
+}

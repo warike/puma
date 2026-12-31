@@ -12,5 +12,5 @@
   <key>ATSApplicationFontsPath</key><string>fonts</string>
   <key>NSMicrophoneUsageDescription</key><string>Turns what you say into text on this Mac. The audio is never saved or sent.</string>
   <key>NSAudioCaptureUsageDescription</key><string>Lets the notetaker hear the other people in a call. The audio is never saved or sent.</string>
-  <key>NSCalendarsFullAccessUsageDescription</key><string>Names your notes after the meeting, offers the names of who was invited, and reminds you when one starts. Stays on this Mac, unless you choose Claude for summaries.</string>
+  <key>NSCalendarsFullAccessUsageDescription</key><string>Names your notes after the meeting, offers the names of who was invited, and reminds you when one starts. Stays on this Mac, unless you choose Claude or ChatGPT for summaries.</string>
 </dict></plist>

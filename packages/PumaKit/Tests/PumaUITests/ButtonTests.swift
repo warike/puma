@@ -10,6 +10,7 @@ import Testing
     enum Place: String, CaseIterable, Sendable {
         case home, notetaker, pointedNote, emptyNotetaker, noAccount, writtenNote, noteWithoutSummary, recording, finishing
         case sideChoices, notchChoices, sideDictating, notchDictating, sideNoting, notchNoting, call, meetingSoon, stopped, keep, language
+        case summaries, claudeWaiting, wrongCode, chatgptWaiting, toolMissing, noNetwork, connected
     }
 
     /// Opens a panel of macOS over whatever is on the screen.
@@ -119,7 +120,24 @@ struct Button: Hashable {
         case .stopped: app.island.show(.stopped)
         case .keep: app.island.show(.question(.keep(app.notes.saved[0].id)))
         case .language: app.island.show(.question(.add(language: "it")))
+        case .summaries, .claudeWaiting, .wrongCode, .chatgptWaiting, .toolMissing, .noNetwork, .connected: await signIn()
         }
+    }
+
+    /// Summaries and answers, with a card in one step of its sign-in.
+    private func signIn() async {
+        let app = bench.app, page = URL(string: "https://example.com") ?? URL(fileURLWithPath: "/"), until = Date().addingTimeInterval(600)
+        let provider: Provider = [.chatgptWaiting, .toolMissing].contains(place) ? .chatgpt : .claude
+        bench.signIn.logins = [.claude: place == .connected ? .signedIn(Account(plan: "Claude Pro", isOwnLogin: true)) : .signedOut,
+                               .chatgpt: place == .toolMissing ? .missingTool : .signedOut]
+        bench.signIn.script = [.claude: place == .noNetwork ? [.unreachable] : [.opened(.pasteCode(page: page, until: until, isRetry: false))],
+                               .chatgpt: [.opened(.enterCode(code: "K7QM-4DXF", page: page, until: until))]]
+        bench.signIn.answer = .rejected
+        app.openLibrary(settings: .summaries)
+        guard place != .summaries else { return }
+        app.connections.connect(provider)
+        _ = await bench.settle { !app.connections.step(provider).isRunning || app.connections.step(provider).isWaiting }
+        if place == .wrongCode { app.connections.paste("old-code-0123456789abc#state-1234", isAsked: true) }
     }
 
     private func float() {

@@ -46,6 +46,7 @@ struct SettingsSheet: View {
         switch page {
         case .general: "General"
         case .notetaker: "Notetaker"
+        case .summaries: "Summaries and answers"
         case .privacy: "Data and privacy"
         }
     }
@@ -54,6 +55,7 @@ struct SettingsSheet: View {
         switch page {
         case .general: "slider.horizontal.3"
         case .notetaker: "record.circle"
+        case .summaries: "text.bubble"
         case .privacy: "checkmark.shield"
         }
     }
@@ -62,6 +64,7 @@ struct SettingsSheet: View {
         switch page {
         case .general: general
         case .notetaker: notetaker
+        case .summaries: SummariesPage(app: app, connections: app.connections, preferences: preferences)
         case .privacy: privacy
         }
     }
@@ -93,12 +96,10 @@ struct SettingsSheet: View {
         SettingRow("Notice meetings", about: "Offers the notetaker when an app starts a call, and stops when the call ends") {
             SettingSwitch("Notice meetings", isOn: $preferences.noticesCalls)
         }
-        SettingRow("Calendar", about: app.agenda.isConnected ? "Connected through the calendars on this Mac" : "Names notes and people, and tells you when a meeting starts") {
+        SettingRow("Calendar", about: app.agenda.isConnected ? "Connected through the calendars on this Mac" : "Names notes and people, and tells you when a meeting starts",
+                   isLast: true) {
             if app.agenda.isConnected { Button("Accounts") { app.openAccounts() }.buttonStyle(.filled()) }
             else { Button("Connect") { app.agenda.connect() }.buttonStyle(.filled(isMain: true)) }
-        }
-        SettingRow("Summaries and answers", about: whoReads, isLast: true) {
-            ChoicePicker("Summaries and answers", selection: .choice(preferences.writer) { app.choose($0) }, choices: [(.claude, "Claude"), (.mac, "This Mac"), (nil, "Off")])
         }
     }
 
@@ -111,7 +112,7 @@ struct SettingsSheet: View {
 
     private var whoReads: String {
         switch preferences.writer {
-        case .claude: Writer.sentToClaude
+        case .claude, .chatgpt: preferences.writer?.provider?.sent ?? ""
         case .mac: app.isReady(.mac) ? "Written on this Mac. Nothing leaves it" : "Needs Apple Intelligence, which is off. Turn it on in System Settings"
         case nil: "Nobody reads your meetings"
         }

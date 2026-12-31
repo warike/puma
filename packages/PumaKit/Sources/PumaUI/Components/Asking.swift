@@ -66,21 +66,24 @@ public struct AnswerCard<Choice: View>: View {
     }
 }
 
-/// Who may read the words of a meeting. Asked once, in the app; changed in Settings.
+/// Who may read the words of a meeting. Asked once, in the app; changed in Settings. Each choice says what is sent before it
+/// is made; one that is not connected yet is connected first.
 public struct WriterChoice: View {
-    private let isMacReady: Bool
+    private let isReady: (Writer) -> Bool
     private let choose: (Writer?) -> Void
 
-    public init(isMacReady: Bool, choose: @escaping (Writer?) -> Void) {
-        self.isMacReady = isMacReady
+    public init(isReady: @escaping (Writer) -> Bool, choose: @escaping (Writer?) -> Void) {
+        self.isReady = isReady
         self.choose = choose
     }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             Text("Who writes summaries and answers?").textStyle(.prompt).padding(.bottom, Space.xs)
-            option("Claude", "Better. \(Writer.sentToClaude).", .claude)
-            option("This Mac", isMacReady ? "Private. Nothing leaves this Mac." : "Private. Needs Apple Intelligence, which is off: turn it on in System Settings.", .mac)
+            ForEach(Provider.allCases) { provider in
+                option(provider.name, "\(provider.sent).\(isReady(provider.writer) ? "" : " You connect it first.")", provider.writer)
+            }
+            option("This Mac", isReady(.mac) ? "Private. Nothing leaves this Mac." : "Private. Needs Apple Intelligence, which is off: turn it on in System Settings.", .mac)
             Button("No summaries") { choose(nil) }.buttonStyle(.words()).textStyle(.body, .soft).padding(.top, Space.xs)
         }
     }

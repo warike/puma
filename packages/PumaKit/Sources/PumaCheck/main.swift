@@ -1,6 +1,7 @@
 import AppKit
 import PumaAdapters
 import PumaCore
+import PumaMocks
 import PumaStartup
 
 // A developer's tool. Run it from the bundle that `app.sh check` puts together, where the models are.
@@ -8,7 +9,7 @@ import PumaStartup
 // PumaCheck transcribe a.wav b.wav        what the models hear in each file, live and after
 // PumaCheck voices a.wav                  who speaks when in it
 // PumaCheck hear 5                        is the Mac's own sound coming in?
-// PumaCheck write claude|mac meeting.txt  the summary of the meeting in it
+// PumaCheck write claude|chatgpt|mac [meeting.txt]  the summary of the meeting in it; without one, of an invented hour
 // PumaCheck walk room.wav call.wav two.wav out   clicks through the real app, unseen, with a picture of each step
 // PumaCheck idle 30 [unloaded]             what the real app, unseen, costs at rest; `unloaded`: without the speech models
 // PumaCheck bench out.json 30 long.wav two.wav a.wav b.wav…   measures the real app, unseen, once; see docs/bench.md
@@ -63,9 +64,21 @@ actor Peak {
     func take(_ chunk: [Float]) { value = max(value, chunk.map(abs).max() ?? 0) }
 }
 
-func write(_ writer: Writer, _ path: String) async throws {
-    let meeting = try String(contentsOfFile: path, encoding: .utf8)
-    print(try await MacWriting().write(.summary(of: meeting), with: writer) { _ in })
+/// Through the real writer, with the same prompt and material the app sends. The invented hour must come back whole: its
+/// summary names a subject from the start, the middle and the end.
+@MainActor func write(_ writer: Writer, _ path: String?) async throws {
+    let invented = InventedMeeting.note()
+    let meeting = try path.map { try String(contentsOfFile: $0, encoding: .utf8) } ?? Material.meeting(invented, me: InventedMeeting.speakers[0])
+    var parts = 0
+    let text = try await MacWriting().write(.summary(of: meeting), with: writer) { _ in parts += 1 }
+    let summary = WrittenSummary(text)
+    print(text)
+    print("\(writer.name): \(meeting.count) letters in, \(text.count) out, streamed in \(parts) parts")
+    guard path == nil else { return }
+    let missing = InventedMeeting.subjects.filter { !text.lowercased().contains($0) }
+    if summary.title == nil || summary.body.isEmpty { fail("no title or no summary") }
+    if !missing.isEmpty { fail("the summary leaves out \(missing.joined(separator: ", "))") }
+    print("PASS a title, a summary, and the start, middle and end of the hour")
 }
 
 let work = Task { @MainActor in
@@ -74,9 +87,9 @@ let work = Task { @MainActor in
         case "transcribe" where !rest.isEmpty: try await transcribe(rest)
         case "voices" where rest.count == 1: try await voices(rest[0])
         case "hear": try await hear(rest.first.flatMap(Double.init) ?? 5)
-        case "write" where rest.count == 2:
+        case "write" where (1...2).contains(rest.count):
             guard let writer = Writer(rawValue: rest[0]) else { fail("no writer is called \(rest[0])") }
-            try await write(writer, rest[1])
+            try await write(writer, rest.count == 2 ? rest[1] : nil)
         case "walk" where rest.count == 4: await Walk(room: rest[0], call: rest[1], two: rest[2], out: rest[3]).run()
         case "idle": await Idle.run(seconds: rest.first.flatMap(Double.init) ?? 30, loaded: !rest.contains("unloaded"))
         case "bench" where rest.count >= 5:

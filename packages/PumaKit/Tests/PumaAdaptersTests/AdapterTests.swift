@@ -59,24 +59,6 @@ import Testing
         var answer = ClaudeAnswer()
         #expect(throws: WritingError.self) { try answer.read(#"{"type":"result","is_error":true,"result":"Please run /login"}"#) }
     }
-
-    @Test func claudeGetsNoToolsAndNoSettings() {
-        let arguments = ClaudeWriter.arguments("Write.")
-        #expect(arguments.contains("--strict-mcp-config"))
-        #expect(arguments[(arguments.firstIndex(of: "--tools") ?? 0) + 1].isEmpty)
-    }
-}
-
-@Suite struct AppleWriterTests {
-    @Test func aLongMeetingIsCutBetweenLines() {
-        let pieces = AppleWriter.pieces(of: "aaaa\nbbbb\n\ncccccccccccc", size: 9)
-        #expect(pieces == ["aaaa\nbbbb\n", "ccccccccc\n", "ccc\n"])
-    }
-
-    @Test func eachWriterAnswersForItself() {
-        #expect(MacWriting().isReady(.mac) == AppleWriter.isReady)
-        #expect(MacWriting().isReady(.claude) == (ClaudeWriter.path != nil))
-    }
 }
 
 /// What needs the Mac's hardware or a permission is made and asked, not played.
