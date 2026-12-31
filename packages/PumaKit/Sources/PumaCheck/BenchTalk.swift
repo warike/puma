@@ -109,7 +109,7 @@ extension Benchmark {
     /// Seconds into the sound where a voice is first heard: the first hundredth of a second that is not quiet.
     static func voiceStarts(in sound: [Float]) -> Double {
         let step = Sound.rate / 100
-        let first = stride(from: 0, to: sound.count, by: step).first { Sound.loudness(Array(sound[$0..<min($0 + step, sound.count)])) > 0.012 }
+        let first = stride(from: 0, to: sound.count, by: step).first { Sound.loudness(Array(sound[$0..<min($0 + step, sound.count)])) > Sound.voice }
         return Double(first ?? 0) / Double(Sound.rate)
     }
 }

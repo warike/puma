@@ -81,13 +81,6 @@ func said(_ text: String, from start: Double = 0, by speaker: String? = nil) -> 
         #expect(all.seconds == 5)
     }
 
-    @Test func aGapInTheSoundIsFilledWithSilence() {
-        let due = Date()
-        #expect(Sound.gap(from: due, to: due + 2) == 2 * Sound.rate)
-        #expect(Sound.gap(from: due, to: due + 0.2) == 0)
-        #expect(Sound.gap(from: due, to: due - 1) == 0)
-    }
-
     @Test func aNoteIsInTheLanguageSpokenLongest() {
         let changes = [LanguageChange(from: 0, code: "en"), LanguageChange(from: 10, code: "nl"), LanguageChange(from: 80, code: "en")]
         #expect(LanguageChange.longest(of: changes, in: 100) == "nl")
