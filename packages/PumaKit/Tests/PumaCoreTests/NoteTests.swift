@@ -82,18 +82,19 @@ import Testing
             note.summary = String(repeating: "a", count: 10_000)
             return note
         }
-        #expect(Material.allMeetings(notes).text.count < 151_000)
-        #expect(Material.allMeetings([]).text.contains("There are no meetings yet."))
+        #expect(Material.allMeetings(notes, question: "What did I promise?").text.count < 151_000)
+        #expect(Material.allMeetings([], question: "What did I promise?").text.contains("There are no meetings yet."))
     }
 
-    @Test func whatDoesNotFitIsSaidNotDropped() {
+    @Test func whatDoesNotFitIsStillListed() {
         let notes = (0..<60).map { _ in
             var note = Note(kind: .notetaker)
             note.summary = String(repeating: "a", count: 10_000)
             return note
         }
-        let text = Material.allMeetings(notes).text
-        #expect(text.contains("46 older meetings are left out: they do not fit."))
+        let text = Material.allMeetings(notes, question: "What did I promise?").text
+        #expect(text.contains("Every meeting, newest first, with its title and date (60):"))
+        #expect(notes.allSatisfy { text.contains("- \(Material.line($0))") })
         #expect(text.count < 151_000)
     }
 

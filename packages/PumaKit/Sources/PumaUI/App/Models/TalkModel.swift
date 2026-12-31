@@ -12,9 +12,10 @@ import PumaCore
 
     private let service: any WritingService
     private let preferences: Preferences
-    private let material: () -> Material.Parts
+    /// What a model reads for a question.
+    private let material: @MainActor (String) async -> Material.Parts
 
-    init(service: any WritingService, preferences: Preferences, material: @escaping () -> Material.Parts) {
+    init(service: any WritingService, preferences: Preferences, material: @escaping @MainActor (String) async -> Material.Parts) {
         self.service = service
         self.preferences = preferences
         self.material = material
@@ -26,8 +27,9 @@ import PumaCore
         asked = question
         guard let writer = preferences.writer else { return }
         isBusy = true
-        let task = WritingTask.answer(to: question, from: material())
         writing = Task {
+            let task = WritingTask.answer(to: question, from: await material(question))
+            guard !Task.isCancelled else { return }
             do {
                 let full = try await service.write(task, with: writer) { text in if !Task.isCancelled { self.answer = text } }
                 if !Task.isCancelled { answer = full }

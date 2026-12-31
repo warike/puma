@@ -49,6 +49,22 @@ import Testing
         bench.app.choose(.claude)
         #expect(await bench.settle { bench.app.libraryTalk.answer.contains("Anna") })
     }
+
+    @Test func aLibraryTooBigToSendIsSearchedWithMeaning() async {
+        let notes = (0..<60).map { index in
+            var note = Note(kind: .notetaker, date: Date(timeIntervalSinceReferenceDate: 820_000_000 - Double(index) * 86_400))
+            note.title = "Meeting \(index)"
+            note.summary = index == 50 ? "The greenhouse heater broke again." : String(repeating: "Notes on the paint plan. ", count: 120)
+            return note
+        }
+        let bench = await Bench(notes: notes, meaning: ScriptedMeaning([notes[50].id: 0.8]))
+        bench.app.choose(.claude)
+        bench.app.libraryTalk.ask("¿Qué pasó con la calefacción?")
+        #expect(await bench.settle { !bench.app.libraryTalk.answer.isEmpty })
+        let sent = bench.writing.tasks.last?.task.material.text ?? ""
+        #expect(sent.contains("The greenhouse heater broke again."))
+        #expect(sent.contains("- \(Material.line(notes[59]))"))
+    }
 }
 
 @MainActor @Suite struct SideTests {

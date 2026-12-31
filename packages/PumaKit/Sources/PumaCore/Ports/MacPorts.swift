@@ -93,3 +93,11 @@ public struct ShortcutNames: Sendable, Equatable {
         self.notetaker = notetaker
     }
 }
+
+/// How near texts are in meaning across languages, on this Mac. Words find a meeting in the question's own language;
+/// this finds the ones in another, which share no word with it.
+public protocol MeaningService: Sendable {
+    /// For each text in another language than the question, by its id, how near it is to it, from -1 to 1. Nothing for
+    /// a text in the question's language, and nothing at all while the Mac has no model for it.
+    func closeness(of question: String, to texts: [UUID: String]) async -> [UUID: Double]
+}
