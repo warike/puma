@@ -36,6 +36,8 @@ import Testing
     }
 }
 
+/// The only check of the aggregate macOS makes for this app: making a real one opens the microphone, which asks the
+/// person at the Mac (`test-no-mic`).
 @Suite struct PickableMicrophoneTests {
     private let app: Int32 = 4_242
     private let desk = MicrophoneChoice(id: "desk", name: "Desk microphone")

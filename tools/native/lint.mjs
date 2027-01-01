@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lintPlace, lintTypes, targetFindings, untestedAdapters } from './lint-arch.mjs';
-import { fixedWaits } from './lint-tests.mjs';
+import { fixedWaits, microphoneUse } from './lint-tests.mjs';
 import { lintFile, repeatedChains } from './lint-ui.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -23,6 +23,8 @@ async function main() {
   for (const { path, source } of files) for (const finding of [...lintPlace(source, path), ...await lintFile(source, path)]) findings.push({ path, ...finding });
   findings.push(...await lintTypes(files, wordsOf('packages/PumaKit/Tests')), ...await repeatedChains(files), ...untestedAdapters(files, wordsOf('packages/PumaKit/Tests/PumaAdaptersTests')));
   findings.push(...fixedWaits(swiftIn('packages/PumaKit/Tests')));
+  const appTests = readdirSync(join(ROOT, 'apps')).map((app) => `apps/${app}/Tests`).filter((folder) => existsSync(join(ROOT, folder)));
+  findings.push(...microphoneUse(['packages/PumaKit/Tests', ...appTests].flatMap(swiftIn)));
   findings.push(...targetFindings(['packages/PumaKit/Package.swift', 'apps/macos/Package.swift', 'apps/macos/Info.plist'].map(read)));
   findings.push(...targetFindings(['packages/PumaKit/Package.swift', 'apps/ios/project.yml'].filter((path) => existsSync(path)).map(read), 'iOS'));
   for (const { path, line, rule, message } of findings) console.log(`${path}:${line}: error [${rule}] ${message}`);

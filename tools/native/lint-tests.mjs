@@ -1,8 +1,9 @@
-// The rules for the tests themselves: a test drives time, so a slow Mac cannot turn it red. docs/native-conventions.md
-// explains each.
+// The rules for the tests themselves: a test drives time, so a slow Mac cannot turn it red, and never opens the
+// microphone, so it asks the person at the Mac nothing. docs/native-conventions.md explains each.
 
 export const RULES = {
   'test-fixed-wait': 'A test drives time, or waits for something to happen with `settle`; it never sleeps a fixed time',
+  'test-no-mic': 'A test never opens the real microphone nor asks for it: macOS would ask the person at the Mac. Feed it sound or a list',
 };
 
 const TESTS = 'packages/PumaKit/Tests';
@@ -15,8 +16,6 @@ const TESTS = 'packages/PumaKit/Tests';
 export const WAITS = [
   { path: `${TESTS}/PumaUITests/PointerBench.swift`, why: 'a bench: it paces the pointer as a person moves it, and measures' },
   { path: `${TESTS}/PumaUITests/ButtonTests.swift`, in: 'Stage.draw', why: 'lets AppKit lay out the windows; it shows nothing by itself' },
-  { path: `${TESTS}/PumaAdaptersTests/AdapterTests.swift`, in: 'OwnAggregate.id',
-    why: 'waits up to 5 s for the device macOS makes, in a test trait that cannot await; it proves the device is there, not that it is not' },
   ...[
     ['PumaUITests/ConnectTests.swift', 'ConnectTests.disconnectOrOffAndNothingIsSentAnyMore'],
     ['PumaUITests/ConnectTests.swift', 'ConnectTests.anOldLookThatEndsAfterAReconnectChangesNothing'],
@@ -29,6 +28,46 @@ export const WAITS = [
 const SLEEP = /\b(?:Task\.sleep|Thread\.sleep|usleep)\s*\(/;
 const MODIFIER = String.raw`(?:private|fileprivate|public|internal|static|final|nonisolated(?:\(unsafe\))?|mutating|override)\s+`;
 const DECLARATION = new RegExp(String.raw`^(\s*)(?:${MODIFIER})*(?:func|var|let|enum|struct|class|actor|extension)\s+(\w+)`);
+
+// Swift with its comments and the words of its strings turned to spaces, in one pass, so each is read as Swift reads it:
+// a `//` inside a block comment or a string, nested block comments, raw `#"…"#` and `"""` strings. Line breaks stay, so a
+// match keeps its line, and the code interpolated in a string stays: of `"at \(a.b())"` it keeps `a.b()`.
+export function codeOf(source) {
+  const stack = [];
+  const blank = (text) => text.replace(/[^\n]/g, ' ');
+  let out = '';
+  for (let at = 0; at < source.length;) {
+    const mode = stack[stack.length - 1];
+    if (mode?.kind === 'line') {
+      if (source[at] === '\n') stack.pop();
+      out += blank(source[at]); at += 1; continue;
+    }
+    if (mode?.kind === 'block') {
+      if (source.startsWith('/*', at)) { mode.depth += 1; out += '  '; at += 2; continue; }
+      if (source.startsWith('*/', at)) { mode.depth -= 1; if (!mode.depth) stack.pop(); out += '  '; at += 2; continue; }
+      out += blank(source[at]); at += 1; continue;
+    }
+    if (mode?.kind === 'string') {
+      const close = (mode.multi ? '"""' : '"') + mode.hashes, escape = `\\${mode.hashes}`;
+      if (source.startsWith(close, at)) { stack.pop(); out += blank(close); at += close.length; continue; }
+      if (source.startsWith(`${escape}(`, at)) { stack.push({ kind: 'code', depth: 1 }); out += blank(`${escape}(`); at += escape.length + 1; continue; }
+      if (source.startsWith(escape, at)) { out += blank(source.slice(at, at + escape.length + 1)); at += escape.length + 1; continue; }
+      if (source[at] === '\n' && !mode.multi) stack.pop();
+      out += blank(source[at]); at += 1; continue;
+    }
+    if (source.startsWith('//', at)) { stack.push({ kind: 'line' }); continue; }
+    if (source.startsWith('/*', at)) { stack.push({ kind: 'block', depth: 1 }); out += '  '; at += 2; continue; }
+    const opening = /^(#*)("""|")/.exec(source.slice(at, at + 12));
+    if (opening) { stack.push({ kind: 'string', hashes: opening[1], multi: opening[2] === '"""' }); out += blank(opening[0]); at += opening[0].length; continue; }
+    if (mode?.kind === 'code' && source[at] === '(') mode.depth += 1;
+    if (mode?.kind === 'code' && source[at] === ')') {
+      mode.depth -= 1;
+      if (!mode.depth) { stack.pop(); out += ' '; at += 1; continue; }
+    }
+    out += source[at]; at += 1;
+  }
+  return out;
+}
 
 /** The line without its attributes, however deep their parentheses: `@Test(.timeLimit(.minutes(1))) func a()` is `func a()`. */
 function withoutAttributes(line) {
@@ -66,7 +105,7 @@ export function fixedWaits(files, waits = WAITS) {
   for (const { path, source } of files) {
     const lines = source.split('\n');
     lines.forEach((text, index) => {
-      if (text.trim().startsWith('//') || !SLEEP.test(text.replace(/"(?:[^"\\]|\\.)*"/g, '""'))) return;
+      if (text.trim().startsWith('//') || !SLEEP.test(codeOf(text))) return;
       const name = enclosing(lines, index), wait = waits.find((entry) => entry.path === path && (!entry.in || entry.in === name));
       if (wait) used.add(wait);
       else findings.push({ path, line: index + 1, rule: 'test-fixed-wait', message: `${RULES['test-fixed-wait']}: ${name || 'at the top'}` });
@@ -76,4 +115,35 @@ export function fixedWaits(files, waits = WAITS) {
     findings.push({ path: wait.path, line: 1, rule: 'test-fixed-wait', message: `nothing waits in ${wait.in ?? 'this file'} any more: take it out of WAITS in tools/native/lint-tests.mjs` });
   }
   return findings;
+}
+
+/** What opens the real microphone, or asks for it: the system's ways, and the app's own `Microphone` and the room's source. */
+const MICROPHONE = new RegExp([
+  String.raw`\.inputNode\b`, String.raw`\brequestRecordPermission\b`, String.raw`\brequestAccess\s*\(\s*for:\s*\.audio\b`,
+  String.raw`\bAVCaptureDevice\.requestAccess\b`, String.raw`\.playAndRecord\b`, String.raw`\bsetCategory\s*\(\s*\.record\b`,
+  String.raw`\bAVAudioRecorder\b`, String.raw`\bAVCaptureDeviceInput\b`, String.raw`(?<!\bis\s+|\bas[?!]?\s+)\bMicrophone\b`,
+  // The app's own ways of asking, named or kept, and any source but the call's: only what is known safe is let through.
+  String.raw`\baskForMicrophone\b`, String.raw`\baskEarly\b`, String.raw`\.source\b(?!\s*\(\s*for:\s*\.call\s*[,)])`,
+  // Core Audio's own ways to capture input.
+  String.raw`\bAudioQueueNewInput\b`, String.raw`\bkAudioOutputUnitProperty_EnableIO\b`, String.raw`\bAudioDeviceStart\b`,
+].join('|'));
+/** The one way a test may name the room's source: asking what kind it is, which builds it and never starts it. */
+const KIND_ONLY = /^\s*#expect\(\s*[\w.()]*\.source\s*\(\s*for:\s*\.room\b[^)]*\)\s+is\s+\w+\s*\)\s*$/;
+
+/** Tests that open the real microphone or ask for it. No list and no waiver: a test feeds sound or a list of devices. */
+export function microphoneUse(files) {
+  const everywhere = new RegExp(MICROPHONE.source, 'g');
+  return files.flatMap(({ path, source }) => {
+    // The whole file at once, without comments and strings: a call split over lines is still one call.
+    const raw = source.split('\n');
+    const lines = codeOf(source).split('\n').map((text, index) => (KIND_ONLY.test(raw[index]) ? '' : text));
+    const starts = lines.reduce((all, text, index) => [...all, index ? all[index - 1] + lines[index - 1].length + 1 : 0], []);
+    const found = new Map();
+    const code = lines.join('\n');
+    for (const match of code.matchAll(everywhere)) {
+      const line = starts.findLastIndex((start) => start <= match.index) + 1;
+      if (!found.has(line)) found.set(line, match[0].replace(/\s+/g, ' '));
+    }
+    return [...found].map(([line, what]) => ({ path, line, rule: 'test-no-mic', message: `${RULES['test-no-mic']}: ${what}` }));
+  });
 }
