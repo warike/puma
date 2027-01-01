@@ -118,6 +118,9 @@ import UIKit
         #expect(NewestLines.height(text: 100, line: 20, room: 5, most: 3) == 20)
         #expect(NewestLines.height(text: 20, line: 20, room: nil, most: 3) == 20)
         #expect(NewestLines.height(text: 30, line: 0, room: nil, most: 3) == 30)
+        // Five lines in a room of three: the text starts two lines above the room, so its last three lines show.
+        #expect(NewestLines.top(text: 100, in: CGRect(x: 0, y: 10, width: 300, height: 60)) == -30)
+        #expect(NewestLines.top(text: 20, in: CGRect(x: 0, y: 10, width: 300, height: 20)) == 10)
     }
 
     @Test func inANarrowBlackBarTheWordsGoWholeBeforeTheTimeDoes() {
