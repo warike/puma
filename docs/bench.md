@@ -1,6 +1,6 @@
 # Measuring the app
 
-`make bench` builds the check tool and runs `PumaCheck bench` five times, each in a fresh process. It measures the real app, unseen, the way `make walk` walks through it: real models, real windows that nobody sees, the real call sensor. Voices that macOS speaks into files are the microphone; a stopwatch stands in for the cursor, and `HandKeys` for the key. Nothing plays, shows, or takes the keyboard. A run takes about six minutes.
+`make bench` builds the check tool and runs `PumaCheck bench` five times, each in a fresh process. It measures the real app, unseen, the way `make walk` walks through it: real models, real windows that nobody sees, the real call sensor. Voices that macOS speaks into files are the microphone; a stopwatch stands in for the cursor, and `HandKeys` for the key. Nothing plays, shows, or takes the keyboard. A run takes about six minutes. What it has measured so far is in [performance.md](performance.md).
 
 ```sh
 make bench                    # five runs
