@@ -20,8 +20,6 @@ import Testing
         case toastWindow, toastStack, notchToast, assigning, answer, homeSettings
     }
 
-    /// A board of this run's own: another run on the same Mac copying to a board of a fixed name would change it under a press.
-    private static let board = NSPasteboard.withUniqueName()
     /// Found, never pressed, and why.
     private static let unpressed = ["Share": "opens a panel of macOS over whatever is on the screen",
                                     "Copied": "a copy button for a moment after it copied, pressed under its own name"]
@@ -39,7 +37,10 @@ import Testing
     }
 
     @Test(arguments: Place.allCases) func everyButtonDoesWhatItsNameSays(in place: Place) async {
-        Clipboard.board = Self.board
+        // A board of this test's own: another run on the same Mac copying to a board of a fixed name would change it under a press.
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        Clipboard.board = board
         // How to get to each button: the ones to press before it. A button is pressed once in every place where it can do
         // something else: the first time it is found, again where the table has a line for that place, or where it is turned
         // off. Pressed again for every way to reach it, each place would walk through the whole app. So a state that shows
@@ -233,8 +234,10 @@ import Testing
         let view = NSHostingView(rootView: FoldingButton("Search", symbol: "magnifyingglass") { presses += 1 }.frame(width: Metrics.control * 1.5))
         view.frame = CGRect(x: 0, y: 0, width: Metrics.control * 1.5, height: Metrics.control)
         let window = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
         window.contentView = view
-        _ = NSApplication.shared.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: true as NSNumber, with: "AXEnhancedUserInterface" as NSString)
+        defer { window.close() }
+        readTheScreen()
         let isNamed = await settle(within: .seconds(5)) {
             view.layoutSubtreeIfNeeded()
             return Self.node(named: "Search", in: view) != nil
@@ -264,6 +267,11 @@ import Testing
     }
 }
 
+/// Asks SwiftUI to name its buttons, as it does only while an app that reads the screen asks for it.
+@MainActor private func readTheScreen() {
+    _ = NSApplication.shared.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: true as NSNumber, with: "AXEnhancedUserInterface" as NSString)
+}
+
 /// A button as a person knows it: its name, and which of those with that name.
 struct Button: Hashable {
     let name: String
@@ -281,8 +289,7 @@ struct Button: Hashable {
         bench = await Bench(notes: [.emptyNotetaker, .emptyInsights].contains(place) ? [] : Self.notes, canType: ![.paste, .noPaste].contains(place),
                             writing: ScriptedWriting(ready: [.macOff, .macOffNote].contains(place) ? [] : [.mac]))
         shell = AppShell(app: bench.app, isUnseen: true, laysMenusOpen: true)
-        // SwiftUI names its buttons only while an app that reads the screen asks for it.
-        _ = NSApplication.shared.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: true as NSNumber, with: "AXEnhancedUserInterface" as NSString)
+        readTheScreen()
         await enter()
         await draw()
     }

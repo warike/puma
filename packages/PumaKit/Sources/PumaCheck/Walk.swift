@@ -72,6 +72,7 @@ import PumaUI
         await toasts()
         await loudspeaker()
         await somethingToRead()
+        board.releaseGlobally()
         guard failed == 0 else { fail("\(failed) checks") }
         print("PASS")
     }

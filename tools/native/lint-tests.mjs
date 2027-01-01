@@ -149,14 +149,16 @@ export function microphoneUse(files) {
   });
 }
 
-const SHARED_BOARD = /NSPasteboard\s*\(\s*name:\s*(?:\.init\s*\(\s*|NSPasteboard\.Name\s*\(\s*)?"(?:[^"\\]|\\[^(])*"|NSPasteboard\.general\b/;
+// A name written out: `NSPasteboard(name: "x")`, `.init("x")`, `NSPasteboard.Name("x")`, `.init(rawValue: "x")`; a name with `\(` in it is new each run.
+const FIXED_NAME = /(?:NSPasteboard\s*\(\s*name:|(?:\.init|NSPasteboard\.Name)\s*\()\s*(?:rawValue:\s*)?"(?:[^"\\]|\\[^(])*"/;
+const GENERAL = /NSPasteboard\.general\b/;
 
 /** Pasteboards that another run, or the person at the Mac, shares: one of a fixed name, or the general one. */
 export function sharedBoards(files) {
   const findings = [];
   for (const { path, source } of files) {
     source.split('\n').forEach((text, index) => {
-      if (!text.trim().startsWith('//') && SHARED_BOARD.test(text)) findings.push({ path, line: index + 1, rule: 'test-shared-board', message: RULES['test-shared-board'] });
+      if (!text.trim().startsWith('//') && (GENERAL.test(text) || (text.includes('NSPasteboard') && FIXED_NAME.test(text)))) findings.push({ path, line: index + 1, rule: 'test-shared-board', message: RULES['test-shared-board'] });
     });
   }
   return findings;
