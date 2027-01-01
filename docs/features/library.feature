@@ -15,6 +15,12 @@ Feature: The main window
     When the person opens the search and closes it with its cross or Escape
     Then every meeting is listed again
 
+  Scenario: A narrow window
+    Given the window is as narrow as Puma lets it be
+    Then a button of a page's header keeps its words: the page's title is cut first
+    And Search, short of room, shows only its magnifying glass, and names itself under the pointer
+    And an open search gets narrower, down to a least width
+
   Scenario: Ask about all meetings
     Given a writer was chosen
     When the person asks a question on Notetaker

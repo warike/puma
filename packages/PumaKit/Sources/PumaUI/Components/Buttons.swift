@@ -17,10 +17,11 @@ public struct FilledButtonStyle: ButtonStyle {
     }
 }
 
-/// A title and its icon, as a button shows them, with the icon measured by a walk.
+/// A title and its icon, as a button shows them, with the icon measured by a walk. The title is never cut: short of room,
+/// what stands beside the button gives way.
 private struct EdgeLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
-        Label { configuration.title } icon: { configuration.icon.edgeIcon("The icon of a button") }.labelStyle(.titleAndIcon)
+        Label { configuration.title.lineLimit(1).fixedSize() } icon: { configuration.icon.edgeIcon("The icon of a button") }.labelStyle(.titleAndIcon)
     }
 }
 
@@ -74,6 +75,26 @@ extension ButtonStyle where Self == RowButtonStyle {
 
 extension ButtonStyle where Self == WordButtonStyle {
     public static func words(isUnderlined: Bool = false) -> Self { Self(isUnderlined: isUnderlined) }
+}
+
+/// A filled button with its title and its icon that, short of room, shows only the icon and names itself under the pointer.
+public struct FoldingButton: View {
+    private let title: String
+    private let symbol: String
+    private let act: () -> Void
+
+    public init(_ title: String, symbol: String, act: @escaping () -> Void) {
+        self.title = title
+        self.symbol = symbol
+        self.act = act
+    }
+
+    public var body: some View {
+        ViewThatFits(in: .horizontal) {
+            Button(title, systemImage: symbol, action: act).buttonStyle(.filled())
+            IconButton(symbol, title, isTipBelow: true, isFilled: true, act: act)
+        }
+    }
 }
 
 /// A small glyph that lights up and names itself under the pointer; grey, and unlit, while it is turned off.

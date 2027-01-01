@@ -263,7 +263,7 @@ extension Walk {
         app.connections.refresh()
         check("and signed in again, it is connected again", await wait(3) { app.connections.isConnected(.claude) })
         app.library.settings = nil
-        resize(.library, to: Metrics.libraryMinimum)
+        await narrowHeader()
         app.library.settings = .general
         await pause(0.4)
         check("Settings makes a small window taller until General shows whole", showsWhole(.library))
