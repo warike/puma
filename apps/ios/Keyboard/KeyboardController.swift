@@ -41,6 +41,13 @@ final class KeyboardController: UIInputViewController {
         keyboard?.show(true)
     }
 
+    /// iOS reads `hasDictationKey` once the keyboard is joined to the field, not when its view loads: set again here,
+    /// each time, so that Apple's microphone goes from the bar under the keyboard.
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        hasDictationKey = true
+    }
+
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         keyboard?.show(false)
