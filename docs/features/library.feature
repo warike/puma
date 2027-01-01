@@ -54,7 +54,7 @@ Feature: The main window
     And every card is equally high, also while the person signs in
     And where a writer stands is a sign beside its name, whose words come up under the pointer; words show only when the person has something to do
     And the page says once what of a meeting Claude and ChatGPT get
-    And there is always at least one language
+    And there is always at least one language, and the chosen ones are said once, in their dropdown
     And every dropdown and field is equally wide, and the name of every page stands on one line
     And the window opens tall enough that every page of Settings shows whole, with nothing to scroll
     And a page that does not fit makes the window taller until it shows whole
@@ -65,6 +65,7 @@ Feature: The main window
     When the person presses the microphone, the languages, the controls, the theme, or who writes summaries
     Then it is Puma's own dropdown: it says the choice and has arrows, and a long name is cut, whole under the pointer
     And its list comes up on a card of its own above the page, the chosen line ticked, so nothing later on the page covers it and no sheet cuts it
+    And in dark the card is a step lighter than the page, with an edge that shows
     And it opens upward where there is no room below, and a long list scrolls within itself
     And a pick closes it; a language is ticked, or loses its tick, and the list stays open
     And a click anywhere else closes it, and so does Escape, and nothing is chosen

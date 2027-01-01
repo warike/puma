@@ -165,6 +165,16 @@ import Testing
         #expect(before == theme, "Microphone is \(before) pt wide, Theme \(theme) pt")
     }
 
+    /// The languages are said once, in their dropdown, and not again under the title of their row.
+    @Test func theLanguagesAreSaidOnlyInTheirDropdown() async {
+        let stage = await Stage(.settings)
+        defer { stage.leave() }
+        let names = stage.app.preferences.languages.map(Language.name(of:)), texts = stage.texts()
+        #expect(texts.contains("My languages"), "no words of the page are read: \(texts)")
+        #expect(names.allSatisfy { stage.value(of: Button(name: "Languages", number: 0))?.contains($0) == true }, "the dropdown does not say \(names)")
+        #expect(texts.filter { text in names.contains { text.contains($0) } }.isEmpty, "the languages are said beside their dropdown too")
+    }
+
     @Test func aSearchOpensTakesTextAndCloses() async {
         for place in [Place.notetaker, .writtenNote] {
             let stage = await Stage(place)
@@ -390,11 +400,31 @@ struct Button: Hashable {
 
     var app: AppModel { bench.app }
 
-    /// A page of Settings, as its button in the sidebar shows it, once the page before it has gone.
+    /// A page of Settings, once the page before it has gone: a dropdown of each page stands for it.
     func show(_ page: LibraryModel.Settings) async {
+        let marks: [LibraryModel.Settings: String] = [.general: "Theme", .summaries: "Who writes summaries"]
         bench.app.library.settings = page
-        try? await Task.sleep(for: .milliseconds(300))
+        let isThere = await bench.settle(within: .seconds(5)) {
+            let names = Set(buttons().map(\.name))
+            return marks.allSatisfy { names.contains($0.value) == ($0.key == page) }
+        }
+        #expect(isThere, "the page \(page) does not show")
         await draw()
+    }
+
+    /// The words on the windows outside their buttons.
+    func texts() -> [String] {
+        var found: [String] = []
+        func look(in node: NSObject) {
+            let role = Self.read(node, "accessibilityRole") as? String
+            if role == "AXButton" { return }
+            if role == "AXStaticText" {
+                found += [Self.read(node, "accessibilityValue"), Self.read(node, "accessibilityLabel")].compactMap { $0 as? String }.filter { !$0.isEmpty }
+            }
+            for child in Self.read(node, "accessibilityChildren") as? [NSObject] ?? [] { look(in: child) }
+        }
+        for window in windows { if let view = window.contentView { look(in: view) } }
+        return found
     }
 
     /// What Share would hand over.
