@@ -280,6 +280,8 @@ test('a test never opens the real microphone nor asks for it', () => {
   assert.deepEqual(mic('let played = PlayedSound([0.3])\n        #expect(MicrophoneChoice.pickable([], app: 1).isEmpty)'), []);
   assert.deepEqual(mic('#expect(MacSound().source(for: .room, microphone: nil) is Microphone)\n        let card = NewMicrophone(phones, before: "desk")'), []);
   assert.deepEqual(mic('// not engine.inputNode\n        print(".playAndRecord")'), []);
+  assert.deepEqual(mic('let room = sound.source(\n            for: .room, microphone: nil)\n        try room.start(onSound: { _, _ in }, onLost: {})'), ['test-no-mic:4'], 'a call split over lines is one call');
+  assert.deepEqual(mic('let input = AVAudioEngine()\n            .inputNode'), ['test-no-mic:5'], 'a chain split over lines is found on the line that opens the input');
   assert.deepEqual(mic('#expect(bench.access.askedForMicrophone == 1)'), [], 'counting a double\'s questions asks nothing');
 });
 

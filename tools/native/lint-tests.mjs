@@ -109,9 +109,16 @@ const KIND_ONLY = /^\s*#expect\(\s*[\w.()]*\.source\s*\(\s*for:\s*\.room\b[^)]*\
 
 /** Tests that open the real microphone or ask for it. No list and no waiver: a test feeds sound or a list of devices. */
 export function microphoneUse(files) {
-  return files.flatMap(({ path, source }) => source.split('\n').flatMap((text, index) => {
-    const code = text.trim().startsWith('//') || KIND_ONLY.test(text) ? '' : codeOf(text);
-    const found = code.match(MICROPHONE)?.[0];
-    return found ? [{ path, line: index + 1, rule: 'test-no-mic', message: `${RULES['test-no-mic']}: ${found}` }] : [];
-  }));
+  const everywhere = new RegExp(MICROPHONE.source, 'g');
+  return files.flatMap(({ path, source }) => {
+    // The whole file at once, without comments and strings: a call split over lines is still one call.
+    const lines = source.split('\n').map((text) => (text.trim().startsWith('//') || KIND_ONLY.test(text) ? '' : codeOf(text)));
+    const starts = lines.reduce((all, text, index) => [...all, index ? all[index - 1] + lines[index - 1].length + 1 : 0], []);
+    const found = new Map();
+    for (const match of lines.join('\n').matchAll(everywhere)) {
+      const line = starts.findLastIndex((start) => start <= match.index) + 1;
+      if (!found.has(line)) found.set(line, match[0].replace(/\s+/g, ' '));
+    }
+    return [...found].map(([line, what]) => ({ path, line, rule: 'test-no-mic', message: `${RULES['test-no-mic']}: ${what}` }));
+  });
 }
