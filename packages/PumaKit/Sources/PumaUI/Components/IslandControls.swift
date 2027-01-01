@@ -1,35 +1,25 @@
 import SwiftUI
 
-/// The one round button: beside the camera while it records, on the pill at the side, and on the iPhone's keyboard and
-/// pages, where it stands in glass.
+/// A round button beside the camera while it records.
 public struct IslandDot: View {
-    public enum Look { case cancel, finish, stop, open, close, dictate, record, menu }
-    /// What it stands on: the black of the island and the pill, or a page or the keyboard of the iPhone, in glass.
-    public enum Ground { case island, glass }
+    public enum Look { case cancel, finish, stop, open, close }
     private let look: Look
-    private let size: Metrics.Dot
-    private let ground: Ground
+    private let size: CGFloat
     private let act: () -> Void
-    /// Grows with the person's text size on the iPhone; the Mac and the island keep theirs.
-    @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1
 
-    public init(_ look: Look, size: Metrics.Dot = .island, ground: Ground = .island, act: @escaping () -> Void) {
+    public init(_ look: Look, size: CGFloat = Metrics.Island.dot, act: @escaping () -> Void) {
         self.look = look
         self.size = size
-        self.ground = ground
         self.act = act
     }
 
     private var name: String {
         switch look {
         case .cancel: "Cancel"
-        case .finish: ground == .island ? "Finish and paste" : "Done"
+        case .finish: "Finish and paste"
         case .stop: "Stop"
         case .open: "Open the note"
         case .close: "Close"
-        case .dictate: "Dictate"
-        case .record: "Record"
-        case .menu: "Open Puma"
         }
     }
 
@@ -37,54 +27,24 @@ public struct IslandDot: View {
         switch look {
         case .cancel, .close: "xmark"
         case .finish: "checkmark"
-        case .stop, .record, .menu: nil
+        case .stop: nil
         case .open: "arrow.up.right"
-        case .dictate: "mic.fill"
-        }
-    }
-
-    /// The glass of each look on the iPhone: the one that matters strong, the record button dark, the rest clear.
-    var tint: GlassTint {
-        switch look {
-        case .finish, .dictate: .strong
-        case .record: .dark
-        case .cancel, .stop, .open, .close, .menu: .clear
         }
     }
 
     @ViewBuilder private var glyph: some View {
         if let symbol {
-            // lint:allow edge-icon measured below: against the dot's fill on the island, against its glass on the iPhone
-            Image(systemName: symbol).font(Typeface.symbol(size.glyph * factor, size.weight))
+            // lint:allow edge-icon the dot around it is measured, in the body: its fill is the light behind the glyph
+            Image(systemName: symbol)
         } else {
-            switch look {
-            case .record: Circle().fill(Palette.Island.stop).frame(width: size.mark * factor, height: size.mark * factor)
-            case .menu: BrandMark()
-            default: RoundedRectangle(cornerRadius: Space.xxs).fill(Palette.Island.stop).frame(width: size.mark * factor, height: size.mark * factor)
-            }
+            RoundedRectangle(cornerRadius: Space.xxs).fill(Palette.Island.stop).frame(width: Metrics.Island.stop, height: Metrics.Island.stop)
         }
     }
-
-    private var factor: CGFloat { ground == .glass ? scale : 1 }
 
     public var body: some View {
-        switch ground {
-        case .island:
-            Button(action: act) { glyph.frame(width: size.circle, height: size.circle).edgeIcon(name) }
-                .buttonStyle(IslandFillStyle(isBright: look == .finish, shape: Circle())).accessibilityLabel(name).help(name)
-        case .glass:
-            Button(action: act) {
-                glyph.foregroundStyle(tint.ink).edgeIcon(name).frame(width: size.circle * scale, height: size.circle * scale)
-                    .surface(.glass(tint.live), in: Circle()).frame(minWidth: Metrics.touch, minHeight: Metrics.touch).contentShape(.rect)
-            }
-            .buttonStyle(DotPress()).accessibilityLabel(name).help(name)
-        }
+        Button(action: act) { glyph.font(Typeface.symbol(10, .bold)).frame(width: size, height: size).edgeIcon(name) }
+            .buttonStyle(IslandFillStyle(isBright: look == .finish, shape: Circle())).accessibilityLabel(name).help(name)
     }
-}
-
-/// A round button on the iPhone dims while it is held; its glass also answers the touch, while motion is welcome.
-private struct DotPress: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View { configuration.label.opacity(configuration.isPressed ? Opacity.pressed : 1) }
 }
 
 /// The button of a card on the island.
@@ -159,7 +119,7 @@ public struct CloseRing: View {
     }
 
     public var body: some View {
-        IslandDot(.close, size: .close, act: close).padding(Space.xxs).overlay {
+        IslandDot(.close, size: Metrics.Island.close, act: close).padding(Space.xxs).overlay {
             Circle().trim(from: 0, to: isOver ? 0 : 1)
                 .stroke(Palette.Island.bright, style: StrokeStyle(lineWidth: Metrics.Island.spinnerLine, lineCap: .round)).rotationEffect(.degrees(-90))
                 .animation(.linear(duration: isOver ? seconds : Motion.recolour), value: isOver).allowsHitTesting(false).accessibilityHidden(true)

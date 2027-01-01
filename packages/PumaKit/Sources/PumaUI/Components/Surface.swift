@@ -78,32 +78,40 @@ extension View {
         }
     }
 
-    /// A whole pane in one colour, without corners.
-    public func pane(_ surface: Surface) -> some View { background(surface.fill) }
+    /// A whole pane in one colour, without corners; glass still goes through the glass.
+    @ViewBuilder public func pane(_ surface: Surface) -> some View {
+        if case .glass = surface { self.surface(surface, in: Rectangle()) } else { background(surface.fill) }
+    }
 
     func castShadow(_ shadow: Shadow) -> some View {
         self.shadow(color: Palette.scrim.opacity(shadow.opacity), radius: shadow.radius, y: shadow.drop)
     }
 }
 
-/// The system's glass, the only `glassEffect` in the app. With Reduce Transparency on it is a solid ground with its line;
-/// a control's glass answers a touch only while motion is welcome.
+/// What glass shows: the system's glass, answering a touch or not, or the solid ground in its place.
+enum GlassLook: Equatable {
+    case glass(answersTouch: Bool)
+    case solid
+
+    /// With Reduce Transparency on: the solid ground. A control's glass answers a touch only while motion is welcome.
+    init(_ tint: GlassTint, isSolid: Bool, isStill: Bool) {
+        self = isSolid ? .solid : .glass(answersTouch: tint.isLive && !isStill)
+    }
+}
+
+/// The system's glass: the only `glassEffect` in the app.
 private struct GlassGround<Outline: InsettableShape>: ViewModifier {
     let tint: GlassTint
     let shape: Outline
     @Environment(\.accessibilityReduceTransparency) private var isSolid
     @Environment(\.accessibilityReduceMotion) private var isStill
 
-    private var glass: Glass {
-        let glass = tint.tint.map { Glass.regular.tint($0) } ?? .regular
-        return glass.interactive(tint.isLive && !isStill)
-    }
-
     func body(content: Content) -> some View {
-        if isSolid {
+        switch GlassLook(tint, isSolid: isSolid, isStill: isStill) {
+        case .solid:
             content.edgeShape(shape).background(tint.solid, in: shape).overlay(shape.strokeBorder(tint.line, lineWidth: Metrics.hairline))
-        } else {
-            content.edgeShape(shape).glassEffect(glass, in: shape)
+        case .glass(let answersTouch):
+            content.edgeShape(shape).glassEffect((tint.tint.map { Glass.regular.tint($0) } ?? .regular).interactive(answersTouch), in: shape)
         }
     }
 }

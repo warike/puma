@@ -28,15 +28,15 @@ struct SideView: View {
         case .none, .rest: choices
         case .dictating:
             SideCapsule(height: Metrics.Side.recording) {
-                IslandDot(.cancel, size: .side) { app.dictation.cancel() }
+                IslandDot(.cancel, size: Metrics.Side.dot) { app.dictation.cancel() }
                 SoundBars(app.recorder.levels, look: .dictating, isStacked: true)
-                IslandDot(.finish, size: .side) { app.dictation.finish() }
+                IslandDot(.finish, size: Metrics.Side.dot) { app.dictation.finish() }
             }
         case .noting:
             VStack(spacing: Metrics.Side.gap) {
                 SideCapsule(height: Metrics.Side.noting) {
                     SoundBars(app.recorder.levels.suffix(5), look: .noting, isStacked: true)
-                    IslandDot(.stop, size: .side) { app.notetaker.stop() }
+                    IslandDot(.stop, size: Metrics.Side.dot) { app.notetaker.stop() }
                 }
                 SideButton("arrow.up.right", "Open the note") { app.openMeeting() }
             }

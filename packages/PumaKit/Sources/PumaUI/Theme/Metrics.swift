@@ -35,6 +35,30 @@ public enum Metrics {
     /// The card of who may write: a name, at most one line under it, and the buttons.
     public static let writerCard: CGFloat = 60
     public static let searchField: CGFloat = 220
+    /// The least a finger can reliably press, on the iPhone and the iPad.
+    public static let touch: CGFloat = 44
+
+    /// A round button: how wide its circle is, how large and heavy its glyph, and the mark drawn where there is no glyph.
+    public struct Dot: Sendable, Equatable {
+        public let circle: CGFloat
+        let glyph: CGFloat
+        let weight: Font.Weight
+        /// The red dot of the record button.
+        let mark: CGFloat
+
+        /// On a page of the Mac: the main one, as the arrow that asks, and one that floats over a list.
+        public static let main = Dot(circle: Metrics.iconButton, glyph: 13, weight: .semibold, mark: 10)
+        public static let floating = Dot(circle: Metrics.largeControl, glyph: 13, weight: .semibold, mark: 12)
+        /// On the keyboard's bar: the microphone, the ✕ and ✓ while it listens, and the mark that opens Puma; a phone
+        /// held upright, on its side, and an iPad.
+        public static let key = Dot(circle: 42, glyph: 17, weight: .semibold, mark: 14)
+        public static let keyWide = Dot(circle: 34, glyph: 14, weight: .semibold, mark: 12)
+        public static let keyPad = Dot(circle: 48, glyph: 19, weight: .semibold, mark: 16)
+        /// The record button that floats over the list of notes.
+        public static let record = Dot(circle: 64, glyph: 24, weight: .semibold, mark: 22)
+        /// How far a round button on the iPhone grows with the person's text size, so that it still fits its bar.
+        public static let mostGrowth: CGFloat = 1.3
+    }
 
     // Rows.
     public static let rowIcon: CGFloat = 34

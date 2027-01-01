@@ -24,33 +24,3 @@ public struct GlassTint: Sendable, Equatable {
     /// The same glass on something that can be pressed.
     public var live: GlassTint { GlassTint(tint: tint, ink: ink, solid: solid, line: line, isLive: true) }
 }
-
-extension Metrics {
-    /// A round button: how wide its circle is, and how large the glyph in it.
-    public struct Dot: Sendable, Equatable {
-        public let circle: CGFloat
-        /// The glyph, and the mark drawn where there is none: the square of stop, the red dot of record.
-        let glyph: CGFloat
-        let weight: Font.Weight
-        let mark: CGFloat
-
-        /// Beside the camera on the Mac, and on the Dynamic Island.
-        public static let island = Dot(circle: Metrics.Island.dot, glyph: 10, weight: .bold, mark: Metrics.Island.stop)
-        /// On the pill at the side of the Mac's screen.
-        public static let side = Dot(circle: Metrics.Side.dot, glyph: 10, weight: .bold, mark: Metrics.Island.stop)
-        /// The cross of a card on the island, with the time left around it.
-        public static let close = Dot(circle: Metrics.Island.close, glyph: 10, weight: .bold, mark: Metrics.Island.stop)
-        /// On the keyboard's bar: the microphone, and the ✕ and ✓ while it listens; a phone held upright, on its side,
-        /// and an iPad.
-        public static let key = Dot(circle: 42, glyph: 17, weight: .semibold, mark: 14)
-        public static let keyWide = Dot(circle: 34, glyph: 14, weight: .semibold, mark: 12)
-        public static let keyPad = Dot(circle: 48, glyph: 19, weight: .semibold, mark: 16)
-        /// The mark on the keyboard that opens Puma.
-        public static let mark = Dot(circle: 34, glyph: 14, weight: .semibold, mark: 12)
-        /// The record button that floats over the list: its mark is the red dot.
-        public static let record = Dot(circle: 64, glyph: 24, weight: .semibold, mark: 22)
-    }
-
-    /// The least a finger can reliably press, on the iPhone and the iPad.
-    public static let touch: CGFloat = 44
-}

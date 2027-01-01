@@ -248,6 +248,7 @@ const STREAM_NODES = new Set(['call_expression', 'constructor_expression', 'comp
 
 /** The system's glass, and the materials that would stand in for it. */
 const GLASS = new Set(['glassEffect', 'glassBackgroundEffect']);
+const GLASS_KINDS = new Set(['GlassEffectContainer', 'NSVisualEffectView', 'UIVisualEffectView', 'UIBlurEffect', 'UIGlassEffect']);
 
 function checkNode(node, report, place, source) {
   if (place.isPackage && !place.isGlass) checkGlass(node, report);
@@ -272,6 +273,8 @@ function checkGlass(node, report) {
   const member = node.type === 'prefix_expression' && node.text.startsWith('.') ? node.namedChildren.at(-1)?.text
     : node.type === 'navigation_expression' ? node.text.split('.').at(-1) : '';
   if (/^\w*Material$/.test(member ?? '') && !/^[A-Z]/.test(member)) report(node, 'glass-place', `.${member}`);
+  if (isName(node) && GLASS_KINDS.has(node.text)) report(node, 'glass-place', node.text);
+  if (node.type === 'navigation_expression' && node.text.replace(/\s+/g, '').replace(/^SwiftUI\./, '') === 'Material.bar') report(node, 'glass-place', 'Material.bar');
 }
 
 /** Whether the doc comment above a line names a queue or a lock in backticks. */

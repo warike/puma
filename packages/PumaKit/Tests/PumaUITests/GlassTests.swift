@@ -7,11 +7,10 @@ import AppKit
 import UIKit
 #endif
 
-/// The one glass and the one round button: a finger finds every round button on the iPhone, the island's keep the size the
-/// Mac draws them in, and glass stands on a solid ground for someone who asked for less transparency.
+/// The one glass and the round button: on the iPhone a finger finds every round button and the one that matters is
+/// strong; on the Mac it keeps the size it had; glass gives way to a solid ground, and its touch to stillness.
 @MainActor @Suite struct GlassTests {
-    private let phoneDots: [Metrics.Dot] = [.keyWide, .mark, .key, .keyPad, .record]
-    private let looks: [IslandDot.Look] = [.cancel, .finish, .stop, .open, .close, .dictate, .record, .menu]
+    private let faces: [RoundButton.Face] = [.symbol("mic.fill"), .symbol("xmark"), .record, .mark]
 
     private func fit(_ view: some View) -> CGSize {
         let room = CGSize(width: 400, height: 400)
@@ -22,33 +21,40 @@ import UIKit
         #endif
     }
 
+    #if os(macOS)
+    @Test func theMacsRoundButtonsKeepTheirSize() {
+        #expect(fit(RoundButton("arrow.up", "Ask", isMain: true) {}) == CGSize(width: Metrics.iconButton, height: Metrics.iconButton))
+        #expect(fit(RoundButton("arrow.down", "Jump to bottom") {}) == CGSize(width: Metrics.largeControl, height: Metrics.largeControl))
+    }
+    #else
     @Test func everyRoundButtonOnThePhoneIsBigEnoughForAFinger() {
-        for dot in phoneDots {
-            for look in looks {
-                let size = fit(IslandDot(look, size: dot, ground: .glass) {})
-                #expect(size.width >= Metrics.touch && size.height >= Metrics.touch, "\(look) at \(dot.circle): \(size)")
+        for size: Metrics.Dot in [.keyWide, .key, .keyPad, .record] {
+            for face in faces {
+                for tone: RoundButton.Tone in [.plain, .main, .dark] {
+                    let fit = fit(RoundButton(face, "A", tone: tone, size: size) {})
+                    #expect(fit.width >= Metrics.touch && fit.height >= Metrics.touch, "\(face) \(tone) at \(size.circle): \(fit)")
+                }
             }
         }
     }
 
     @Test func aRoundButtonLargerThanAFingerKeepsItsOwnSize() {
-        #expect(fit(IslandDot(.record, size: .record, ground: .glass) {}) == CGSize(width: Metrics.Dot.record.circle, height: Metrics.Dot.record.circle))
-    }
-
-    @Test func theIslandsRoundButtonsKeepTheSizeTheMacDrawsThemIn() {
-        for (dot, circle) in [(Metrics.Dot.island, Metrics.Island.dot), (.side, Metrics.Side.dot), (.close, Metrics.Island.close)] {
-            for look in looks { #expect(fit(IslandDot(look, size: dot) {}) == CGSize(width: circle, height: circle), "\(look) at \(circle)") }
-        }
+        #expect(fit(RoundButton(.record, "Record", tone: .dark, size: .record) {}) == CGSize(width: Metrics.Dot.record.circle, height: Metrics.Dot.record.circle))
     }
 
     @Test func theOneThatMattersIsStrongTheRecordButtonDarkTheRestClear() {
-        #expect(IslandDot(.finish, ground: .glass) {}.tint == .strong)
-        #expect(IslandDot(.dictate, ground: .glass) {}.tint == .strong)
-        #expect(IslandDot(.record, ground: .glass) {}.tint == .dark)
-        for look: IslandDot.Look in [.cancel, .stop, .open, .close, .menu] { #expect(IslandDot(look, ground: .glass) {}.tint == .clear, "\(look)") }
+        #expect(RoundButton(.symbol("checkmark"), "Done", tone: .main, size: .key) {}.tint == .strong)
+        #expect(RoundButton(.record, "Record", tone: .dark, size: .record) {}.tint == .dark)
+        #expect(RoundButton(.symbol("xmark"), "Cancel", size: .key) {}.tint == .clear)
+        #expect(RoundButton("arrow.up", "Ask", isMain: true) {}.tint == .strong)
     }
+    #endif
 
-    @Test func glassStandsOnASolidGroundWithLessTransparency() {
+    @Test func glassGivesWayToASolidGroundWithLessTransparency() {
+        for tint: GlassTint in [.clear, .strong, .dark, GlassTint.clear.live, GlassTint.dark.live] {
+            #expect(GlassLook(tint, isSolid: true, isStill: false) == .solid)
+            #expect(GlassLook(tint, isSolid: true, isStill: true) == .solid)
+        }
         #expect(Surface.glass(.clear).fill == Palette.card)
         #expect(Surface.glass(.clear).line == Palette.edge)
         #expect(Surface.glass(.strong).fill == Palette.strong)
@@ -57,11 +63,12 @@ import UIKit
         #expect(Surface.glass(.dark).shadow.opacity == 0)
     }
 
-    @Test func onlyWhatCanBePressedAnswersATouch() {
+    @Test func onlyAControlsGlassAnswersATouchAndOnlyWhileMotionIsWelcome() {
         for tint: GlassTint in [.clear, .strong, .dark] {
-            #expect(!tint.isLive)
-            #expect(tint.live.isLive)
-            #expect(tint.live.tint == tint.tint && tint.live.solid == tint.solid && tint.live.ink == tint.ink)
+            #expect(GlassLook(tint, isSolid: false, isStill: false) == .glass(answersTouch: false))
+            #expect(GlassLook(tint.live, isSolid: false, isStill: false) == .glass(answersTouch: true))
+            #expect(GlassLook(tint.live, isSolid: false, isStill: true) == .glass(answersTouch: false))
+            #expect(tint.live.tint == tint.tint && tint.live.solid == tint.solid && tint.live.ink == tint.ink && tint.live.line == tint.line)
         }
     }
 }
