@@ -254,6 +254,7 @@ test('a test never sleeps a fixed time; it drives time or settles', () => {
   }
   assert.deepEqual(waits(suite('#expect(await bench.settle { bench.app.island.card == nil })')), []);
   assert.deepEqual(waits(suite('// not Task.sleep(for: .seconds(1))\n        print("Task.sleep(")')), []);
+  assert.deepEqual(waits(suite('print("\\(try? await Task.sleep(for: .seconds(1)))")')), ['test-fixed-wait:4'], 'code in a string is code');
 });
 
 test('a wait named in WAITS stays, and an entry that names no wait is found', () => {
@@ -264,6 +265,19 @@ test('a wait named in WAITS stays, and an entry that names no wait is found', ()
   assert.deepEqual(waits(suite('#expect(true)'), named), ['test-fixed-wait:1']);
   const two = `@Suite struct PageTests {\n    @Test func prior() async {\n        try? await Task.sleep(for: .seconds(1))\n    }\n    @Test(.timeLimit(.minutes(1))) @MainActor func next() async {\n        try? await Task.sleep(for: .seconds(1))\n    }\n}`;
   assert.deepEqual(waits(two, [{ path: TEST, in: 'PageTests.prior', why: 'a bench' }]), ['test-fixed-wait:6']);
+});
+
+test('a test never opens the real microphone nor asks for it', () => {
+  const mic = (body) => tests.microphoneUse([{ path: TEST, source: suite(body) }]).map(({ rule, line }) => `${rule}:${line}`);
+  for (const opens of ['_ = AVAudioEngine().inputNode.outputFormat(forBus: 0)', 'AVAudioApplication.requestRecordPermission { _ in }',
+    'await AVCaptureDevice.requestAccess(for: .audio)', 'try session.setCategory(.playAndRecord)', 'try session.setCategory(.record)',
+    'let recorder = try AVAudioRecorder(url: file, settings: [:])', 'let input = try AVCaptureDeviceInput(device: device)',
+    'print("\\(AVAudioEngine().inputNode.outputFormat(forBus: 0))")', 'try Microphone(nil).start(onSound: { _, _ in }, onLost: {})', 'try MacSound().source(for: .room, microphone: nil).start(onSound: { _, _ in }, onLost: {})']) {
+    assert.deepEqual(mic(opens), ['test-no-mic:4'], opens);
+  }
+  assert.deepEqual(mic('let played = PlayedSound([0.3])\n        #expect(MicrophoneChoice.pickable([], app: 1).isEmpty)'), []);
+  assert.deepEqual(mic('#expect(MacSound().source(for: .room, microphone: nil) is Microphone)\n        let card = NewMicrophone(phones, before: "desk")'), []);
+  assert.deepEqual(mic('// not engine.inputNode\n        print(".playAndRecord")'), []);
 });
 
 test('every wait left in WAITS says why', () => {

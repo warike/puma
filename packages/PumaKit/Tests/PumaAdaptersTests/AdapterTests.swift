@@ -1,6 +1,5 @@
 #if os(macOS)
 import AppKit
-import AVFoundation
 import Carbon.HIToolbox
 #endif
 import Foundation
@@ -167,17 +166,6 @@ import Testing
         #expect(await changes.next()?.all == sound.microphones)
     }
 
-    /// Opening the microphone, not started, is enough for macOS to make its aggregate; it shows among the devices a moment
-    /// later. On a build machine (CI set) that made none in time it is skipped with that reason; on a person's Mac with a
-    /// microphone a missing aggregate fails, so a renamed one is noticed. The rule itself is checked without any device in
-    /// `PickableMicrophoneTests`.
-    @Test(.enabled(if: OwnAggregate.hasMicrophone && (OwnAggregate.id != nil || !OwnAggregate.isBuildMachine),
-                   "macOS made no aggregate of its own for this test"))
-    func theDeviceMacOSMakesForThisAppIsNoMicrophone() throws {
-        _ = try #require(OwnAggregate.id, "macOS listed no aggregate of its own for this test")
-        #expect(!MacSound().microphones.contains { $0.id.hasPrefix(OwnAggregate.prefix) })
-    }
-
     @Test func aCalendarNobodyAllowedGivesNoMeetings() {
         let calendars = MacCalendars(access: SystemAccess(store: store))
         var readings = 0
@@ -233,25 +221,3 @@ import Testing
         try data.write(to: file)
     }
 }
-
-#if os(macOS)
-/// The aggregate macOS makes for this test process once its microphone is opened, not started; nil when none showed in 5 s.
-private enum OwnAggregate {
-    nonisolated(unsafe) static let engine = AVAudioEngine()
-    static let prefix = "CADefaultDeviceAggregate-\(getpid())-"
-    static let hasMicrophone = AudioObjectID.usedMicrophone != nil
-    static let isBuildMachine = ProcessInfo.processInfo.environment["CI"] != nil
-
-    static let id: String? = {
-        guard hasMicrophone else { return nil }
-        _ = engine.inputNode.outputFormat(forBus: 0)
-        for _ in 0..<50 {
-            let found = AVCaptureDevice.DiscoverySession(deviceTypes: [.microphone, .external], mediaType: .audio, position: .unspecified)
-                .devices.first { $0.uniqueID.hasPrefix(prefix) }
-            if let found { return found.uniqueID }
-            Thread.sleep(forTimeInterval: 0.1)
-        }
-        return nil
-    }()
-}
-#endif

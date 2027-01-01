@@ -1,8 +1,9 @@
-// The rules for the tests themselves: a test drives time, so a slow Mac cannot turn it red. docs/native-conventions.md
-// explains each.
+// The rules for the tests themselves: a test drives time, so a slow Mac cannot turn it red, and never opens the
+// microphone, so it asks the person at the Mac nothing. docs/native-conventions.md explains each.
 
 export const RULES = {
   'test-fixed-wait': 'A test drives time, or waits for something to happen with `settle`; it never sleeps a fixed time',
+  'test-no-mic': 'A test never opens the real microphone nor asks for it: macOS would ask the person at the Mac. Feed it sound or a list',
 };
 
 const TESTS = 'packages/PumaKit/Tests';
@@ -15,8 +16,6 @@ const TESTS = 'packages/PumaKit/Tests';
 export const WAITS = [
   { path: `${TESTS}/PumaUITests/PointerBench.swift`, why: 'a bench: it paces the pointer as a person moves it, and measures' },
   { path: `${TESTS}/PumaUITests/ButtonTests.swift`, in: 'Stage.draw', why: 'lets AppKit lay out the windows; it shows nothing by itself' },
-  { path: `${TESTS}/PumaAdaptersTests/AdapterTests.swift`, in: 'OwnAggregate.id',
-    why: 'waits up to 5 s for the device macOS makes, in a test trait that cannot await; it proves the device is there, not that it is not' },
   ...[
     ['PumaUITests/ConnectTests.swift', 'ConnectTests.disconnectOrOffAndNothingIsSentAnyMore'],
     ['PumaUITests/ConnectTests.swift', 'ConnectTests.anOldLookThatEndsAfterAReconnectChangesNothing'],
@@ -29,6 +28,25 @@ export const WAITS = [
 const SLEEP = /\b(?:Task\.sleep|Thread\.sleep|usleep)\s*\(/;
 const MODIFIER = String.raw`(?:private|fileprivate|public|internal|static|final|nonisolated(?:\(unsafe\))?|mutating|override)\s+`;
 const DECLARATION = new RegExp(String.raw`^(\s*)(?:${MODIFIER})*(?:func|var|let|enum|struct|class|actor|extension)\s+(\w+)`);
+
+/** A line of Swift with the words of its strings left out, but not the code interpolated in them: of `"at \(a.b())"` it keeps `a.b()`. */
+export function codeOf(line) {
+  let out = '', inString = false, depth = 0;
+  for (let at = 0; at < line.length; at += 1) {
+    const char = line[at];
+    if (inString && depth === 0) {
+      if (char === '\\' && line[at + 1] === '(') { depth = 1; at += 1; }
+      else if (char === '\\') at += 1;
+      else if (char === '"') { inString = false; out += char; }
+      continue;
+    }
+    if (char === '"' && depth === 0) inString = true;
+    else if (inString && char === '(') depth += 1;
+    else if (inString && char === ')') depth -= 1;
+    out += char;
+  }
+  return out;
+}
 
 /** The line without its attributes, however deep their parentheses: `@Test(.timeLimit(.minutes(1))) func a()` is `func a()`. */
 function withoutAttributes(line) {
@@ -66,7 +84,7 @@ export function fixedWaits(files, waits = WAITS) {
   for (const { path, source } of files) {
     const lines = source.split('\n');
     lines.forEach((text, index) => {
-      if (text.trim().startsWith('//') || !SLEEP.test(text.replace(/"(?:[^"\\]|\\.)*"/g, '""'))) return;
+      if (text.trim().startsWith('//') || !SLEEP.test(codeOf(text))) return;
       const name = enclosing(lines, index), wait = waits.find((entry) => entry.path === path && (!entry.in || entry.in === name));
       if (wait) used.add(wait);
       else findings.push({ path, line: index + 1, rule: 'test-fixed-wait', message: `${RULES['test-fixed-wait']}: ${name || 'at the top'}` });
@@ -76,4 +94,21 @@ export function fixedWaits(files, waits = WAITS) {
     findings.push({ path: wait.path, line: 1, rule: 'test-fixed-wait', message: `nothing waits in ${wait.in ?? 'this file'} any more: take it out of WAITS in tools/native/lint-tests.mjs` });
   }
   return findings;
+}
+
+/** What opens the real microphone, or asks for it: the system's ways, and the app's own `Microphone` and the room's source. */
+const MICROPHONE = new RegExp([
+  String.raw`\.inputNode\b`, String.raw`\brequestRecordPermission\b`, String.raw`\brequestAccess\s*\(\s*for:\s*\.audio\b`,
+  String.raw`\bAVCaptureDevice\.requestAccess\b`, String.raw`\.playAndRecord\b`, String.raw`\bsetCategory\s*\(\s*\.record\b`,
+  String.raw`\bAVAudioRecorder\b`, String.raw`\bAVCaptureDeviceInput\b`, String.raw`\bMicrophone\s*\(`,
+  String.raw`\.source\s*\(\s*for:\s*\.room\b.*\.start\s*\(`,
+].join('|'));
+
+/** Tests that open the real microphone or ask for it. No list and no waiver: a test feeds sound or a list of devices. */
+export function microphoneUse(files) {
+  return files.flatMap(({ path, source }) => source.split('\n').flatMap((text, index) => {
+    const code = text.trim().startsWith('//') ? '' : codeOf(text);
+    const found = code.match(MICROPHONE)?.[0];
+    return found ? [{ path, line: index + 1, rule: 'test-no-mic', message: `${RULES['test-no-mic']}: ${found}` }] : [];
+  }));
 }
