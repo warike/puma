@@ -7,7 +7,7 @@ export const RULES = {
 };
 
 const UI = 'packages/PumaKit/Sources/PumaUI/';
-const MODELS = `${UI}App/Models/`;
+const MODELS = `${UI}App/Models/`, PREFERENCES = `${MODELS}Preferences.swift`;
 
 /**
  * The machines older than the rule, each named by its model and the fields the rule finds there, to be made one enum in
@@ -69,24 +69,26 @@ const onlyCall = (body) => {
 /**
  * The settings, in `Preferences` only, the one owner of the person's choices: stored values kept in its `UserDefaults`
  * at every change. The `didSet` is one call and nothing else, which hands the value to `store.set`, or to a function of
- * the type whose one statement hands its own parameter to `store.set`. A setting is read back at the next start and
+ * the type whose one statement hands one of its parameters to `store.set`, in that parameter's place. A setting is read back at the next start and
  * describes no step of a flow.
  */
-function settingsOf({ all, stored, functions }, typeName) {
+function settingsOf({ all, stored, functions }, isPreferences) {
   const stores = new Set(all.filter(({ type }) => type?.text === 'UserDefaults').map(({ name }) => name));
-  if (typeName !== 'Preferences' || stores.size === 0) return new Set();
+  if (!isPreferences || stores.size === 0) return new Set();
   const writes = (call, value) => callee(call).name === 'set' && stores.has(receiverOf(call)) && value(argumentsIn(call)[0]);
-  const keepers = new Set(functions.filter((fn) => {
+  /** Each keeping function's name, with the place of the parameter it keeps. */
+  const keepers = new Map(functions.flatMap((fn) => {
     const call = onlyCall(fn.childForFieldName('body')), parameters = fn.namedChildren.filter((child) => child.type === 'parameter')
       .map((parameter) => parameter.childForFieldName('name')?.text);
-    return call && writes(call, (value) => value?.type === 'simple_identifier' && parameters.includes(value.text));
-  }).map((fn) => fn.childForFieldName('name')?.text));
+    const kept = call ? parameters.findIndex((parameter) => writes(call, (value) => value?.type === 'simple_identifier' && value.text === parameter)) : -1;
+    return kept < 0 ? [] : [[fn.childForFieldName('name')?.text, kept]];
+  }));
   const mentions = (node, name) => node != null && [...descendants(node)].some((child) => child.type === 'simple_identifier' && child.text === name);
   return new Set(stored.filter(({ name, didSet }) => {
     const call = didSet && onlyCall(didSet);
     if (!call) return false;
     const isKeeper = keepers.has(callee(call).name) && [null, 'self'].includes(callee(call).receiver?.text ?? null);
-    return (isKeeper && mentions(argumentsIn(call)[0], name)) || writes(call, (value) => mentions(value, name));
+    return (isKeeper && mentions(argumentsIn(call)[keepers.get(callee(call).name)], name)) || writes(call, (value) => mentions(value, name));
   }).map(({ name }) => name));
 }
 
@@ -103,8 +105,9 @@ function setBy(fn) {
 }
 
 /** The fields of one type that make an implicit machine, in the order they are declared; empty when there is none. */
-function machineOf(type) {
-  const members = membersOf(type), settings = settingsOf(members, type.childForFieldName('name')?.text);
+function machineOf(type, path) {
+  const isPreferences = path === PREFERENCES && type.parent?.type === 'source_file' && type.childForFieldName('name')?.text === 'Preferences';
+  const members = membersOf(type), settings = settingsOf(members, isPreferences);
   const state = members.stored.filter(({ name }) => !settings.has(name));
   const bools = state.filter(isBool), optionals = state.filter(isOptional), found = new Set();
   if (bools.length >= 2) for (const { name } of bools) found.add(name);
@@ -132,7 +135,7 @@ export async function stateBools(files, debt = DEBT) {
   const parse = await parser(), findings = [], used = new Set();
   for (const { path, source } of files.filter(({ path, source }) => path.startsWith(MODELS) || (path.startsWith(UI) && source.includes('@Observable')))) {
     for (const type of readTypes(parse.parse(source), path)) {
-      const name = type.childForFieldName('name')?.text, { fields, line } = machineOf(type);
+      const name = type.childForFieldName('name')?.text, { fields, line } = machineOf(type, path);
       if (fields.length === 0) continue;
       const entry = debt.find((known) => known.path === path && known.type === name && same(known.fields, fields));
       if (entry) used.add(entry);

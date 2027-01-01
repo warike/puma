@@ -308,6 +308,7 @@ test('the conventions name every rule and every layer', () => {
 
 const MODELS = `${KIT}/PumaUI/App/Models/TalkModel.swift`;
 const model = (body, head = '@MainActor @Observable final class TalkModel') => `${head} {\n${body}\n}`;
+const PREFERENCES = `${KIT}/PumaUI/App/Models/Preferences.swift`;
 const machines = async (source, path = MODELS, debt = []) => (await state.stateBools([{ path, source }], debt))
   .map(({ rule, line, message }) => `${rule}:${line} ${message.split(': ').at(-1)}`);
 
@@ -323,16 +324,20 @@ test('a Bool derived from an enum, a constant, a static and a setting kept in th
   assert.deepEqual(await machines(model(derived)), []);
   assert.deepEqual(await machines(model('    let isMac = true\n    static var isTesting = false\n    var isBusy = false')), []);
   const settings = '    private let store: UserDefaults\n    var liveText: Bool { didSet { keep(liveText, .liveText) } }\n    var hearsMac: Bool { didSet { keep(hearsMac, .hearsMac) } }\n    private func keep(_ value: Any?, _ key: Key) { store.set(value, forKey: key.rawValue) }';
-  assert.deepEqual(await machines(model(settings, 'final class Preferences')), [], 'each is the person\'s own choice, kept as it changes');
+  assert.deepEqual(await machines(model(settings, 'final class Preferences'), PREFERENCES), [], 'each is the person\'s own choice, kept as it changes');
   const unkept = '    var liveText: Bool { didSet { keep(liveText, .liveText) } }\n    var hearsMac: Bool { didSet { keep(hearsMac, .hearsMac) } }';
-  assert.deepEqual(await machines(model(unkept, 'final class Preferences')), ['state-bools:2 liveText, hearsMac'], 'no store, no setting');
+  assert.deepEqual(await machines(model(unkept, 'final class Preferences'), PREFERENCES), ['state-bools:2 liveText, hearsMac'], 'no store, no setting');
   assert.deepEqual(await machines(model(settings, 'final class TalkModel')), ['state-bools:3 liveText, hearsMac'], 'Preferences owns the settings; a flow kept in the store is a flow');
   const more = '    private let store: UserDefaults\n    var isBusy = false { didSet { store.set(isBusy, forKey: "b"); start() } }\n    var hasAnswer: Bool { didSet { self.store.set(hasAnswer, forKey: "a") } }\n    var wasAsked = false';
-  assert.deepEqual(await machines(model(more, 'final class Preferences')), ['state-bools:3 isBusy, wasAsked'], 'a didSet that also starts work keeps no setting');
+  assert.deepEqual(await machines(model(more, 'final class Preferences'), PREFERENCES), ['state-bools:3 isBusy, wasAsked'], 'a didSet that also starts work keeps no setting');
   const other = '    private let store: UserDefaults\n    var isBusy = false { didSet { note(isBusy) } }\n    var hasAnswer = false\n    private func note(_ value: Any?) { store.set(0, forKey: "n") }';
-  assert.deepEqual(await machines(model(other, 'final class Preferences')), ['state-bools:3 isBusy, hasAnswer'], 'a function that keeps something else keeps no setting');
+  assert.deepEqual(await machines(model(other, 'final class Preferences'), PREFERENCES), ['state-bools:3 isBusy, hasAnswer'], 'a function that keeps something else keeps no setting');
+  assert.deepEqual(await machines(model(settings, '@Observable final class Preferences'), COMPONENT), ['state-bools:3 liveText, hearsMac'], 'another Preferences is no owner');
+  assert.deepEqual(await machines(model(`    final class Preferences {\n${settings}\n    }`, 'enum Outer'), PREFERENCES), ['state-bools:4 liveText, hearsMac'], 'nor one inside another type');
+  const second = '    private let store: UserDefaults\n    var isBusy = false { didSet { keep(isBusy, true) } }\n    var hasAnswer = false\n    private func keep(_ value: Bool, _ other: Bool) { store.set(other, forKey: "k") }';
+  assert.deepEqual(await machines(model(second, 'final class Preferences'), PREFERENCES), ['state-bools:3 isBusy, hasAnswer'], 'the value goes where the function keeps');
   const told = '    private let store: UserDefaults\n    var isBusy = false { didSet { log(isBusy) } }\n    var hasAnswer = false\n    private func keep(_ value: Any?, _ key: Key) { store.set(value, forKey: key.rawValue) }';
-  assert.deepEqual(await machines(model(told, 'final class Preferences')), ['state-bools:3 isBusy, hasAnswer'], 'a didSet that does not keep the value is no setting');
+  assert.deepEqual(await machines(model(told, 'final class Preferences'), PREFERENCES), ['state-bools:3 isBusy, hasAnswer'], 'a didSet that does not keep the value is no setting');
 });
 
 test('a Bool and an optional that one function moves together are one machine', async () => {
@@ -343,7 +348,7 @@ test('a Bool and an optional that one function moves together are one machine', 
   const handle = '    private(set) var isSaved = false\n    private var hiding: Task<Void, Never>?\n    func save() {\n        isSaved = true\n        hiding = later(.seconds(2)) { self.isSaved = false }\n    }';
   assert.deepEqual(await machines(model(handle)), [], 'a running task is the handle that cancels work, not a step of the flow');
   const kept = '    private let store: UserDefaults\n    var microphone: String? { didSet { keep(microphone, .microphone) } }\n    var hasChosen = false\n    func choose(_ id: String) { microphone = id; hasChosen = true }\n    private func keep(_ value: Any?, _ key: Key) { store.set(value, forKey: key.rawValue) }';
-  assert.deepEqual(await machines(model(kept, 'final class Preferences')), [], 'an optional setting is a setting');
+  assert.deepEqual(await machines(model(kept, 'final class Preferences'), PREFERENCES), [], 'an optional setting is a setting');
 });
 
 test('the models, and an @Observable class anywhere in PumaUI, are read; other types are not', async () => {
