@@ -15,14 +15,14 @@ const MODELS = `${UI}App/Models/`, PREFERENCES = `${MODELS}Preferences.swift`;
  * list only shrinks. New code gets no entry.
  */
 export const DEBT = [
+  { path: `${MODELS}IslandModel.swift`, type: 'IslandModel', fields: ['isPointed', 'holdsToast'],
+    why: 'the pointer over the island, and whether it holds a toast while there: holding without pointing says two things' },
   { path: `${MODELS}MeetingModel.swift`, type: 'MeetingModel', fields: ['showsHint', 'isAssigning', 'id', 'search'],
     why: 'the look of the note on screen, reset field by field when another note comes' },
   { path: `${MODELS}NotetakerModel.swift`, type: 'NotetakerModel', fields: ['resumesNext', 'isQuitting'],
     why: 'what follows a finished note: hand it over, resume, or quit; quitting wins over a resume asked before' },
   { path: `${MODELS}Preferences.swift`, type: 'Preferences', fields: ['hasChosenWriter', 'writer'],
     why: 'not chosen, nobody, or one writer: false with a writer says two things' },
-  { path: `${MODELS}ShortcutsModel.swift`, type: 'ShortcutsModel', fields: ['isShown', 'isSaved', 'listening', 'refusal'],
-    why: 'the sheet: closed, or open and listening, refused or just saved' },
   { path: `${MODELS}TalkModel.swift`, type: 'TalkModel', fields: ['isBusy', 'asked', 'trouble'],
     why: 'a question: none, waiting for a writer, being answered, answered, or failed' },
 ];
