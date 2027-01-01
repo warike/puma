@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// What a group of things stands on.
-public enum Surface {
+public enum Surface: Equatable {
     case page, side, preview, card, quiet, warm
     /// The one card that stands out on a page, in green.
     case green
@@ -11,6 +11,8 @@ public enum Surface {
     case pointedBar, typedBar
     /// A text that is still being written.
     case draft
+    /// The system's own glass, for what floats over a page on the iPhone and the iPad. The one place glass is drawn.
+    case glass(GlassTint)
 
     var fill: Color {
         switch self {
@@ -23,6 +25,7 @@ public enum Surface {
         case .card, .floating, .bar, .pointedBar, .typedBar, .sheet: Palette.card
         case .list: Palette.raised
         case .draft: .clear
+        case .glass(let tint): tint.solid
         }
     }
 
@@ -34,6 +37,7 @@ public enum Surface {
         case .typedBar: Palette.focus
         case .draft: Palette.dashed
         case .side, .preview, .quiet, .warm, .green, .sheet: .clear
+        case .glass(let tint): tint.line
         }
     }
 
@@ -54,11 +58,24 @@ public enum Surface {
 
 extension View {
     /// The fill, the line inside its edge, and the shadow of a surface.
-    public func surface(_ surface: Surface, radius: CGFloat = Metrics.cardRadius) -> some View {
-        edgeShape(RoundedRectangle(cornerRadius: radius)).background(surface.fill, in: .rect(cornerRadius: radius))
-            .clipShape(.rect(cornerRadius: surface == .page || surface == .sheet ? radius : 0))
-            .overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(surface.line, style: surface.stroke))
-            .castShadow(surface.shadow)
+    @ViewBuilder public func surface(_ surface: Surface, radius: CGFloat = Metrics.cardRadius) -> some View {
+        if case .glass = surface {
+            self.surface(surface, in: RoundedRectangle(cornerRadius: radius))
+        } else {
+            edgeShape(RoundedRectangle(cornerRadius: radius)).background(surface.fill, in: .rect(cornerRadius: radius))
+                .clipShape(.rect(cornerRadius: surface == .page || surface == .sheet ? radius : 0))
+                .overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(surface.line, style: surface.stroke))
+                .castShadow(surface.shadow)
+        }
+    }
+
+    /// A surface in a shape of its own: a circle, a capsule, a keyboard's top corners.
+    @ViewBuilder public func surface(_ surface: Surface, in shape: some InsettableShape) -> some View {
+        if case .glass(let tint) = surface {
+            modifier(GlassGround(tint: tint, shape: shape))
+        } else {
+            edgeShape(shape).background(surface.fill, in: shape).overlay(shape.strokeBorder(surface.line, style: surface.stroke)).castShadow(surface.shadow)
+        }
     }
 
     /// A whole pane in one colour, without corners.
@@ -66,6 +83,28 @@ extension View {
 
     func castShadow(_ shadow: Shadow) -> some View {
         self.shadow(color: Palette.scrim.opacity(shadow.opacity), radius: shadow.radius, y: shadow.drop)
+    }
+}
+
+/// The system's glass, the only `glassEffect` in the app. With Reduce Transparency on it is a solid ground with its line;
+/// a control's glass answers a touch only while motion is welcome.
+private struct GlassGround<Outline: InsettableShape>: ViewModifier {
+    let tint: GlassTint
+    let shape: Outline
+    @Environment(\.accessibilityReduceTransparency) private var isSolid
+    @Environment(\.accessibilityReduceMotion) private var isStill
+
+    private var glass: Glass {
+        let glass = tint.tint.map { Glass.regular.tint($0) } ?? .regular
+        return glass.interactive(tint.isLive && !isStill)
+    }
+
+    func body(content: Content) -> some View {
+        if isSolid {
+            content.edgeShape(shape).background(tint.solid, in: shape).overlay(shape.strokeBorder(tint.line, lineWidth: Metrics.hairline))
+        } else {
+            content.edgeShape(shape).glassEffect(glass, in: shape)
+        }
     }
 }
 
