@@ -96,6 +96,21 @@ import Testing
         #expect(board.string(forType: .string) == "What was copied before")
     }
 
+    /// Something copied while the paste waits for the keys is not pasted, and stays on the clipboard.
+    @Test func whatIsCopiedWhileThePasteWaitsIsNotPasted() async {
+        let board = NSPasteboard(name: .init("puma-test-\(UUID().uuidString)")), keys = HeldKeys(.maskCommand)
+        defer { board.releaseGlobally() }
+        let typer = CursorTyper(board: board, canType: { true }, keys: keys.keys)
+        defer { withExtendedLifetime(typer) {} }
+        #expect(typer.type("Hello there"))
+        board.clearContents()
+        board.setString("Copied meanwhile", forType: .string)
+        keys.held = []
+        try? await Task.sleep(for: .seconds(1))
+        #expect(keys.posted.isEmpty)
+        #expect(board.string(forType: .string) == "Copied meanwhile")
+    }
+
     private func settle(_ isDone: () -> Bool) async -> Bool {
         for _ in 0..<60 where !isDone() { try? await Task.sleep(for: .seconds(0.05)) }
         return isDone()

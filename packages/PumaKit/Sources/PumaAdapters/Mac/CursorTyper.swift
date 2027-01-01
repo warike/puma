@@ -45,6 +45,8 @@ public final class CursorTyper: TextTyper {
         // Right after another paste the clipboard still holds that text: keep the one from before it.
         let old = loan.flatMap { $0.count == board.changeCount ? $0.old : nil } ?? contents()
         loan = nil
+        // A paste still waiting for the keys gives way: the clipboard holds the newer text now, and the loan carries the old one.
+        giving?.cancel()
         let isPasting = canType()
         // Not offered to the person's other devices, and clipboard managers leave alone what is only passing through.
         board.prepareForNewContents(with: .currentHostOnly)
@@ -52,11 +54,10 @@ public final class CursorTyper: TextTyper {
         guard isPasting else { return false }
         board.setData(Data(), forType: Self.passing)
         loan = Loan(count: board.changeCount, old: old)
-        // A paste still waiting for the keys gives way: the clipboard holds the newer text now, and the loan carries the old one.
-        giving?.cancel()
         giving = Task { [weak self] in
             await self?.waitForHandsOff()
-            guard !Task.isCancelled else { return }
+            // Copied something else meanwhile: that is not pasted, and it stays.
+            guard !Task.isCancelled, self?.board.changeCount == self?.loan?.count else { return }
             self?.pressPaste()
             try? await Task.sleep(for: .seconds(0.7))
             guard !Task.isCancelled else { return }
