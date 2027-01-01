@@ -22,9 +22,13 @@ private struct ToastFloor: PreferenceKey {
     }
 }
 
-/// How tall the toasts of the window stand now: a sheet makes that much room for them.
+/// How tall the toasts of the window stand now: a sheet makes that much room for them. Where they stand on the page, in
+/// the window, and nothing while they stand in a sheet: what is under them there gives way.
 @MainActor @Observable final class ToastRoom {
-    var height: CGFloat = 0
+    var frame: CGRect = .zero
+    var height: CGFloat { frame.height }
+    var isInSheet = false
+    var onPage: CGRect { isInSheet ? .zero : frame }
 }
 
 /// Puts the toasts in the bottom right corner of the window, as far from its edges as from what they stand above.
@@ -37,9 +41,10 @@ private struct ToastLayer<Stack: View>: ViewModifier {
         content
             .environment(room)
             .overlayPreferenceValue(ToastFloor.self, alignment: .bottomTrailing) { corner in
-                toasts.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { room.height = $0 }
-                    .padding(.trailing, corner?.trailing.map { max(window.width - $0, 0) } ?? Space.xl)
-                    .padding(.bottom, corner.map { max(window.height - $0.bottom, 0) } ?? Space.xl)
+                toasts.onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { room.frame = $0 }
+                .onChange(of: corner?.isSlot == true, initial: true) { room.isInSheet = $1 }
+                .padding(.trailing, corner?.trailing.map { max(window.width - $0, 0) } ?? Space.xl)
+                .padding(.bottom, corner.map { max(window.height - $0.bottom, 0) } ?? Space.xl)
             }
             .onGeometryChange(for: CGSize.self) { $0.size } action: { window = $0 }
     }
@@ -72,7 +77,38 @@ public struct ToastSlot: View {
     }
 }
 
+/// A part of a page the toasts may stand over: while they show, its foot moves up above them, as far as they stand from
+/// the edge of the window, so they cover none of its buttons however small the window is.
+/// One part gives way: a part inside it, like the scroll of a note's summary, is above the toasts already.
+private struct GivesWayToToasts: ViewModifier {
+    @Environment(ToastRoom.self) private var room: ToastRoom?
+    @Environment(\.isInsideGivingWay) private var isInside
+    @State private var frame: CGRect = .zero
+
+    private var overlap: CGFloat {
+        guard !isInside, let toasts = room?.onPage, !toasts.isEmpty, toasts.minX < frame.maxX, toasts.maxX > frame.minX, toasts.maxY > frame.minY else { return 0 }
+        return min(max(frame.maxY - toasts.minY + Space.xl, 0), frame.height)
+    }
+
+    func body(content: Content) -> some View {
+        content.environment(\.isInsideGivingWay, true).padding(.bottom, overlap).onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
+    }
+}
+
+// A key by hand, not `@Entry`: its macro comes with Xcode only.
+private struct IsInsideGivingWay: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    fileprivate var isInsideGivingWay: Bool {
+        get { self[IsInsideGivingWay.self] }
+        set { self[IsInsideGivingWay.self] = newValue }
+    }
+}
+
 extension View {
+    /// On a part of a page the toasts may stand over: its foot moves up above them.
+    func givesWayToToasts() -> some View { modifier(GivesWayToToasts()) }
+
     /// On the whole page of a window: `toasts` stand in its bottom right corner.
     public func toastLayer(@ViewBuilder _ toasts: () -> some View) -> some View { modifier(ToastLayer(toasts: toasts())) }
 

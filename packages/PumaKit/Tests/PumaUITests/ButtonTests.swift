@@ -59,7 +59,8 @@ import Testing
     }
 
     /// A toast never covers a button: in every place with a window, one with a button stands in the corner of the window
-    /// in front, above the bar to ask anything where the page has one.
+    /// in front, above the bar to ask anything where the page has one. The window is as large as it opens on a large
+    /// screen, and as small as Puma lets it be; not as the screen of the Mac that runs the tests makes it.
     @Test(arguments: Place.allCases) func aToastCoversNoButton(in place: Place) async {
         let stage = await Stage(place)
         defer { stage.leave() }
@@ -67,12 +68,13 @@ import Testing
         stage.app.windows.didBecomeKey(window)
         // Two behind it, which peek out above it.
         for toast in [Toast.copied, .noSpeech, .deafToCall {}] { stage.app.toasts.show(toast) }
-        await stage.redraw()
-        let (front, buttons) = stage.underToast(in: window)
-        #expect(front != nil, "\(place.rawValue): no toast in the \(window) window; its buttons: \(buttons.map(\.0))")
-        guard let front else { return }
-        let toast = front.insetBy(dx: 0, dy: -Metrics.toastPeek).offsetBy(dx: 0, dy: Metrics.toastPeek)
-        for (name, frame) in buttons where frame.intersects(toast) { Issue.record("\(place.rawValue): the toast covers \(name)") }
+        let sizes = window == .library ? [Metrics.library, Metrics.libraryMinimum] : [Metrics.meeting, Metrics.meetingMinimum]
+        for size in sizes {
+            await stage.resize(window, to: size)
+            let (toast, covered, buttons) = await stage.underToast(in: window)
+            #expect(toast != nil, "\(place.rawValue): no toast in the \(window) window of \(size); its buttons: \(buttons)")
+            for name in covered { Issue.record("\(place.rawValue), \(size): the toast covers \(name)") }
+        }
     }
 
     /// Write it again is there only while someone may write.
@@ -420,6 +422,12 @@ struct Button: Hashable {
         return nodes()[button].flatMap { $0.responds(to: frame) ? ($0.value(forKey: "accessibilityFrame") as? NSValue)?.rectValue : nil }
     }
 
+    /// A window of this size, whatever the screen: its page as large as `size`.
+    func resize(_ window: WindowsModel.Window, to size: CGSize) async {
+        shell.window(window)?.setContentSize(size)
+        await draw()
+    }
+
     /// What VoiceOver says a button holds: the choice of a dropdown.
     func value(of button: Button) -> String? { nodes()[button].flatMap { Self.read($0, "accessibilityValue") as? String } }
 
@@ -495,14 +503,30 @@ struct Button: Hashable {
 
     func leave() { for window in windows { window.orderOut(nil) } }
 
-    func redraw() async { await draw() }
-
     /// The window the person was in, of those that show.
     var frontWindow: WindowsModel.Window? { bench.app.windows.front }
 
-    /// Where the toast stands in a window, and the buttons of the window outside it that take a click: those of a sheet,
+    /// Where the toasts stand in a window, with those behind that peek out, the buttons they cover, and all those that take
+    /// a click. The page makes room for them a layout or two after they come: that is waited for, the limit only to fail by.
+    func underToast(in window: WindowsModel.Window) async -> (toast: CGRect?, covered: [String], buttons: [String]) {
+        func look() -> (toast: CGRect?, covered: [String], buttons: [String]) {
+            let (toast, buttons) = buttonsAndToast(in: window)
+            return (toast, toast.map { toast in buttons.filter { $0.1.intersects(toast) }.map(\.0) } ?? [], buttons.map(\.0))
+        }
+        // Where it comes to rest: it rises into its place, so a read counts once the next one finds it where it was.
+        var found = look()
+        _ = await bench.settle(within: .seconds(2)) {
+            for window in windows { window.contentView?.layoutSubtreeIfNeeded() }
+            let before = found
+            found = look()
+            return found.toast != nil && found.toast == before.toast && found.covered.isEmpty
+        }
+        return found
+    }
+
+    /// Where the toasts stand in a window, and the buttons of the window outside them that take a click: those of a sheet,
     /// where one shows, as far as they show in the scroll views they are in. On the screen, up is more.
-    func underToast(in window: WindowsModel.Window) -> (toast: CGRect?, buttons: [(String, CGRect)]) {
+    private func buttonsAndToast(in window: WindowsModel.Window) -> (toast: CGRect?, buttons: [(String, CGRect)]) {
         var toast: CGRect?, buttons: [(name: String, frame: CGRect, isInSheet: Bool)] = []
         func frame(_ node: NSObject) -> CGRect? {
             node.responds(to: NSSelectorFromString("accessibilityFrame")) ? (node.value(forKey: "accessibilityFrame") as? NSValue)?.rectValue : nil

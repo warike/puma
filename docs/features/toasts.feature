@@ -15,7 +15,8 @@ Feature: Toasts
     Then it stands above the bar, as far from it as from the edge of the window, and covers none of its buttons
     And above an answer that stands over the bar
     And a sheet with buttons at its foot, as Shortcuts and the naming of speakers, makes room for it above them
-    And on no page does a toast cover a button that takes a click
+    And on no page does a toast cover a button that takes a click, in the largest window and the smallest
+    And where the page has no free corner for it, what the page shows moves up above it while it stands
 
   Scenario: With another app in front
     Given the person types in another app
