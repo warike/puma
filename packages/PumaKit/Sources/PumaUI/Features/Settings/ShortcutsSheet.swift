@@ -20,6 +20,7 @@ struct ShortcutsSheet: View {
                 VStack(spacing: 0) { ForEach(ShortcutAction.allCases) { row($0) } }
                     .padding(.horizontal, Space.l).padding(.vertical, Space.xs).surface(.side).padding(.horizontal, Space.xxl)
             }
+            ToastSlot()
             Hairline()
             SpreadRow(spacing: Space.s) {
                 Button("Reset to default") { keyboard.reset() }.buttonStyle(.filled(height: Metrics.largeControl))
@@ -29,7 +30,6 @@ struct ShortcutsSheet: View {
             .padding(.horizontal, Space.xxl).padding(.vertical, Space.l)
         }
         .frame(width: Metrics.shortcutsSheet.width, height: Metrics.shortcutsSheet.height).surface(.sheet, radius: Metrics.cardRadius)
-        .overlay(alignment: .bottom) { if keyboard.isSaved { DoneNote("Shortcut saved").padding(.bottom, Metrics.bar + Space.xxl).arrives(.rise) } }
         // Settings closed under it: it closes too, and stops listening, so Settings opens without it.
         .onDisappear { keyboard.isShown = false }
     }

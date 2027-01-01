@@ -14,8 +14,9 @@ import PumaCore
         /// The key that finishes a dictation.
         case hint(key: String)
         case words(String)
-        case notice(String)
         case card(Card)
+        /// The newest toast, while no window of Puma is in front: one card where the offers appear.
+        case toast(Toast)
     }
 
     public enum Card: Equatable, Sendable {
@@ -45,8 +46,6 @@ import PumaCore
         case keep(UUID)
         /// It sounded like this language, which is not one of the chosen.
         case add(language: String)
-        /// Puma may not paste: the text is on the clipboard. Turn pasting on?
-        case paste
     }
 
     public static let secondsToResume = 7.0
@@ -58,7 +57,10 @@ import PumaCore
 
     /// Moves the pill by what the pointer moved. The shell knows how.
     @ObservationIgnored var onDrag: (_ by: CGSize, _ isDropped: Bool) -> Void = { _, _ in }
-    public private(set) var isPointed = false
+    /// Where the pointer is: away, or on the pill, holding the time of the toast it found there.
+    public enum Pointer: Equatable { case away, on(holdsToast: Bool) }
+    public private(set) var pointer = Pointer.away
+    public var isPointed: Bool { pointer != .away }
     /// The icon of the open row that the pointer is on, or was on last.
     public private(set) var pointed = 0
     public private(set) var card: Card?
@@ -69,24 +71,28 @@ import PumaCore
 
     private let recorder: Recorder
     private let meeting: MeetingModel
-    private let notices: Notices
+    private let toasts: Toasts
     private let windows: WindowsModel
     private let preferences: Preferences
     private let keyboard: ShortcutsModel
 
-    init(recorder: Recorder, meeting: MeetingModel, notices: Notices, windows: WindowsModel, preferences: Preferences, keyboard: ShortcutsModel) {
+    init(recorder: Recorder, meeting: MeetingModel, toasts: Toasts, windows: WindowsModel, preferences: Preferences, keyboard: ShortcutsModel) {
         self.recorder = recorder
         self.meeting = meeting
-        self.notices = notices
+        self.toasts = toasts
         self.windows = windows
         self.preferences = preferences
         self.keyboard = keyboard
     }
 
+    /// In a window in front it stands in its corner; else here. An offer or a question stands over it.
+    private var toast: Toast? { windows.isFront ? nil : toasts.front }
+
+    /// A card or a toast stands in the place of the pill at rest; while it records, the pill stays and a toast stands with it.
     public var wings: Wings {
-        if card != nil, notices.text == nil { return .none }
+        if card != nil || (toast != nil && recorder.mode == .idle) { return .none }
         switch recorder.mode {
-        case .idle: return isPointed || notices.text != nil ? .none : .rest
+        case .idle: return isPointed ? .none : .rest
         case .dictating: return .dictating
         case .noting: return .noting
         case .finishing: return .working
@@ -94,8 +100,8 @@ import PumaCore
     }
 
     public var panel: Panel {
-        if let text = notices.text { return .notice(text) }
         if let card { return .card(card) }
+        if let toast { return .toast(toast) }
         switch recorder.mode {
         case .idle: return isPointed ? .choices : .none
         // The moving bars already say it listens: words only once there are some.
@@ -123,20 +129,24 @@ import PumaCore
         leaving?.cancel()
         guard isInside != isPointed else { return }
         guard !isInside else {
-            isPointed = true
+            // The pointer on the pill holds the time of its toast; only its leaving lets it go.
+            pointer = .on(holdsToast: toast != nil)
             expiring?.cancel()
+            if pointer == .on(holdsToast: true) { toasts.hold(true) }
             return
         }
         leaving = later(.seconds(Self.secondsToLeave)) { [weak self] in
-            self?.isPointed = false
-            self?.expire()
+            guard let self else { return }
+            let held = pointer == .on(holdsToast: true)
+            pointer = .away
+            expire()
+            if held { toasts.hold(false) }
         }
     }
 
     // MARK: Cards
 
     public func show(_ card: Card) {
-        notices.clear()
         self.card = card
         expire()
     }
@@ -167,7 +177,6 @@ extension IslandModel.Question {
     public var words: (title: String, about: String, no: String, yes: String, tip: String?) {
         switch self {
         case .keep: ("Started by mistake?", "Only a few words were captured.", "Discard", "Keep", nil)
-        case .paste: ("Puma can't paste yet", "Your words are on the clipboard.", "Not now", "Turn on", "Opens Accessibility in System Settings")
         case .add(let code):
             ("Speaking \(Language.name(of: code))?", "Add it, so it is always written down right.", "Not now", "Add \(Language.name(of: code))", nil)
         }

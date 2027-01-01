@@ -28,21 +28,20 @@ import PumaCore
     /// The field that waits for a key.
     public private(set) var listening: Slot?
     public private(set) var refusal: Refusal?
-    /// A key was saved a moment ago.
-    public private(set) var isSaved = false
     /// What can be live, as last asked.
     public private(set) var mac: ShortcutMap.Mac
 
     /// Before a field listens: a dictation that runs finishes, so none is left without its keys.
     @ObservationIgnored var beforeListening: @MainActor () -> Void = {}
     @ObservationIgnored private var actions: ShortcutActions?
-    @ObservationIgnored private var hiding: Task<Void, Never>?
     private let preferences: Preferences
     private let keys: any ShortcutKeys
+    private let toasts: Toasts
 
-    init(preferences: Preferences, keys: any ShortcutKeys) {
+    init(preferences: Preferences, keys: any ShortcutKeys, toasts: Toasts) {
         self.preferences = preferences
         self.keys = keys
+        self.toasts = toasts
         mac = keys.mac
     }
 
@@ -71,7 +70,6 @@ import PumaCore
 
     public func listen(for slot: Slot) {
         refusal = nil
-        isSaved = false
         beforeListening()
         listening = slot
         keys.listen { [weak self] in self?.heard($0, for: slot) }
@@ -107,16 +105,13 @@ import PumaCore
     public func reset() {
         stopListening()
         refusal = nil
+        let before = preferences.shortcuts
         preferences.shortcuts.reset()
         rebind()
-        saved()
+        if preferences.shortcuts != before { saved() }
     }
 
     private func refuse(_ problem: ShortcutMap.Problem, _ slot: Slot) { refusal = Refusal(slot: slot, words: problem.words) }
 
-    private func saved() {
-        isSaved = true
-        hiding?.cancel()
-        hiding = later(.seconds(2)) { [weak self] in self?.isSaved = false }
-    }
+    private func saved() { toasts.show(.shortcutSaved) }
 }

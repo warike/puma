@@ -10,6 +10,7 @@ extension Walk {
         // The meeting of the library's step would stand on the pill instead of its names.
         calendar.show([])
         app.island.closeCard()
+        clearToasts()
         for theme in [Preferences.Theme.light, .dark] {
             let suffix = theme == .dark ? "-dark" : ""
             app.preferences.theme = theme
@@ -18,6 +19,8 @@ extension Walk {
             check("the Shortcuts row is one short line with the key", app.shortcuts.holdAndSpeak == "Hold fn and speak")
             picture("50-shortcuts-row\(suffix)", .library)
             keyboard.isShown = true
+            // The person clicked into the window: its toasts stand in its corner.
+            app.windows.didBecomeKey(.library)
             await pause(0.6)
             picture("51-shortcuts\(suffix)", .library)
             keyboard.listen(for: .init(.pushToTalk, .fn))
@@ -36,11 +39,12 @@ extension Walk {
             keyboard.listen(for: .init(.notetaker, optM))
             keys.press(.code(45, "N", [.control, .option]))
             await pause(0.4)
-            check("a key that may be had is saved and bound", keyboard.isSaved && keys.bound[.notetaker] == [.code(45, "N", [.control, .option])])
+            check("a key that may be had is saved and bound", app.toasts.front?.title == "Shortcut saved" && keys.bound[.notetaker] == [.code(45, "N", [.control, .option])])
             picture("54-shortcuts-saved\(suffix)", .library)
             keyboard.isShown = false
             app.library.settings = nil
             app.windows.hide(.library)
+            clearToasts()
             app.island.point(isInside: true)
             await pause(1.2)
             check("the pill names the keys that were chosen", app.shortcuts == ShortcutNames(dictate: "Ctrl+Opt+Space", notetaker: "Ctrl+Opt+N"))
@@ -48,6 +52,7 @@ extension Walk {
             app.island.point(isInside: false)
             await pause(1.2)
             keyboard.reset()
+            clearToasts()
         }
         app.preferences.theme = .light
     }

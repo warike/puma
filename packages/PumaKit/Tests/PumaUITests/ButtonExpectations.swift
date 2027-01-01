@@ -23,7 +23,7 @@ extension ButtonTests {
         "Start Notetaker": .changes([.recording]), "Start Notetaker Opt+M": .changes([.recording]), "Join and Take Notes": .changes([.recording]),
         "Dictate": .changes([.recording]), "Dictate fn": .changes([.recording]), "Resume": .changes([.recording]), "Stop": .changes([.recording]),
         "Finish and paste": .changes([.recording]), "sideDictating: Cancel": .changes([.recording]), "notchDictating: Cancel": .changes([.recording]),
-        "Close": .changes([.panel]), "Close search": .changes([.panel]), "Search": .changes([.panel]), "Search transcript": .changes([.panel]),
+        "Close": .changes([.panel]), "Dismiss": .changes([.toast]), "notchToast: Try again": .changes([.toast]), "Close search": .changes([.panel]), "Search": .changes([.panel]), "Search transcript": .changes([.panel]),
         "Assign speakers": .changes([.panel]), "Not now": .changes([.panel]),
         // Nothing is typed in the ask bar of any place: its arrow is turned off.
         "Ask": .nothing(because: "it sends what is typed, and nothing is"),
@@ -84,7 +84,8 @@ enum Change: String, CaseIterable {
     case note
     case clipboard
     case setting
-    case notice
+    /// A toast comes or goes.
+    case toast
     /// A calendar is connected.
     case calendar
     /// macOS is asked to open a link or a pane of System Settings.

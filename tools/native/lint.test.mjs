@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import * as arch from './lint-arch.mjs';
+import * as state from './lint-state.mjs';
 import * as tests from './lint-tests.mjs';
 import * as ui from './lint-ui.mjs';
 
@@ -37,6 +38,7 @@ const FIXTURES = {
   'raw-markdown': [SCREEN, view('Text(AttributedString(markdown: text))'), view('MarkdownText(text)')],
   'raw-shimmer': [SCREEN, view('TimelineView(.animation) { _ in Text("a") }'), view('EndlessView { _ in Text("a") }')],
   'raw-timer': [MODEL, inClass('Timer.publish(every: 1)'), inClass('ticking = every(.seconds(1)) { tick() }')],
+  'raw-alert': [MODEL, inClass('notices.say("Copied", for: 2)\n    let box = Notices()'), inClass('toasts.show(Toast(.success, "Copied"))')],
   'no-italic': [COMPONENT, view('Text("a").italic()'), view('Text("a")')],
   'copy-style': [SCREEN, view('Text("Listening...")'), view('Text("Listening…")')],
   'foreach-indices': [SCREEN, view('ForEach(items.indices) { Text(items[$0]) }'), view('ForEach(items) { Text($0.name) }')],
@@ -98,6 +100,11 @@ const SPELLINGS = [
   ['raw-row-line', SCREEN, view('Spacer.init()'), view('SpreadColumn { Text("a") } bottom: { Text("b") }')],
   ['raw-row-line', SCREEN, view('VStack { Text("a")\n    SwiftUI.Spacer(minLength: 0) }'), view('SpreadColumn { Text("a") }')],
   ['raw-divider', SCREEN, view('Divider.init()'), view('Hairline()')],
+  ['raw-alert', SCREEN, view('Text("a").alert("Delete?", isPresented: $isAsking) {}'), view('ToastStack(toasts, in: .window, act: act, dismiss: dismiss)')],
+  ['raw-alert', SCREEN, view('Text("a").confirmationDialog("Delete?", isPresented: $isAsking) {}'), view('Text("a").task { toasts.show(.copied) }')],
+  ['raw-alert', ADAPTER, inClass('NSAlert().runModal()'), inClass('access.open(.accessibility)')],
+  ['raw-alert', SCREEN, view('DoneNote("Saved")'), view('Text("Saved").textStyle(.body)')],
+  ['raw-alert', CORE, inClass('UNUserNotificationCenter.current().add(request)'), inClass('queue.add(toast, at: now)')],
   ['raw-divider', SCREEN, view('SwiftUI.Divider()'), view('Hairline(.down)')],
   ['raw-hover', SCREEN, view('Text("a").hoverEffect(.highlight)'), view('Text("a").hoverHighlight()')],
   ['raw-hover', SCREEN, view('Text("a").pointerStyle(.link)'), view('Text("a").onPoint { _ in }')],
@@ -263,6 +270,7 @@ test('a test never sleeps a fixed time; it drives time or settles', () => {
   }
   assert.deepEqual(waits(suite('#expect(await bench.settle { bench.app.island.card == nil })')), []);
   assert.deepEqual(waits(suite('// not Task.sleep(for: .seconds(1))\n        print("Task.sleep(")')), []);
+  assert.deepEqual(waits(suite('print("\\(try? await Task.sleep(for: .seconds(1)))")')), ['test-fixed-wait:4'], 'code in a string is code');
 });
 
 test('a wait named in WAITS stays, and an entry that names no wait is found', () => {
@@ -273,6 +281,57 @@ test('a wait named in WAITS stays, and an entry that names no wait is found', ()
   assert.deepEqual(waits(suite('#expect(true)'), named), ['test-fixed-wait:1']);
   const two = `@Suite struct PageTests {\n    @Test func prior() async {\n        try? await Task.sleep(for: .seconds(1))\n    }\n    @Test(.timeLimit(.minutes(1))) @MainActor func next() async {\n        try? await Task.sleep(for: .seconds(1))\n    }\n}`;
   assert.deepEqual(waits(two, [{ path: TEST, in: 'PageTests.prior', why: 'a bench' }]), ['test-fixed-wait:6']);
+});
+
+test('a test never opens the real microphone nor asks for it', () => {
+  const mic = (body) => tests.microphoneUse([{ path: TEST, source: suite(body) }]).map(({ rule, line }) => `${rule}:${line}`);
+  for (const opens of ['_ = AVAudioEngine().inputNode.outputFormat(forBus: 0)', 'AVAudioApplication.requestRecordPermission { _ in }',
+    'await AVCaptureDevice.requestAccess(for: .audio)', 'try session.setCategory(.playAndRecord)', 'try session.setCategory(.record)',
+    'let recorder = try AVAudioRecorder(url: file, settings: [:])', 'let input = try AVCaptureDeviceInput(device: device)',
+    'print("\\(AVAudioEngine().inputNode.outputFormat(forBus: 0))")', 'try Microphone(nil).start(onSound: { _, _ in }, onLost: {})', 'try MacSound().source(for: .room, microphone: nil).start(onSound: { _, _ in }, onLost: {})',
+    '_ = await SystemAccess().askForMicrophone()', 'SystemAccess().askEarly(onTyping: {})', 'let room = try sound.source(for: .room, microphone: nil)',
+    'room = try sound.source(for: .room, microphone: nil)', 'try sound.source(for: .room, microphone: nil)\n            .start(onSound: { _, _ in }, onLost: {})']) {
+    assert.deepEqual(mic(opens), ['test-no-mic:4'], opens);
+  }
+  assert.deepEqual(mic('let played = PlayedSound([0.3])\n        #expect(MicrophoneChoice.pickable([], app: 1).isEmpty)'), []);
+  assert.deepEqual(mic('#expect(MacSound().source(for: .room, microphone: nil) is Microphone)\n        let card = NewMicrophone(phones, before: "desk")'), []);
+  assert.deepEqual(mic('// not engine.inputNode\n        print(".playAndRecord")'), []);
+  assert.deepEqual(mic('let room = sound.source(\n            for: .room, microphone: nil)\n        try room.start(onSound: { _, _ in }, onLost: {})'), ['test-no-mic:4'], 'a call split over lines is one call');
+  assert.deepEqual(mic('let input = AVAudioEngine()\n            .inputNode'), ['test-no-mic:5'], 'a chain split over lines is found on the line that opens the input');
+  assert.deepEqual(mic('let room = sound.source( // the room\n            for: .room, microphone: nil)'), ['test-no-mic:4'], 'a comment at the end of a line hides nothing');
+  assert.deepEqual(mic('let room = sound.source(/* the room */ for: .room, microphone: nil)'), ['test-no-mic:4'], 'a comment inside a call hides nothing');
+  assert.deepEqual(mic('let note = "/* .inputNode */" // .inputNode'), [], 'a comment or a string that names the input opens nothing');
+  assert.deepEqual(mic('/* See https://example.com/audio */\n        _ = engine.inputNode\n        /* later */'), ['test-no-mic:5'], 'a web address in a comment ends nothing');
+  assert.deepEqual(mic('/* a // b */ _ = engine.inputNode'), ['test-no-mic:4'], 'a // inside a block comment ends nothing');
+  assert.deepEqual(mic('/* a /* nested */ still a comment */ _ = engine.inputNode'), ['test-no-mic:4'], 'comments nest as in Swift');
+  assert.deepEqual(mic('let s = #"a " .inputNode "#\n        let t = \"\"\"\n        .inputNode\n        \"\"\"'), [], 'raw and multi-line strings are words');
+  assert.deepEqual(mic('let s = "at \\(engine.inputNode)"'), ['test-no-mic:4'], 'code interpolated in a string is code');
+  assert.deepEqual(mic('let mic: Microphone = .init(nil)'), ['test-no-mic:4'], 'the type named, however it is built');
+  assert.deepEqual(mic('let mic = Microphone.init(nil)'), ['test-no-mic:4'], 'built by init');
+  assert.deepEqual(mic('let mics: [Microphone] = []'), ['test-no-mic:4'], 'a list of them');
+  assert.deepEqual(mic('#expect(source is Microphone)\n        let kind = MicrophoneChoice.room\n        let fake = NewMicrophone()'), [], 'asking the kind, and other types that start with the word');
+  assert.deepEqual(mic('let ask = access.askForMicrophone\n        _ = await ask()'), ['test-no-mic:4'], 'the ask kept for later');
+  assert.deepEqual(mic('let early = access.askEarly\n        early({})'), ['test-no-mic:4'], 'the early ask kept for later');
+  assert.deepEqual(mic('let side = Side.room\n        let room = sound.source(for: side, microphone: nil)'), ['test-no-mic:5'], 'a room source without the word room');
+  assert.deepEqual(mic('let make = sound.source\n        let room = make(.room, nil)'), ['test-no-mic:4'], 'the source kept for later');
+  assert.deepEqual(mic('let call = sound.source(for: .call, microphone: nil)\n        #expect(fake.askedForMicrophone == 0)'), [], 'the call source and the fake count are safe');
+  assert.deepEqual(mic('let room = sound.source(for: .call == side ? .room : .call, microphone: nil)'), ['test-no-mic:4'], 'only the whole argument .call is the call');
+  assert.deepEqual(mic('let room = sound.source(for: .call.other, microphone: nil)'), ['test-no-mic:4'], 'a side reached from .call');
+  assert.deepEqual(mic('AudioQueueNewInput(&format, callback, nil, nil, nil, 0, &queue)\n        AudioDeviceStart(device, proc)'), ['test-no-mic:4', 'test-no-mic:5'], 'Core Audio input');
+  assert.deepEqual(mic('#expect(bench.access.askedForMicrophone == 1)'), [], 'counting a double\'s questions asks nothing');
+});
+
+test('a test copies onto a board of its own, never one of a fixed name or the general one', () => {
+  const boards = (line) => tests.sharedBoards([{ path: TEST, source: suite(line) }]).map(({ rule, line: at }) => `${rule}:${at}`);
+  for (const shared of ['Clipboard.board = NSPasteboard(name: .init("puma-tests"))', 'let board = NSPasteboard(name: NSPasteboard.Name("puma-check"))',
+    'let board = NSPasteboard(name: "puma")', 'Clipboard.board = NSPasteboard.general',
+    'let board = NSPasteboard(name: NSPasteboard.Name(rawValue: "puma"))', 'let name = NSPasteboard.Name("puma")']) {
+    assert.deepEqual(boards(shared), ['test-shared-board:4'], shared);
+  }
+  for (const own of ['let board = NSPasteboard.withUniqueName()', 'let board = NSPasteboard(name: .init("puma-test-\\(UUID().uuidString)"))',
+    '// not NSPasteboard(name: .init("puma-tests"))', 'let words = String.init("not a board")']) {
+    assert.deepEqual(boards(own), [], own);
+  }
 });
 
 test('every wait left in WAITS says why', () => {
@@ -360,10 +419,78 @@ test('only the signposts among the models may import os', () => {
 });
 
 test('the conventions name every rule and every layer', () => {
-  for (const rule of ['dup-chain', ...Object.keys(arch.RULES), ...Object.keys(ui.RULES), ...Object.keys(tests.RULES)]) assert.ok(CONVENTIONS.includes(`\`${rule}\``), rule);
+  for (const rule of ['dup-chain', ...Object.keys(arch.RULES), ...Object.keys(ui.RULES), ...Object.keys(tests.RULES), ...Object.keys(state.RULES)]) assert.ok(CONVENTIONS.includes(`\`${rule}\``), rule);
   for (const { path, allow } of arch.LAYERS) {
     const row = CONVENTIONS.split('\n').find((line) => line.startsWith(`| \`${path.replace(`${KIT}/`, '')}\``));
     assert.ok(row, path);
     for (const name of allow) assert.ok(row.includes(name), `${path}: ${name}`);
+  }
+});
+
+const MODELS = `${KIT}/PumaUI/App/Models/TalkModel.swift`;
+const model = (body, head = '@MainActor @Observable final class TalkModel') => `${head} {\n${body}\n}`;
+const PREFERENCES = `${KIT}/PumaUI/App/Models/Preferences.swift`;
+const machines = async (source, path = MODELS, debt = []) => (await state.stateBools([{ path, source }], debt))
+  .map(({ rule, line, message }) => `${rule}:${line} ${message.split(': ').at(-1)}`);
+
+test('two stored Bools of one type are one machine, written or inferred', async () => {
+  assert.deepEqual(await machines(model('    var isBusy = false\n    private(set) var hasAnswer: Bool')), ['state-bools:2 isBusy, hasAnswer']);
+  assert.deepEqual(await machines(model('    var isBusy = false, wasAsked = true')), ['state-bools:2 isBusy, wasAsked']);
+  assert.deepEqual(await machines(model('    var isBusy: Swift.Bool\n    var hasAnswer = Bool(false)')), ['state-bools:2 isBusy, hasAnswer']);
+  assert.deepEqual(await machines(model('    var isBusy = false', '@MainActor final class TalkModel')), [], 'one Bool is no machine');
+});
+
+test('a Bool derived from an enum, a constant, a static and a setting kept in the store are let through', async () => {
+  const derived = '    enum Phase { case idle, busy }\n    private(set) var phase = Phase.idle\n    var isBusy: Bool { phase == .busy }\n    var hasAnswer: Bool { false }';
+  assert.deepEqual(await machines(model(derived)), []);
+  assert.deepEqual(await machines(model('    let isMac = true\n    static var isTesting = false\n    var isBusy = false')), []);
+  const settings = '    private let store: UserDefaults\n    var liveText: Bool { didSet { keep(liveText, .liveText) } }\n    var hearsMac: Bool { didSet { keep(hearsMac, .hearsMac) } }\n    private func keep(_ value: Any?, _ key: Key) { store.set(value, forKey: key.rawValue) }';
+  assert.deepEqual(await machines(model(settings, 'final class Preferences'), PREFERENCES), [], 'each is the person\'s own choice, kept as it changes');
+  const unkept = '    var liveText: Bool { didSet { keep(liveText, .liveText) } }\n    var hearsMac: Bool { didSet { keep(hearsMac, .hearsMac) } }';
+  assert.deepEqual(await machines(model(unkept, 'final class Preferences'), PREFERENCES), ['state-bools:2 liveText, hearsMac'], 'no store, no setting');
+  assert.deepEqual(await machines(model(settings, 'final class TalkModel')), ['state-bools:3 liveText, hearsMac'], 'Preferences owns the settings; a flow kept in the store is a flow');
+  const more = '    private let store: UserDefaults\n    var isBusy = false { didSet { store.set(isBusy, forKey: "b"); start() } }\n    var hasAnswer: Bool { didSet { self.store.set(hasAnswer, forKey: "a") } }\n    var wasAsked = false';
+  assert.deepEqual(await machines(model(more, 'final class Preferences'), PREFERENCES), ['state-bools:3 isBusy, wasAsked'], 'a didSet that also starts work keeps no setting');
+  const other = '    private let store: UserDefaults\n    var isBusy = false { didSet { note(isBusy) } }\n    var hasAnswer = false\n    private func note(_ value: Any?) { store.set(0, forKey: "n") }';
+  assert.deepEqual(await machines(model(other, 'final class Preferences'), PREFERENCES), ['state-bools:3 isBusy, hasAnswer'], 'a function that keeps something else keeps no setting');
+  assert.deepEqual(await machines(model(settings, '@Observable final class Preferences'), COMPONENT), ['state-bools:3 liveText, hearsMac'], 'another Preferences is no owner');
+  assert.deepEqual(await machines(model(`    final class Preferences {\n${settings}\n    }`, 'enum Outer'), PREFERENCES), ['state-bools:4 liveText, hearsMac'], 'nor one inside another type');
+  const second = '    private let store: UserDefaults\n    var isBusy = false { didSet { keep(isBusy, true) } }\n    var hasAnswer = false\n    private func keep(_ value: Bool, _ other: Bool) { store.set(other, forKey: "k") }';
+  assert.deepEqual(await machines(model(second, 'final class Preferences'), PREFERENCES), ['state-bools:3 isBusy, hasAnswer'], 'the value goes where the function keeps');
+  const told = '    private let store: UserDefaults\n    var isBusy = false { didSet { log(isBusy) } }\n    var hasAnswer = false\n    private func keep(_ value: Any?, _ key: Key) { store.set(value, forKey: key.rawValue) }';
+  assert.deepEqual(await machines(model(told, 'final class Preferences'), PREFERENCES), ['state-bools:3 isBusy, hasAnswer'], 'a didSet that does not keep the value is no setting');
+});
+
+test('a Bool and an optional that one function moves together are one machine', async () => {
+  const talk = '    private(set) var asked: String?\n    private(set) var isBusy = false\n    func ask(_ question: String) {\n        asked = question\n        Task { self.isBusy = true }\n    }';
+  assert.deepEqual(await machines(model(talk)), ['state-bools:2 isBusy, asked']);
+  const apart = '    private(set) var canPaste: Bool\n    private var used: String?\n    init() { canPaste = false; used = nil }\n    func paste() { canPaste = true }\n    func pick(_ id: String) { used = id }';
+  assert.deepEqual(await machines(model(apart)), [], 'set apart, and together only in init: two facts');
+  const handle = '    private(set) var isSaved = false\n    private var hiding: Task<Void, Never>?\n    func save() {\n        isSaved = true\n        hiding = later(.seconds(2)) { self.isSaved = false }\n    }';
+  assert.deepEqual(await machines(model(handle)), [], 'a running task is the handle that cancels work, not a step of the flow');
+  const kept = '    private let store: UserDefaults\n    var microphone: String? { didSet { keep(microphone, .microphone) } }\n    var hasChosen = false\n    func choose(_ id: String) { microphone = id; hasChosen = true }\n    private func keep(_ value: Any?, _ key: Key) { store.set(value, forKey: key.rawValue) }';
+  assert.deepEqual(await machines(model(kept, 'final class Preferences'), PREFERENCES), [], 'an optional setting is a setting');
+});
+
+test('the models, and an @Observable class anywhere in PumaUI, are read; other types are not', async () => {
+  const two = '    var isOpen = false\n    var isShown = false';
+  assert.deepEqual(await machines(model(two, 'struct Look'), `${KIT}/PumaUI/App/Models/Look.swift`), ['state-bools:2 isOpen, isShown']);
+  assert.deepEqual(await machines(model(two, '@Observable final class Stage'), COMPONENT), ['state-bools:2 isOpen, isShown']);
+  assert.deepEqual(await machines(model(two, 'struct Stage'), COMPONENT), [], 'a view\'s own parts are not a model');
+  assert.deepEqual(await machines(model(two, '@Observable final class Stage'), `${KIT}/PumaCore/Stage.swift`), [], 'outside PumaUI');
+  assert.deepEqual(await machines(model(`    struct Inner {\n${two}\n    }`, 'enum Outer'), `${KIT}/PumaUI/App/Models/Look.swift`), ['state-bools:3 isOpen, isShown']);
+});
+
+test('a machine named in DEBT stays only as it is, and an entry that matches nothing is found', async () => {
+  const two = model('    var isBusy = false\n    var hasAnswer = false');
+  const entry = { path: MODELS, type: 'TalkModel', fields: ['isBusy', 'hasAnswer'], why: 'older than the rule' };
+  assert.deepEqual(await machines(two, MODELS, [entry]), []);
+  assert.deepEqual((await machines(model('    var isBusy = false\n    var hasAnswer = false\n    var wasAsked = false'), MODELS, [entry])).length, 2, 'a Bool more is found');
+  assert.deepEqual(await machines(model('    var isBusy = false'), MODELS, [entry]), ['state-bools:1 take it out of DEBT in tools/native/lint-state.mjs']);
+});
+
+test('every machine left in DEBT names its model and fields and says why', () => {
+  for (const entry of state.DEBT) {
+    assert.ok(entry.path.startsWith(`${KIT}/PumaUI/`) && entry.type && entry.fields.length >= 2 && entry.why?.length > 5, JSON.stringify(entry));
   }
 });

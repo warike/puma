@@ -29,12 +29,13 @@ import PumaCore
     private let agenda: AgendaModel
     private let island: IslandModel
     private let windows: WindowsModel
-    private let notices: Notices
+    private let toasts: Toasts
+    private let access: any MacAccess
     private let preferences: Preferences
     private let calls: any CallSensor
 
     init(recorder: Recorder, notes: NotesModel, meeting: MeetingModel, after: AfterCallModel, agenda: AgendaModel, island: IslandModel,
-         windows: WindowsModel, notices: Notices, preferences: Preferences, calls: any CallSensor) {
+         windows: WindowsModel, toasts: Toasts, access: any MacAccess, preferences: Preferences, calls: any CallSensor) {
         self.recorder = recorder
         self.notes = notes
         self.meeting = meeting
@@ -42,7 +43,8 @@ import PumaCore
         self.agenda = agenda
         self.island = island
         self.windows = windows
-        self.notices = notices
+        self.toasts = toasts
+        self.access = access
         self.preferences = preferences
         self.calls = calls
     }
@@ -86,7 +88,7 @@ import PumaCore
 
     private func lost() {
         stop()
-        notices.say("The microphone went away. Saved what was said", for: 4)
+        toasts.show(.microphoneLost)
     }
 
     // MARK: While it records
@@ -107,15 +109,14 @@ import PumaCore
         guard recorder.isDeafToCall, calls.apps().contains(where: \.plays) else { return }
         deafSeconds += 1
         // macOS never says no: without the permission it just hands over silence.
-        if deafSeconds == Self.secondsUntilDeaf {
-            notices.say("I hear no sound from your Mac. In a call? Allow Puma in Settings, Privacy, System Audio Recording", for: 8)
-        }
+        if deafSeconds == Self.secondsUntilDeaf { toasts.show(.deafToCall { [weak self] in self?.access.open(.systemAudio) }) }
     }
 
     // MARK: Stopping
 
     public func stop() {
         guard recorder.mode == .noting else { return }
+        toasts.dismiss(titled: Toast.deafToCallTitle)
         refresh()
         loops.forEach { $0.cancel() }
         if preferences.writer != nil || !preferences.hasChosenWriter { meeting.tab = .summary }
@@ -149,7 +150,7 @@ import PumaCore
         guard notes.finishDraft() else {
             island.closeCard()
             windows.hide(.meeting)
-            return notices.say("No speech heard")
+            return toasts.show(.noSpeech)
         }
         if isQuitting { return }
         if let all { keep(all) }

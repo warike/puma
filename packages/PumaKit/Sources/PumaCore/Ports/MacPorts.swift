@@ -54,7 +54,7 @@ extension TextTyper {
 
 public enum Permission: Sendable { case granted, denied, notAsked }
 
-public enum SettingsPane: Sendable { case microphone, calendars, accounts, appleIntelligence, accessibility }
+public enum SettingsPane: Sendable { case microphone, calendars, accounts, appleIntelligence, accessibility, systemAudio }
 
 /// What the person allows, and the ways out of the app.
 @MainActor public protocol MacAccess: AnyObject {

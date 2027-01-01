@@ -92,6 +92,7 @@ An entry point, a Swift file in `apps/ios` (the app, its keyboard and the walk's
 | `raw-markdown` | Markdown is read in `MarkdownText` |
 | `raw-shimmer` | Endless motion goes through `EndlessView`, which respects Reduce Motion |
 | `raw-timer` | Repeated work goes through `every` and `later`, which can be cancelled |
+| `raw-alert` | Puma tells the person something in one way: `toasts.show(Toast(...))`, drawn by `ToastStack`. No `Notices`, `DoneNote`, `.alert`, `.confirmationDialog`, `NSAlert` or notification of the system, in any module |
 
 ## Values come from the theme
 
@@ -123,6 +124,16 @@ An entry point, a Swift file in `apps/ios` (the app, its keyboard and the walk's
 | `stream-buffer` | An `AsyncStream` says how much it buffers |
 | `unchecked-sendable-doc` | `@unchecked Sendable` names the queue or lock that guards it |
 
+## No implicit state machines
+
+A flow is one enum, with its data in its cases and one place that moves it. Bools and optionals that can say two things at once are not: `isBusy` with `trouble: String?`, or `hasChosenWriter` with `writer: Writer?`. No state is guessed from a timer or from which view shows.
+
+| Rule | What it asks |
+| --- | --- |
+| `state-bools` | In each type in `PumaUI/App/Models`, and each `@Observable` class in `PumaUI`: no two stored `var`s of type `Bool`, written or inferred from `true`, `false` or `Bool(…)`; and no stored `Bool` that a function sets together with a stored optional. A computed `Bool`, a `let` and a `static` are let through, as is an optional `Task`, the handle that cancels work. So is a setting of `Preferences`, the one owner of the person's choices, at the top of `App/Models/Preferences.swift`: a stored value whose `didSet` is one call and nothing else, handing the value to `store.set` on its `UserDefaults`, or to a function of `Preferences` whose one statement hands one of its parameters to `store.set`, the value standing in that parameter's place. A setting is the person's own choice, read back at the next start, and describes no step of a flow. A flow kept in the store, in any other model, is still a flow |
+
+The machines older than the rule are named in `DEBT` in `tools/native/lint-state.mjs`, each by its model and its fields, with why, to be made one enum in their own PR. A machine that changes is found again, and an entry that matches nothing any more is found too, so the list only shrinks. New code gets no entry, and no waiver in the code covers this rule.
+
 ## Tests
 
 A slow Mac must not turn a test red, nor a fast one hide a fault.
@@ -130,8 +141,10 @@ A slow Mac must not turn a test red, nor a fast one hide a fault.
 | Rule | What it asks |
 | --- | --- |
 | `test-fixed-wait` | A test drives time: what waits takes a `Time` from `PumaCore` as a parameter, `.system` by default, and the test passes a `DrivenTime` from `PumaMocks`, which moves on by each pause or holds still, then awaits the task that waits. It never waits a fixed time to show that something has not happened. To wait for something that will happen it uses `settle` from `PumaMocks`, whose limit is only to fail by. No `Task.sleep`, `Thread.sleep` or `usleep` in `packages/PumaKit/Tests` |
+| `test-no-mic` | A test never opens the real microphone nor asks for it, on the Mac or in a simulator: macOS would ask the person at the Mac, or refuse without a word over ssh. It feeds sound (`PlayedSound`) or a list of inputs (`MicrophoneChoice.pickable`) instead. No `.inputNode`, `requestRecordPermission`, `requestAccess(for: .audio)`, `AVCaptureDevice.requestAccess`, `.playAndRecord`, `setCategory(.record)`, `AVAudioRecorder`, `AVCaptureDeviceInput`, no `Microphone(…)`, no `askForMicrophone()` or `askEarly(…)`, and no source of the room at all (`.source(for: .room`), but for `#expect(… .source(for: .room …) is Kind)`, which builds one and never starts it, in `packages/PumaKit/Tests` or `apps/*/Tests`. No waiver covers it |
+| `test-shared-board` | A test, and the walk in `PumaCheck`, copy onto a pasteboard of their own: `NSPasteboard.withUniqueName()`, or a name made new for the run. A board of a fixed name is shared by every run on the Mac, so one run's copy changes another's, and the general board is the person's own |
 
-The few waits that stay are named in `WAITS` in `tools/native/lint-tests.mjs`, each with why: a bench, a wait for a device in a trait that cannot await, and the tests older than the rule, to be driven when they are next touched. An entry that matches no wait any more is found too. No waiver in the code covers this rule.
+The few waits that stay are named in `WAITS` in `tools/native/lint-tests.mjs`, each with why: a bench, AppKit laying out windows, and the tests older than the rule, to be driven when they are next touched. An entry that matches no wait any more is found too. No waiver in the code covers this rule.
 
 ## Waiving a rule
 
@@ -141,7 +154,7 @@ Say why, on the line itself or the one above. It covers the rule it names on tho
 // lint:allow foreach-self-id each speaker is there once
 ```
 
-The rules of the design cannot be waived: `app-entry`, `raw-look`, `raw-button`, `raw-divider`, `raw-hover`, `raw-color`, `raw-copy`, `raw-text-field`, `raw-more-menu`, `raw-markdown`, `raw-shimmer`, `unwrapped-binding` and the rules of screens. On a screen the values cannot be waived either: `fixed-size`, `font-token`, `spacing-token`, `edge-token`, `radius-token`, `opacity-token`, `effect-token`, `motion-token`, `geometry-reader` and `no-italic`. `unwaivable` reports an attempt. Make a general component instead.
+The rules of the design cannot be waived: `app-entry`, `raw-look`, `raw-button`, `raw-divider`, `raw-hover`, `raw-color`, `raw-copy`, `raw-text-field`, `raw-more-menu`, `raw-markdown`, `raw-shimmer`, `raw-alert`, `unwrapped-binding` and the rules of screens. On a screen the values cannot be waived either: `fixed-size`, `font-token`, `spacing-token`, `edge-token`, `radius-token`, `opacity-token`, `effect-token`, `motion-token`, `geometry-reader` and `no-italic`. `unwaivable` reports an attempt. Make a general component instead.
 
 ## The compiler
 

@@ -27,7 +27,8 @@ import PumaUI
     let signIn = ScriptedSignIn(logins: [.claude: .signedIn(Account(plan: "Claude Pro", isOwnLogin: true))], script: [
         .chatgpt: [.opened(.enterCode(code: "K7QM-4DXF", page: URL(fileURLWithPath: "/"), until: Date().addingTimeInterval(900)))],
     ])
-    let board = NSPasteboard(name: .init("puma-check"))
+    /// A board of this walk's own, so that a test running at the same time cannot copy onto it.
+    let board = NSPasteboard.withUniqueName()
     let app: AppModel
     private let shell: AppShell
     private let pictures: Pictures
@@ -62,12 +63,16 @@ import PumaUI
         await side()
         await liveWords()
         await dictation()
+        // The dictations could not paste; the person has read it.
+        clearToasts()
         await meeting()
         await twoVoices()
         await library()
         await shortcuts()
+        await toasts()
         await loudspeaker()
         await somethingToRead()
+        board.releaseGlobally()
         guard failed == 0 else { fail("\(failed) checks") }
         print("PASS")
     }
