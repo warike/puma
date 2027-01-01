@@ -6,7 +6,7 @@ Every number is from an Apple M2 Pro with only the Command Line Tools, unless it
 
 ## What shipped, before and after
 
-#35 and #36 are open PRs; both were reviewed and the review's findings fixed.
+#35 and #36 are open PRs; both were reviewed and the review's findings fixed. How they do together on main is in [#35 and #36 together, on main](#35-and-36-together-on-main).
 
 ### Key up to typed
 
@@ -118,6 +118,32 @@ CPU in the 30-minute call, main against #35, 2 runs each, alternating, load 2.3�
 #28 made the note come within half a second of the stop, at the price of memory that grew with the call: it kept all the sound and every voice window. Open PR #35 keeps only the last five minutes of sound, shares the voice windows' frame weights, and gives the speech library an allocator that rounds big blocks up to size classes. A full test run overlapped about 20 minutes of the #28 run, so its CPU is not given. The 2-hour calls at 2x are single runs; no repeat was made.
 
 Size classes, 180 s call at 4x, alternating, load 2.0–5.0, peak while recording: none 502–522 MB (n=7); 1 and 2 classes per power of two: 514–526 MB, no better (n=2 each); 4: 443–459 (n=5); **8, kept: 432–441 (n=4)**; 16: 421–428 (n=2); 32: 469–471 (n=2). 8 is within noise of 16, with at most 12.5% rounding. On dictation the patch costs nothing measurable: the same Swift code with and without it, 5 alternating pairs, key up 0.253 s against 0.247 s.
+
+### #35 and #36 together, on main
+
+The last check before either merges: main at f8d2715 against the same main with #35 (ca51b13) and #36 (77d068a) merged in, 849cc01. These ran on a busier Mac than the tables above: the load was near 3.5 (3.1–3.9) and Low Power Mode was on. Other tables in this file may come from other conditions, so compare within this section, not across it.
+
+Key up to typed, 3 alternating pairs, each run one dictation of each clip in a fresh process:
+
+| Clip | main | main + #35 + #36 | Per-pair difference, 95% interval | Words wrong |
+| --- | --- | --- | --- | --- |
+| en1 | 0.260 s (0.215–0.268) | **0.102 s** (0.101–0.128) | −0.137 s (−0.246, −0.029) | 0% → 0% |
+| en2 | 0.225 s (0.212–0.247) | **0.129 s** (0.102–0.134) | −0.106 s (−0.128, −0.084) | 0% → 0% |
+| es2 | 0.294 s (0.270–0.296) | **0.112 s** (0.101–0.159) | −0.162 s (−0.276, −0.049) | 0% → 0% |
+| nl2 | 0.386 s (0.378–0.399) | 0.324 s (0.312–0.374) | −0.051 s (−0.145, +0.042), no clear gain | 9.7% → 9.7% |
+| es1 | 0.201 s (0.182–0.283) | 0.186 s (0.179–0.188) | −0.037 s (−0.162, +0.087), no clear gain | 0% → 0% |
+
+The bench's call note has 0% words wrong and two speakers in every run of both.
+
+The 180 s call at 1x, 2 alternating pairs, main → main + #35 + #36: peak while recording 482 / 436 → 428 / 397 MB; stop to note 0.377 / 0.370 → 0.379 / 0.356 s; stop to speakers 0.794 / 0.824 → 0.846 / 0.800 s. All four runs have 2.1% words wrong and 100% the right speaker. `make walk` passes on the combined build.
+
+To repeat it, run `make bench` once in a checkout of each build, which builds `PumaCheck.app` and the clips, and `MINUTES=3 make call` once for the 180 s call's files, in `build/call/180`. Then, three times for the bench and twice for the call, alternating which build goes first:
+
+```sh
+lockf <lock> env CHECK=<checkout>/build/check/PumaCheck.app IDLE=30 MAX_LOAD=4 bash tools/native/bench.sh one <pair><build>
+lockf <lock> <checkout>/build/check/PumaCheck.app/Contents/MacOS/PumaCheck call out.json <call folder>/room.wav <call folder>/call.wav 1 x1
+python3 tools/native/call.py score <call folder> out.json
+```
 
 ### Searching many meetings (#23)
 
