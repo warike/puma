@@ -430,7 +430,8 @@ for (const [path, rule, bad, good] of PHONE_PLACES) {
 test('an entry point finds each kind of look, and a test of the walk is no entry point', async () => {
   const found = async (source, path = 'apps/ios/Keyboard/KeyboardController.swift') => (await ui.lintFile(source, path)).map((finding) => finding.rule);
   for (const look of ['let tint = Color.red', 'let type = UIFont.systemFont(ofSize: 12)', 'struct Look: ViewModifier {}', 'let a = b.textFieldStyle(.roundedBorder)',
-    'let a = b.padding()', 'shown.view.layer.cornerRadius = 8', 'let shown = UIHostingController(rootView: Text("a"))', 'view.addSubview(UILabel())']) assert.ok((await found(look)).includes('app-entry'), look);
+    'let a = b.padding()', 'shown.view.layer.cornerRadius = 8', 'let shown = UIHostingController(rootView: Text("a"))', 'view.addSubview(UILabel())', 'let field = TextField("a", text: $a)',
+    'view.addSubview(UITextField())', 'let list = List { Text("a") }', 'let on = Toggle("a", isOn: $on)']) assert.ok((await found(look)).includes('app-entry'), look);
   assert.ok((await found('let a = b.padding()', 'apps/ios/Host/HostApp.swift')).includes('app-entry'), 'the walk\'s host app is an entry point too');
   assert.deepEqual(await found('WindowGroup { TextField("Message", text: $text).focused($isTyping) }', 'apps/ios/Host/HostApp.swift'), [], 'its one field stands in for another app');
   assert.deepEqual(await found('let a = app.buttons["Dictate"].frame', 'apps/ios/Tests/PhoneWalkTests.swift'), []);

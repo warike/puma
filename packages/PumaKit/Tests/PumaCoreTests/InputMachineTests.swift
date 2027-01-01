@@ -55,6 +55,14 @@ import Testing
         #expect(machine.input == .failed(.notAllowed))
     }
 
+    @Test func aRecordingWithoutTheMicrophoneAllowedFailsAfterAnotherFailure() {
+        for trouble in [PhoneInput.Trouble.refused, .noAnswer] {
+            var machine = brought(to: .failed(trouble))
+            #expect(machine.take(.notAllowed) == [])
+            #expect(machine.input == .failed(.notAllowed))
+        }
+    }
+
     @Test func theEndOfTheReadyTimeTurnsItOff() {
         for input in [PhoneInput.on, .opening, .failed(.noAnswer)] {
             var machine = brought(to: input)
