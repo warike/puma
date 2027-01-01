@@ -71,7 +71,9 @@ private struct DropdownList: View {
         .onKeyPress(.upArrow) { move(by: -1) }
         .onKeyPress(.return) { choose(lit) }
         .onKeyPress(.space) { choose(lit) }
+        #if os(macOS)
         .onExitCommand(perform: close)
+        #endif
         .accessibilityElement(children: .contain).accessibilityLabel(open.name)
         .task {
             lit = open.lines.first { $0.isChosen }?.id

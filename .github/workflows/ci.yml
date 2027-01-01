@@ -46,3 +46,10 @@ jobs:
       - run: make lint-swift
       - run: make test
       - run: make build
+      # The iPhone build's packages and what was built of them: a change to PumaKit rebuilds only what changed.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/ios
+          key: ios-build-${{ runner.os }}-${{ hashFiles('packages/PumaKit/Package.resolved') }}-${{ github.sha }}
+          restore-keys: ios-build-${{ runner.os }}-${{ hashFiles('packages/PumaKit/Package.resolved') }}-
+      - run: make ios

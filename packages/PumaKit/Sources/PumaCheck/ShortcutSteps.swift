@@ -1,3 +1,4 @@
+#if os(macOS)
 import PumaCore
 import PumaUI
 
@@ -51,3 +52,4 @@ extension Walk {
         app.preferences.theme = .light
     }
 }
+#endif

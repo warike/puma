@@ -201,14 +201,15 @@ test('a module imports only what its layer may', () => {
   assert.deepEqual(placed('@preconcurrency import PumaAdapters', SCREEN), ['arch-import']);
   assert.deepEqual(placed('import PumaMocks', 'apps/macos/Sources/main.swift'), ['arch-import']);
   assert.deepEqual(placed('import SwiftUI', SCREEN), []);
-  assert.deepEqual(placed('@_exported import AppKit', COMPONENT), ['arch-import']);
-  assert.deepEqual(placed('import AppKit', COMPONENT), []);
+  assert.deepEqual(placed('#if os(macOS)\n@_exported import AppKit\n#endif', COMPONENT), ['arch-import']);
+  assert.deepEqual(placed('#if os(macOS)\nimport AppKit\n#endif', COMPONENT), []);
+  assert.deepEqual(placed('#if os(macOS)\nimport AppKit\n#else\nimport UIKit\n#endif', COMPONENT), []);
 });
 
 test('the domain is pure, and only adapters touch the disk', () => {
   assert.deepEqual(placed('Task { run() }', CORE), ['arch-pure-domain']);
   assert.deepEqual(placed('FileManager.default', MODEL), ['arch-file-io']);
-  assert.deepEqual(placed('FileManager.default', ADAPTER), []);
+  assert.deepEqual(placed('#if os(macOS)\nFileManager.default\n#endif', ADAPTER), []);
   assert.deepEqual(placed('// FileManager keeps them', MODEL), []);
 });
 
@@ -267,6 +268,32 @@ test('a wait named in WAITS stays, and an entry that names no wait is found', ()
 
 test('every wait left in WAITS says why', () => {
   for (const wait of tests.WAITS) assert.ok(wait.why?.length > 5 && wait.path.startsWith('packages/PumaKit/Tests/'), JSON.stringify(wait));
+});
+
+test('the manifests name one iOS', () => {
+  const kit = { path: 'Package.swift', source: '.macOS(.v26), .iOS(.v26)' }, project = (version) => ({ path: 'project.yml', source: `deploymentTarget:\n  iOS: "${version}"` });
+  assert.deepEqual(arch.targetFindings([kit, project('26.0')], 'iOS'), [], 'iOS 26 on both sides is no finding');
+  assert.deepEqual(arch.targetFindings([kit, project('18.0')], 'iOS').map(({ rule }) => rule), ['arch-targets']);
+});
+
+test('a call only the Mac has stays inside #if os(macOS) in shared code', () => {
+  const call = 'struct Field: View {\n  var body: some View {\n    Text("a").onExitCommand { close() }\n  }\n}';
+  const rules = (source, path = COMPONENT) => arch.lintPlace(source, path).map(({ rule }) => rule);
+  assert.ok(rules(call).includes('mac-only-api'), '.onExitCommand outside #if os(macOS) is found');
+  assert.ok(rules('import AppKit\n').includes('mac-only-api'));
+  assert.ok(!rules(`#if os(macOS)\nimport AppKit\n${call}\n#endif\n`).includes('mac-only-api'));
+  assert.ok(!rules(call, ADAPTER).includes('mac-only-api'), 'PumaAdapters/Mac is the Mac\'s own folder');
+  assert.ok(rules('#if os(macOS)\nlet a = 1\n#else\nlet window = NSWindow()\n#endif\n').includes('mac-only-api'), 'the #else of a Mac fence is not the Mac\'s');
+  assert.ok(!rules('#if os(macOS)\n#if DEBUG\nlet window = NSWindow()\n#endif\n#endif\n').includes('mac-only-api'), 'a fence inside a Mac fence is still the Mac\'s');
+});
+
+test('a file of PumaKit only the Mac uses stands whole inside #if os(macOS)', () => {
+  const walk = `${KIT}/PumaCheck/WalkNew.swift`, rules = (source, path) => arch.lintPlace(source, path).map(({ rule }) => rule);
+  assert.ok(rules('import PumaCore\nextension Walk {}\n', walk).includes('mac-own-fence'), 'an unfenced walk file is found');
+  assert.ok(!rules('#if os(macOS)\nimport PumaCore\nextension Walk {}\n#endif\n', walk).includes('mac-own-fence'));
+  assert.ok(!rules('import AppKit\n', 'apps/macos/Sources/Puma/App.swift').includes('mac-own-fence'), 'the Mac app is not built for the iPhone');
+  assert.ok(!rules('import PumaCore\n', COMPONENT).includes('mac-own-fence'), 'shared code needs no whole-file fence');
+  assert.ok(!rules('import PumaCore\n', `${KIT}/PumaAdapters/Mac/NoteFolder.swift`).includes('mac-own-fence'), 'the iPhone keeps notes the same way');
 });
 
 test('the conventions name every rule and every layer', () => {

@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 import PumaCore
 
@@ -48,3 +49,4 @@ struct ClaudeAnswer: AnswerReading {
         throw Trouble.said(.claude, line.result ?? "")
     }
 }
+#endif

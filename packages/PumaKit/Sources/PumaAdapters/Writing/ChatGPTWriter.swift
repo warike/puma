@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 import PumaCore
 
@@ -58,3 +59,4 @@ struct ChatGPTAnswer: AnswerReading {
         }
     }
 }
+#endif

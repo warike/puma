@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 import PumaCore
 
@@ -123,3 +124,4 @@ struct SignInReading {
         return Double(line[range].filter(\.isNumber))
     }
 }
+#endif

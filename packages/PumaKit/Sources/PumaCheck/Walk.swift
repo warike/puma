@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import PumaAdapters
 import PumaCore
@@ -203,3 +204,4 @@ import PumaUI
         if let event { panel.sendEvent(event) }
     }
 }
+#endif

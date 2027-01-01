@@ -11,7 +11,9 @@ export const RULES = {
   'arch-pure-domain': 'PumaCore is pure rules: no tasks, files, processes or queues',
   'arch-file-io': 'Files are read and written in PumaAdapters and PumaStartup; the rest goes through a port',
   'arch-adapter-test': 'Every public adapter needs a test in PumaAdaptersTests that names it',
-  'arch-targets': 'Each Package.swift and Info.plist name the same macOS',
+  'arch-targets': 'Each Package.swift, Info.plist and project.yml name the same macOS, and the same iOS',
+  'mac-only-api': 'A call only the Mac has stands inside #if os(macOS) in code the iPhone shares',
+  'mac-own-fence': 'A file in a folder of PumaKit only the Mac uses stands whole inside #if os(macOS), so the iPhone build leaves it out',
   'arch-file-length': `A file longer than ${LONGEST} lines does more than one thing`,
   'arch-dead-type': 'Nothing uses this type',
   'ui-feature-isolation': 'Pages do not know each other; a shared part moves to Components or App',
@@ -30,8 +32,8 @@ export const LAYERS = [
   { path: `${KIT}/PumaAdapters/Meaning/`, allow: [...PURE, 'NaturalLanguage'] },
   { path: `${KIT}/PumaAdapters/Mac/`, allow: [...PURE, 'AppKit', 'AVFoundation', 'Carbon.HIToolbox', 'EventKit'] },
   { path: `${KIT}/PumaMocks/`, allow: PURE },
-  { path: `${KIT}/PumaUI/Theme/`, allow: ['SwiftUI', 'AppKit'] },
-  { path: `${KIT}/PumaUI/Components/`, allow: [...SCREEN, 'AppKit'] },
+  { path: `${KIT}/PumaUI/Theme/`, allow: ['SwiftUI', 'AppKit', 'UIKit'] },
+  { path: `${KIT}/PumaUI/Components/`, allow: [...SCREEN, 'AppKit', 'UIKit'] },
   { path: `${KIT}/PumaUI/Features/`, allow: SCREEN },
   { path: `${KIT}/PumaUI/App/Models/`, allow: ['Observation', ...PURE] },
   { path: `${KIT}/PumaUI/App/Shell/`, allow: [...SCREEN, 'AppKit'] },
@@ -44,6 +46,11 @@ const IMPORT = /^(?:@\w+\s+)*import\s+(?:(?:struct|enum|class|protocol|func)\s+)
 const STORAGE = /\b(FileManager|FileHandle)\b|\.write\(\s*to:/;
 const IMPURE = /\bTask\s*[{(]|\b(Process|DispatchQueue|URLSession|NSLog)\b/;
 const STORES = ['PumaAdapters', 'PumaStartup', 'PumaCheck'].map((module) => `${KIT}/${module}/`);
+/** What only macOS has. The folders that are the Mac's own may use it freely. */
+const MAC_ONLY = /^import (AppKit|Carbon|CoreAudio|EventKit)\b|\bNS(Color|Font|Image|Window|Panel|View|Application|Workspace|Pasteboard|Screen|Event|Menu|MenuItem|Hosting\w*|Appearance|Toolbar|Cursor|RunningApplication)\b|\.onExitCommand\b|\.radioGroup\b|\.borderlessButton\b|\bCGEvent\w*|\bAXIsProcessTrusted|\bProcess\(\)/;
+const MAC_OWN = [`${KIT}/PumaAdapters/Mac/`, `${KIT}/PumaCheck/`, 'apps/macos/'];
+/** In a Mac folder, and the iPhone's too: the notes are kept in files the same way on both. */
+const SHARED_IN_MAC = [`${KIT}/PumaAdapters/Mac/NoteFolder.swift`];
 
 /** What is wrong with one file for where it stands. */
 export function lintPlace(source, path) {
@@ -52,7 +59,17 @@ export function lintPlace(source, path) {
   const findings = [], lines = source.split('\n');
   const report = (line, rule, detail = '') => findings.push({ line, rule, message: detail ? `${RULES[rule]}: ${detail}` : RULES[rule] });
   if (lines.length > LONGEST) report(1, 'arch-file-length', `${lines.length}`);
+  const fences = [];  // for each open #if: true while its branch is the Mac's only
+  const isShared = !MAC_OWN.some((own) => path.startsWith(own));
+  const body = source.trim();
+  if (!isShared && path.startsWith(`${KIT}/`) && !SHARED_IN_MAC.includes(path) && !(body.startsWith('#if os(macOS)') && body.endsWith('#endif'))) report(1, 'mac-own-fence');
   lines.forEach((text, index) => {
+    const directive = text.trim();
+    if (directive.startsWith('#if')) fences.push(/^#if os\(macOS\)\s*$/.test(directive));
+    else if (directive.startsWith('#else') || directive.startsWith('#elseif')) fences.splice(-1, 1, false);
+    else if (directive.startsWith('#endif')) fences.pop();
+    const bare = directive.startsWith('//') ? '' : directive.replace(/"(?:[^"\\]|\\.)*"/g, '""');
+    if (isShared && !fences.includes(true) && MAC_ONLY.test(bare)) report(index + 1, 'mac-only-api', bare.match(MAC_ONLY)[0]);
     const imported = IMPORT.exec(text.trim())?.[1];
     if (imported && !layer.allow.includes(imported)) report(index + 1, 'arch-import', imported);
     if (/^@_exported\b/.test(text.trim())) report(index + 1, 'arch-import', `${imported}: a module passes on no import of its own`);
@@ -110,10 +127,16 @@ export function untestedAdapters(files, tests) {
       .map((type) => ({ path, line: 1, rule: 'arch-adapter-test', message: `${RULES['arch-adapter-test']}: ${type}` })));
 }
 
-/** The macOS each manifest names; one finding for each that differs from the first. */
-export function targetFindings(manifests) {
+/** Where each manifest names the system it needs, for each system. */
+const TARGETS = {
+  macOS: [/\.macOS\(\.v(\d+)\)/, /LSMinimumSystemVersion<\/key>\s*<string>(\d+)/],
+  iOS: [/\.iOS\(\.v(\d+)\)/, /^\s*iOS:\s*"?(\d+)/m],
+};
+
+/** The system each manifest names; one finding for each that differs from the first. */
+export function targetFindings(manifests, system = 'macOS') {
   const versions = manifests.map(({ path, source }) => ({
-    path, version: source.match(/\.macOS\(\.v(\d+)\)/)?.[1] ?? source.match(/LSMinimumSystemVersion<\/key>\s*<string>(\d+)/)?.[1],
+    path, version: TARGETS[system].map((form) => source.match(form)?.[1]).find(Boolean),
   }));
   return versions.filter(({ version }) => !version || version !== versions[0].version)
     .map(({ path, version }) => ({ path, line: 1, rule: 'arch-targets', message: `${RULES['arch-targets']}: ${version ?? 'none'}` }));

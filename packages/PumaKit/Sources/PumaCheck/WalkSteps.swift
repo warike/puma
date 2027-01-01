@@ -1,7 +1,7 @@
+#if os(macOS)
 import AppKit
 import PumaCore
 import PumaUI
-
 extension Walk {
     func notch() async {
         app.preferences.place = .notch
@@ -296,3 +296,4 @@ extension Walk {
         check("a call on loudspeaker is written down once", echo.hasPrefix("Them: ") && !echo.contains("You:"))
     }
 }
+#endif

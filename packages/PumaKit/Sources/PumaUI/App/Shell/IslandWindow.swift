@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import PumaCore
 import SwiftUI
@@ -144,3 +145,4 @@ import SwiftUI
         return ActItem(language.name, isOn: preferences.languages.contains(language.code)) { preferences.toggle(language: language.code) }
     }
 }
+#endif

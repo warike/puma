@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import PumaAdapters
 import PumaCore
@@ -110,3 +111,4 @@ let work = Task { @MainActor in
 }
 NSApplication.shared.setActivationPolicy(.accessory)
 NSApplication.shared.run()
+#endif

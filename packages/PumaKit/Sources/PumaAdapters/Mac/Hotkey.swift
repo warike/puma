@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import Carbon.HIToolbox
 import PumaCore
@@ -57,3 +58,4 @@ import PumaCore
         Self.live[id] = nil
     }
 }
+#endif

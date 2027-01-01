@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import Carbon.HIToolbox
 import PumaCore
@@ -125,3 +126,4 @@ public final class CursorTyper: TextTyper {
         }
     }
 }
+#endif

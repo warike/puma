@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 import PumaCore
 
@@ -241,3 +242,4 @@ enum Trouble {
             .contains { text.contains($0) }
     }
 }
+#endif

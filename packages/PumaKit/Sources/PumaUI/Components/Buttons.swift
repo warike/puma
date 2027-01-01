@@ -162,7 +162,10 @@ public struct MoreMenu<Items: View>: View {
     public var body: some View {
         // lint:allow edge-icon AppKit draws the label of a menu, so the menu around it is measured
         OpenableMenu(title: "More") { items } label: { Image(systemName: "ellipsis").font(Typeface.symbol(14, .semibold)) }
-            .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: Metrics.control, height: Metrics.control).edgeIcon("More")
+            #if os(macOS)
+            .menuStyle(.borderlessButton)
+            #endif
+            .menuIndicator(.hidden).frame(width: Metrics.control, height: Metrics.control).edgeIcon("More")
     }
 }
 

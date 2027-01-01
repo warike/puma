@@ -1,3 +1,4 @@
+#if os(macOS)
 import CoreAudio
 import Foundation
 import PumaCore
@@ -160,3 +161,4 @@ private final class SoundWatch: @unchecked Sendable {
         }
     }
 }
+#endif

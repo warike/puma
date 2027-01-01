@@ -3,6 +3,7 @@ import PumaCore
 
 struct WritingError: LocalizedError { let errorDescription: String? }
 
+#if os(macOS)
 /// The three writers a person can choose from. Each gets the same task, through its own path on this Mac.
 public struct MacWriting: WritingService {
     private let tools: Tools
@@ -23,3 +24,4 @@ public struct MacWriting: WritingService {
         return tools.path(provider) != nil
     }
 }
+#endif

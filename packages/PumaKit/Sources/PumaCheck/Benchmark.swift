@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import PumaAdapters
 import PumaCore
@@ -129,3 +130,4 @@ struct BenchRun: Codable {
     let call: Called
     let footprintPeakMB: Double
 }
+#endif

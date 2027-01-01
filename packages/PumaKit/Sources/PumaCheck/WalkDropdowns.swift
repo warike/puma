@@ -1,3 +1,4 @@
+#if os(macOS)
 import PumaCore
 import PumaUI
 
@@ -34,3 +35,4 @@ extension Walk {
         dropdowns(.library)?.open = nil
     }
 }
+#endif

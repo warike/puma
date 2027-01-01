@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 import PumaAdapters
 import PumaCore
@@ -17,3 +18,4 @@ import PumaUI
     /// The model files in the app.
     public nonisolated static var models: URL { Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/models") }
 }
+#endif

@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import PumaCore
 
@@ -80,3 +81,4 @@ import PumaCore
         return menu
     }
 }
+#endif

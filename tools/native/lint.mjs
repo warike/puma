@@ -1,6 +1,6 @@
 // Runs every rule over the Swift sources. Needs Node only, so it runs anywhere: `make lint`.
 import { spawnSync } from 'node:child_process';
-import { readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lintPlace, lintTypes, targetFindings, untestedAdapters } from './lint-arch.mjs';
@@ -24,6 +24,7 @@ async function main() {
   findings.push(...await lintTypes(files, wordsOf('packages/PumaKit/Tests')), ...await repeatedChains(files), ...untestedAdapters(files, wordsOf('packages/PumaKit/Tests/PumaAdaptersTests')));
   findings.push(...fixedWaits(swiftIn('packages/PumaKit/Tests')));
   findings.push(...targetFindings(['packages/PumaKit/Package.swift', 'apps/macos/Package.swift', 'apps/macos/Info.plist'].map(read)));
+  findings.push(...targetFindings(['packages/PumaKit/Package.swift', 'apps/ios/project.yml'].filter((path) => existsSync(path)).map(read), 'iOS'));
   for (const { path, line, rule, message } of findings) console.log(`${path}:${line}: error [${rule}] ${message}`);
   console.log(`${files.length} Swift files, ${findings.length} finding(s)`);
   if (findings.length > 0) process.exitCode = 1;
