@@ -73,7 +73,9 @@ struct SettingsSheet: View {
 
     @ViewBuilder private var general: some View {
         let keys = app.shortcuts
-        SettingRow("Shortcuts", about: "Hold \(keys.dictate) and speak, or tap it to start and again to finish. \(keys.notetaker) starts the notetaker.")
+        SettingRow("Shortcuts", about: "Hold \(keys.dictate) and speak, or tap it to start and again to finish. \(keys.notetaker) starts the notetaker.") {
+            Button("Change") { app.keyboard.isShown = true }.buttonStyle(.filled()).settingWidth()
+        }
         if !app.canPaste {
             SettingRow("Paste where you type", about: "Needs Accessibility, which is off") {
                 Button("Turn on") { app.allowPasting() }.buttonStyle(.filled(isMain: true))

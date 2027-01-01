@@ -1,6 +1,6 @@
 Feature: Dictation
   Scenario: Hold the key and speak
-    When the person holds fn, speaks, and lets go
+    When the person holds fn, or the key chosen for Push to talk, speaks, and lets go
     Then the text is pasted at the cursor and the old clipboard comes back
     And it is kept as a note
 
@@ -26,7 +26,7 @@ Feature: Dictation
     Then Puma leaves fn to it and listens to Option and D
 
   Scenario: Cancel
-    When the person presses Escape or clicks the cross
+    When the person presses Escape, or the key chosen for Cancel, or clicks the cross
     Then nothing is pasted and nothing is kept
 
   Scenario: Live text
