@@ -23,6 +23,8 @@ if [ ! -f "$FRAMEWORK/$TINYASR_BUILT" ]; then
   git -C "$TINYASR" checkout -q -f "$TINYASR_COMMIT"
   git -C "$TINYASR" clean -q -f -- src
   git -C "$TINYASR" apply "$PWD/$TINYASR_PATCH"
+  # The patch's own tests, each time it is built again: half a minute.
+  MACOSX_DEPLOYMENT_TARGET=26.0 cargo test -q --release --features c-api --lib --manifest-path "$TINYASR/Cargo.toml" classes::
   MACOSX_DEPLOYMENT_TARGET=26.0 cargo build -q --release --features c-api --manifest-path "$TINYASR/Cargo.toml"
   headers="$TINYASR/target/headers"
   mkdir -p "$headers" "$(dirname "$FRAMEWORK")"

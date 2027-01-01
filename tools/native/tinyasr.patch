@@ -1,13 +1,13 @@
 diff --git a/src/classes.rs b/src/classes.rs
 new file mode 100644
-index 0000000..b5d8913
+index 0000000..036e629
 --- /dev/null
 +++ b/src/classes.rs
-@@ -0,0 +1,72 @@
+@@ -0,0 +1,80 @@
 +//! The C library's allocator: the system's, but a block of `BIG` bytes or more is asked for in a size class, an eighth
-+//! of its power of two. A pass asks for blocks of 128 KiB-35 MiB that grow a little with each push (a longer
-+//! re-decode), and the system's cache of freed large blocks fills with sizes no one asks for again. In classes, the next
-+//! ask fits a block the last one freed.
++//! of the power of two at or above it, so it grows by less than a quarter (128 KiB + 1 is asked for as 160 KiB). A pass
++//! asks for blocks of 128 KiB-35 MiB that grow a little with each push (a longer re-decode), and the system's cache of
++//! freed large blocks fills with sizes no one asks for again. In classes, the next ask fits a block the last one freed.
 +#![allow(unsafe_code)]
 +
 +use core::alloc::{GlobalAlloc, Layout};
@@ -33,7 +33,7 @@ index 0000000..b5d8913
 +}
 +
 +fn classed(layout: Layout) -> Layout {
-+    // SAFETY: the size only grows, to at most an eighth more, with the alignment asked for.
++    // SAFETY: the size only grows, to less than a quarter more, with the alignment asked for.
 +    unsafe { Layout::from_size_align_unchecked(class(layout.size()), layout.align()) }
 +}
 +
@@ -68,6 +68,14 @@ index 0000000..b5d8913
 +    fn blocks_that_differ_by_a_little_are_asked_for_in_one_size() {
 +        assert_eq!(class(5_000_000), class(5_100_000));
 +        assert!(class(5_000_000) >= 5_100_000 && class(5_000_000) <= 5_000_000 + 5_000_000 / 8 + 1);
++    }
++
++    #[test]
++    fn a_block_just_above_a_power_of_two_grows_by_less_than_a_quarter() {
++        assert_eq!(class((128 << 10) + 1), 160 << 10);
++        for n in [(128 << 10) + 1, (1 << 20) + 1, 5_000_000, (32 << 20) - 1] {
++            assert!(class(n) >= n && class(n) < n + n / 4, "{n}");
++        }
 +    }
 +
 +    #[test]
