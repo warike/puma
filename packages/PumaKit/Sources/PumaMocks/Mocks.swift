@@ -4,13 +4,16 @@ import PumaCore
 /// Reads nothing: hands out the words it is given.
 public struct ScriptedSpeech: SpeechService {
     private let heard: Heard
+    /// The model does not load, and says this, as a real one would in words nobody should read.
+    private let trouble: String?
 
-    public init(_ text: String, seconds: Double = 5, language: String = "en", otherLanguage: String? = nil) {
+    public init(_ text: String, seconds: Double = 5, language: String = "en", otherLanguage: String? = nil, trouble: String? = nil) {
+        self.trouble = trouble
         let words = text.split(separator: " ").enumerated().map { Word(String($1), start: Double($0) * 0.3, end: Double($0) * 0.3 + 0.25) }
         heard = Heard(words: words, seconds: seconds, language: language, otherLanguage: otherLanguage)
     }
 
-    public func load(last: String) async throws {}
+    public func load(last: String) async throws { if let trouble { throw ScriptedTrouble(errorDescription: trouble) } }
 
     public func reader(for listening: Listening, ear: (any VoiceEar)?, onWords: @escaping @MainActor ([Word]) -> Void) -> any SpeechReader {
         Reader(heard: heard, ear: ear, onWords: onWords)

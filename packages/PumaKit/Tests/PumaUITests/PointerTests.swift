@@ -1,4 +1,5 @@
 import Foundation
+import PumaCore
 @testable import PumaUI
 import Testing
 
@@ -23,7 +24,7 @@ import Testing
     }
 
     @Test func theQuickTestKeepsAllOfTheBlackAroundTheCamera() {
-        let panels: [IslandModel.Panel] = [.none, .choices, .talk, .hint(key: "fn"), .notice("a"), .card(.call(.init(title: "a", when: "Now"))), .card(.stopped)]
+        let panels: [IslandModel.Panel] = [.none, .choices, .talk, .hint(key: "fn"), .toast(Toast(.plain, "a")), .card(.call(.init(title: "a", when: "Now"))), .card(.stopped)]
         let reach = Metrics.Island.reach
         for panel in panels {
             for pointed in 0..<IslandModel.choices {

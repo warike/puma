@@ -23,7 +23,6 @@ struct IslandCard: View {
     private static func words(of question: IslandModel.Question) -> (title: String, about: String, no: String, yes: String, tip: String?) {
         switch question {
         case .keep: ("Started by mistake?", "Only a few words were captured.", "Discard", "Keep", nil)
-        case .paste: ("Puma can't paste yet", "Your words are on the clipboard.", "Not now", "Turn on", "Opens Accessibility in System Settings")
         case .add(let code):
             ("Speaking \(Language.name(of: code))?", "Add it, so it is always written down right.", "Not now", "Add \(Language.name(of: code))", nil)
         }

@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// A page that scrolls. Given `scrollsTo`, it brings that part to the middle each time it changes.
+/// A page that scrolls. Given `scrollsTo`, it brings that part to the middle each time it changes. Its foot moves up above
+/// the toasts of the window.
 public struct PageScroll<Content: View, Target: Hashable>: View {
     private let target: Target?
     private let follows: Bool
@@ -12,7 +13,9 @@ public struct PageScroll<Content: View, Target: Hashable>: View {
         self.content = content()
     }
 
-    public var body: some View {
+    public var body: some View { scroll.givesWayToToasts() }
+
+    @ViewBuilder private var scroll: some View {
         if follows {
             ScrollViewReader { proxy in
                 ScrollView { content }

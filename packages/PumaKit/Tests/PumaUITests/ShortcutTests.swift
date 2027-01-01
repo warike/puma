@@ -23,7 +23,7 @@ import Testing
         keyboard.listen(for: .init(.pasteLast, nil))
         #expect(bench.keys.isListening)
         bench.keys.press(optP)
-        #expect(!bench.keys.isListening && keyboard.isSaved)
+        #expect(!bench.keys.isListening && bench.app.toasts.front?.title == "Shortcut saved" && bench.app.toasts.front?.tone == .success)
         #expect(bench.keys.bound[.pasteLast] == [optP] && bench.app.preferences.shortcuts.keys(for: .pasteLast, on: bench.keys.mac) == [optP])
     }
 
@@ -50,8 +50,19 @@ import Testing
         let bench = await Bench(), keyboard = bench.app.keyboard
         keyboard.listen(for: .init(.pasteLast, nil))
         bench.keys.press(optM)
-        #expect(keyboard.refusal?.words == "Start Notetaker has it" && !keyboard.isSaved)
+        #expect(keyboard.refusal?.words == "Start Notetaker has it" && bench.app.toasts.all.isEmpty)
         #expect(bench.app.preferences.shortcuts == ShortcutMap())
+    }
+
+    @Test func resetWhenNothingWasChangedSaysNothing() async {
+        let bench = await Bench()
+        bench.app.keyboard.reset()
+        #expect(bench.app.toasts.all.isEmpty)
+        bench.app.keyboard.listen(for: .init(.pasteLast, nil))
+        bench.keys.press(optP)
+        bench.app.toasts.dismiss(bench.app.toasts.front?.id ?? UUID())
+        bench.app.keyboard.reset()
+        #expect(bench.app.toasts.front?.title == "Shortcut saved")
     }
 
     @Test func aKeyMacOSRefusesIsUndone() async {
@@ -75,7 +86,7 @@ import Testing
         let bench = await Bench(), keyboard = bench.app.keyboard
         keyboard.listen(for: .init(.pushToTalk, .fn))
         bench.keys.press(nil)
-        #expect(keyboard.listening == nil && keyboard.refusal == nil && !keyboard.isSaved)
+        #expect(keyboard.listening == nil && keyboard.refusal == nil && bench.app.toasts.all.isEmpty)
         #expect(bench.app.preferences.shortcuts == ShortcutMap() && !bench.keys.isListening)
     }
 
@@ -131,25 +142,25 @@ import Testing
         #expect(bench.app.recorder.mode == .idle)
     }
 
-    /// As after a dictation: the card that turns pasting on, not a line to press Cmd+V.
+    /// As after a dictation: the warning that turns pasting on, not a line to press Cmd+V.
     @Test func theLastDictationWhereItCannotPasteOffersToTurnPastingOn() async {
         let bench = await Bench(notes: [Self.dictation], canType: false)
         bench.keys.actions?.down(.pasteLast)
         #expect(bench.typer.typed == [Self.dictation.text])
-        #expect(bench.app.island.card == .question(.paste) && bench.app.notices.text == nil)
+        #expect(bench.app.toasts.front?.tone == .warning && bench.app.toasts.front?.title == "Puma can't paste yet" && bench.app.island.card == nil)
     }
 
     @Test func theLastDictationWhereItPastesSaysNothing() async {
         let bench = await Bench(notes: [Self.dictation])
         bench.keys.actions?.down(.pasteLast)
         #expect(bench.typer.typed == [Self.dictation.text])
-        #expect(bench.app.island.card == nil && bench.app.notices.text == nil)
+        #expect(bench.app.island.card == nil && bench.app.toasts.all.isEmpty)
     }
 
     @Test func withNoDictationThereIsNothingToPaste() async {
         let bench = await Bench()
         bench.keys.actions?.down(.pasteLast)
-        #expect(bench.typer.typed.isEmpty && bench.app.notices.text == "No dictation yet")
+        #expect(bench.typer.typed.isEmpty && bench.app.toasts.front?.title == "No dictation yet")
     }
 
     #if os(macOS)

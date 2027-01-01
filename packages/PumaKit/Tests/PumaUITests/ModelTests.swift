@@ -162,14 +162,14 @@ import Testing
     }
 
     @Test func everyFormHasRoomForTheCamera() {
-        let panels: [IslandModel.Panel] = [.none, .choices, .talk, .hint(key: "fn"), .words("a"), .notice("a"), .card(.stopped), .card(.question(.add(language: "it"))), .card(Bench.microphoneCard)]
+        let panels: [IslandModel.Panel] = [.none, .choices, .talk, .hint(key: "fn"), .words("a"), .toast(Toast(.plain, "a")), .toast(Toast(.warning, "a", line: "b")), .card(.stopped), .card(.question(.add(language: "it"))), .card(Bench.microphoneCard)]
         for notch in [160.0, 185, 210] {
             for panel in panels { #expect(IslandLayout.outline(wings: .noting, panel: panel, pointed: 0, notch: notch).content >= notch + 80) }
         }
     }
 
     @Test func aLongLineMakesItTaller() {
-        let height = { (text: String) in IslandLayout.outline(wings: .none, panel: .notice(text), pointed: 0, notch: 185).depth }
+        let height = { (text: String) in IslandLayout.outline(wings: .none, panel: .words(text), pointed: 0, notch: 185).depth }
         #expect(height(String(repeating: "a", count: 120)) > height("Copied"))
     }
 }

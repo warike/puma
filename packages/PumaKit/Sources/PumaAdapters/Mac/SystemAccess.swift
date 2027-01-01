@@ -61,6 +61,7 @@ public final class SystemAccess: MacAccess {
         case .accounts: "com.apple.Internet-Accounts-Settings.extension"
         case .appleIntelligence: "com.apple.Siri-Settings.extension"
         case .accessibility: "com.apple.preference.security?Privacy_Accessibility"
+        case .systemAudio: "com.apple.preference.security?Privacy_AudioCapture"
         }
         if let url = URL(string: "x-apple.systempreferences:" + address) { open(url) }
     }
