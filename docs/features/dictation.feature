@@ -22,7 +22,9 @@ Feature: Dictation
 
   Scenario: Live text
     Given Live text is on in Settings
-    Then the words stand under the camera while the person speaks
+    Then the words stand under the camera, or beside the pill, while the person speaks
+    And nothing stands there before the first words: the moving bars already say Puma listens
+    And until then the pointer on it shows the key that finishes, as without Live text
 
   Scenario: A language that was not chosen
     Given only English is chosen

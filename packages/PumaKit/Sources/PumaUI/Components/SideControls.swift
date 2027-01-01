@@ -89,7 +89,8 @@ public struct SideCapsule<Content: View>: View {
     }
 }
 
-/// The black label beside the pill: a name, a hint, or the words as they are heard.
+/// The black label beside the pill: a name, a hint, or the words as they are heard. Its words read left to right, and it
+/// stands against the pill on either side.
 public struct SideLabel: View {
     private let text: Text
 
@@ -99,8 +100,8 @@ public struct SideLabel: View {
 
     public var body: some View {
         text.font(Typeface.body).foregroundStyle(Palette.Island.ink).padding(.horizontal, Space.l).padding(.vertical, Metrics.Side.labelInset)
-            .frame(minHeight: Metrics.Side.label).modifier(SideFill(radius: Metrics.Side.label / 2)).frame(maxWidth: Metrics.Side.words, alignment: .leading)
-            .fixedSize(horizontal: false, vertical: true).environment(\.layoutDirection, .leftToRight)
+            .frame(minHeight: Metrics.Side.label).modifier(SideFill(radius: Metrics.Side.label / 2)).environment(\.layoutDirection, .leftToRight)
+            .frame(maxWidth: Metrics.Side.words, alignment: .leading).fixedSize(horizontal: false, vertical: true)
     }
 }
 

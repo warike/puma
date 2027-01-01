@@ -79,7 +79,7 @@ public enum Metrics {
         public static let margin: CGFloat = 6
         public static let width: CGFloat = 30
         public static let rest = CGSize(width: 8, height: 40)
-        /// Between buttons, and between a button and its name.
+        /// Between buttons, between a button and its name, and between the pill and what stands beside it.
         public static let gap: CGFloat = 4
         public static let microphone: CGFloat = 50
         /// Room for the bars and a round button at each end, `Space.edge` from them.
