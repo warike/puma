@@ -41,6 +41,8 @@ export const LAYERS = [
   { path: `${KIT}/PumaStartup/`, allow: [...PURE, 'PumaUI', 'PumaAdapters'] },
   { path: `${KIT}/PumaCheck/`, allow: [...PURE, 'AppKit', 'PumaUI', 'PumaAdapters', 'PumaMocks', 'PumaStartup'] },
   { path: 'apps/', allow: ['AppKit', 'SwiftUI', 'PumaUI', 'PumaStartup'] },
+  { path: 'apps/ios/', allow: ['UIKit', 'SwiftUI', 'PumaUI', 'PumaStartup'] },
+  { path: 'apps/ios/Tests/', allow: ['XCTest', 'Foundation'] },
 ];
 
 const IMPORT = /^(?:@\w+\s+)*import\s+(?:(?:struct|enum|class|protocol|func)\s+)?([\w.]+)/;

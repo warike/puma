@@ -10,7 +10,8 @@ import PumaCore
     private var asking: UUID?
     /// The last ask that was finished or thrown away: the same ask again changes nothing.
     private var done: UUID?
-    private var readyUntil = Date.distantPast
+    /// Until when the app listens for the keyboard without being opened.
+    public private(set) var readyUntil = Date.distantPast
 
     public init(app: AppModel, line: any KeyboardLine) {
         self.app = app
@@ -43,6 +44,12 @@ import PumaCore
             app.dictation.cancel()
             answer(at: now)
         }
+    }
+
+    /// Puma was opened: the keyboard may start dictations from any app for `Link.ready`.
+    public func wake(at now: Date = Date()) {
+        readyUntil = max(readyUntil, now.addingTimeInterval(Link.ready))
+        answer(at: now)
     }
 
     /// Every `Link.beat`: reads the keyboard's file again, in case a bell was missed, and says what it shows.

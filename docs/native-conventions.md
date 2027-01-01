@@ -24,6 +24,8 @@
 | `PumaStartup/` | Foundation, PumaCore, PumaUI, PumaAdapters |
 | `PumaCheck/` | Foundation, PumaCore, AppKit, PumaUI, PumaAdapters, PumaMocks, PumaStartup |
 | `apps/` | AppKit, SwiftUI, PumaUI, PumaStartup |
+| `apps/ios/` | UIKit, SwiftUI, PumaUI, PumaStartup |
+| `apps/ios/Tests/` | XCTest, Foundation |
 
 ## Structure
 

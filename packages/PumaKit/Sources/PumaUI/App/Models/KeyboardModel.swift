@@ -5,10 +5,16 @@ import PumaCore
 /// The Puma keyboard's side (ADR 0005): it asks, shows what the app says, and puts a text in once, only for its own ask.
 @MainActor @Observable public final class KeyboardModel {
     public enum State: Equatable { case closed, ready(until: Date), listening(levels: [Double], words: String) }
+    /// The keys that type into the field without Puma.
+    public enum HostKey { case next, space, delete, newLine }
 
     public private(set) var state = State.closed
+    /// When the dictation on show began to be heard.
+    public private(set) var since: Date?
     /// Puts the text into the field the person types in.
     @ObservationIgnored public var onInsert: (String) -> Void = { _ in }
+    /// Does what a key of the host's own keyboard does.
+    @ObservationIgnored public var onKey: (HostKey) -> Void = { _ in }
 
     @ObservationIgnored private let link: any AppLink
     /// The ask of this keyboard that waits for its text.
@@ -18,10 +24,13 @@ import PumaCore
     /// The ask the app said it listens for.
     @ObservationIgnored private var heard: UUID?
     @ObservationIgnored private var inserted: UUID?
+    /// The end of the ready time the app said last.
+    @ObservationIgnored private var readyUntil: Date?
     @ObservationIgnored private var isShowing = true
     @ObservationIgnored private let time: Time
     /// Waits `Link.askPatience` for the app to say it listens; a test awaits it.
     @ObservationIgnored private(set) var waiting: Task<Void, Never>?
+    @ObservationIgnored private var beating: Task<Void, Never>?
 
     /// `time`: what it waits by, the system's own by default.
     public init(link: any AppLink, time: Time = .system) {
@@ -30,7 +39,18 @@ import PumaCore
         listen()
     }
 
-    isolated deinit { waiting?.cancel() }
+    isolated deinit {
+        waiting?.cancel()
+        beating?.cancel()
+    }
+
+    /// Beats every `Link.beat` while the keyboard shows.
+    public func start() {
+        guard beating == nil else { return }
+        beating = every(Link.beat) { [weak self] in self?.beat() }
+    }
+
+    public func press(_ key: HostKey) { onKey(key) }
 
     public var isRecording: Bool { if case .listening = state { asking != nil } else { false } }
 
@@ -92,7 +112,12 @@ import PumaCore
             asking = nil
             onInsert(text)
             say(.finish, id)
+            // The text is in: the mic comes back now, not at the app's next answer.
+            since = nil
+            state = .ready(until: readyUntil ?? Date().addingTimeInterval(Link.ready))
         case .ready(let until):
+            since = nil
+            readyUntil = until
             // Ready after the app took this ask, or after the tick or the cross: that dictation is over.
             if asking != nil, heard == asking || lastAct != .start {
                 asking = nil
@@ -101,8 +126,10 @@ import PumaCore
             state = .ready(until: until)
         case .listening(let id, let levels, let words):
             if id == asking { heard = id }
+            if since == nil { since = Date() }
             state = .listening(levels: levels, words: words)
         case .closed:
+            since = nil
             asking = nil
             waiting?.cancel()
             state = .closed

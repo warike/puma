@@ -5,6 +5,7 @@ Folders at the top say what role a thing has.
 | Folder | What is in it |
 | --- | --- |
 | `apps/macos/` | The app: its entry point, `Info.plist` and fonts. No logic |
+| `apps/ios/` | The iPhone and iPad app, its Puma keyboard, and the walk that runs them: `project.yml` for xcodegen. No logic |
 | `packages/PumaKit/` | All of the Swift code, in modules |
 | `tools/native/` | Building, the walk through the real app, the bench that measures it, and the linters for Swift |
 | `tools/privacy-lint/` | The check that nothing private is in this public repository |

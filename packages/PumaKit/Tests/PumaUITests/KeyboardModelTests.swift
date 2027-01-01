@@ -108,6 +108,16 @@ import Testing
         #expect(link.asks.count == asked + 1)
     }
 
+    @Test func theTextInShowsTheMicAtOnce() throws {
+        let link = HandApp(), keyboard = KeyboardModel(link: link), until = Date().addingTimeInterval(200)
+        link.say(.ready(until: until))
+        keyboard.tapMic()
+        let id = try #require(link.asks.last?.id)
+        link.say(.listening(id: id, levels: [0.4], words: "Move the design review."))
+        link.say(.text(id: id, "Move the design review."))
+        #expect(keyboard.state == .ready(until: until))
+    }
+
     @Test func readyShowsItsEnd() {
         let link = HandApp(), keyboard = KeyboardModel(link: link), end = Date().addingTimeInterval(200)
         link.say(.ready(until: end))
