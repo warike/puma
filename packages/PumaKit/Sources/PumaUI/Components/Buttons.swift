@@ -165,13 +165,13 @@ public struct RoundButton: View {
         #endif
     }
 
-    @ViewBuilder private var glyph: some View {
+    @ViewBuilder private func glyph(_ ink: Color) -> some View {
         switch face {
         case .symbol(let symbol):
             // lint:allow edge-icon measured on the circle below, whose fill is the light behind the glyph
             Image(systemName: symbol).font(Typeface.symbol(size.glyph * scale, size.weight))
         case .record: Circle().fill(Palette.Island.stop).frame(width: size.mark * scale, height: size.mark * scale)
-        case .mark: BrandMark().scaleEffect(scale)
+        case .mark: BrandMark(ink: ink).scaleEffect(scale)
         }
     }
 
@@ -181,8 +181,8 @@ public struct RoundButton: View {
     }
 
     private var circle: some View {
-        let isStrong = tone != .plain && isEnabled
-        return glyph.foregroundStyle(isStrong ? Palette.onStrong : isEnabled ? Palette.ink : Palette.faint)
+        let isStrong = tone != .plain && isEnabled, ink = isStrong ? Palette.onStrong : isEnabled ? Palette.ink : Palette.faint
+        return glyph(ink).foregroundStyle(ink)
             .frame(width: size.circle, height: size.circle).edgeIcon(name)
             .background(isStrong ? Palette.strong : tone != .plain ? Palette.edge : Palette.card, in: .circle)
             .overlay(Circle().strokeBorder(tone != .plain ? .clear : Palette.edge)).castShadow(tone != .plain ? .none : .bar)
@@ -201,7 +201,8 @@ public struct RoundButton: View {
     }
 
     private var circle: some View {
-        glyph.foregroundStyle(isEnabled ? tint.ink : Palette.faint).frame(width: size.circle * scale, height: size.circle * scale).edgeIcon(name)
+        let ink = isEnabled ? tint.ink : Palette.faint
+        return glyph(ink).foregroundStyle(ink).frame(width: size.circle * scale, height: size.circle * scale).edgeIcon(name)
             .surface(.glass(isEnabled ? tint.live : .clear), in: Circle()).frame(minWidth: Metrics.touch, minHeight: Metrics.touch)
     }
     #endif

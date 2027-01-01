@@ -50,6 +50,20 @@ import UIKit
     }
     #endif
 
+    /// Puma's mark on a strong or dark button is drawn in the ink of that button, not in the page's ink it would vanish in.
+    @Test func theMarkTakesTheInkOfItsButton() throws {
+        let renderer = ImageRenderer(content: BrandMark(ink: Palette.white).padding(Space.xs).background(Palette.scrim))
+        renderer.scale = 2
+        let image = try #require(renderer.cgImage)
+        let width = image.width, height = image.height
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let context = try #require(CGContext(data: &pixels, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        let bright = stride(from: 0, to: pixels.count, by: 4).filter { pixels[$0] > 200 && pixels[$0 + 1] > 200 && pixels[$0 + 2] > 200 }.count
+        #expect(bright > width, "bright pixels: \(bright)")
+    }
+
     @Test func glassGivesWayToASolidGroundWithLessTransparency() {
         for tint: GlassTint in [.clear, .strong, .dark, GlassTint.clear.live, GlassTint.dark.live] {
             #expect(GlassLook(tint, isSolid: true, isStill: false) == .solid)
