@@ -4,6 +4,7 @@
 export const RULES = {
   'test-fixed-wait': 'A test drives time, or waits for something to happen with `settle`; it never sleeps a fixed time',
   'test-no-mic': 'A test never opens the real microphone nor asks for it: macOS would ask the person at the Mac. Feed it sound or a list',
+  'test-shared-board': 'A test or the walk copies onto a pasteboard of its own, `NSPasteboard.withUniqueName()`: a fixed name, or the general board, is shared with every other run on the Mac and with the person at it',
 };
 
 const TESTS = 'packages/PumaKit/Tests';
@@ -146,4 +147,17 @@ export function microphoneUse(files) {
     }
     return [...found].map(([line, what]) => ({ path, line, rule: 'test-no-mic', message: `${RULES['test-no-mic']}: ${what}` }));
   });
+}
+
+const SHARED_BOARD = /NSPasteboard\s*\(\s*name:\s*(?:\.init\s*\(\s*|NSPasteboard\.Name\s*\(\s*)?"(?:[^"\\]|\\[^(])*"|NSPasteboard\.general\b/;
+
+/** Pasteboards that another run, or the person at the Mac, shares: one of a fixed name, or the general one. */
+export function sharedBoards(files) {
+  const findings = [];
+  for (const { path, source } of files) {
+    source.split('\n').forEach((text, index) => {
+      if (!text.trim().startsWith('//') && SHARED_BOARD.test(text)) findings.push({ path, line: index + 1, rule: 'test-shared-board', message: RULES['test-shared-board'] });
+    });
+  }
+  return findings;
 }

@@ -20,6 +20,8 @@ import Testing
         case toastWindow, toastStack, notchToast, assigning, answer, homeSettings
     }
 
+    /// A board of this run's own: another run on the same Mac copying to a board of a fixed name would change it under a press.
+    private static let board = NSPasteboard.withUniqueName()
     /// Found, never pressed, and why.
     private static let unpressed = ["Share": "opens a panel of macOS over whatever is on the screen",
                                     "Copied": "a copy button for a moment after it copied, pressed under its own name"]
@@ -37,7 +39,7 @@ import Testing
     }
 
     @Test(arguments: Place.allCases) func everyButtonDoesWhatItsNameSays(in place: Place) async {
-        Clipboard.board = NSPasteboard(name: .init("puma-tests"))
+        Clipboard.board = Self.board
         // How to get to each button: the ones to press before it. A button is pressed once in every place where it can do
         // something else: the first time it is found, again where the table has a line for that place, or where it is turned
         // off. Pressed again for every way to reach it, each place would walk through the whole app. So a state that shows
