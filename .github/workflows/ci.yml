@@ -31,6 +31,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The speech library, compiled for the Mac and the iPhone, is kept while vendor.sh and its patch stay the same:
+      # vendor.sh builds again only what has no mark of being built.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            vendor/tinyasr
+            !vendor/tinyasr/target
+            packages/PumaKit/Vendor/CTinyASR.xcframework
+          key: tinyasr-${{ runner.os }}-${{ hashFiles('tools/native/vendor.sh', 'tools/native/tinyasr.patch') }}
       - run: make library
         env:
           IOS: 1
