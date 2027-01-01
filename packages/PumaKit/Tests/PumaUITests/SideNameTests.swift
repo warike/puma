@@ -41,6 +41,9 @@ import Testing
         }
     }
 
+    /// The first name comes out from behind its button, and its words are inside its label from the first frame.
+    @Test func outFromBehindDictate() async { await film("out-from-behind", from: nil, through: [0]) }
+
     @Test func fromDictateToTheNotetaker() async { await film("dictate-to-notetaker", from: 0, through: [1]) }
 
     @Test func fromTheNotetakerToDictate() async { await film("notetaker-to-dictate", from: 1, through: [0]) }
@@ -49,7 +52,7 @@ import Testing
     @Test func quicklyOverAllThreeAndBack() async { await film("fast-pass", from: 0, through: [1, 2, 1, 0, 1, 2], every: 0.03) }
 
     /// Points at `from`, lets it settle, then at each of `through`, `every` seconds apart, and films from the first move.
-    private func film(_ name: String, from: Int, through: [Int], every: Double = 0) async {
+    private func film(_ name: String, from: Int?, through: [Int], every: Double = 0) async {
         pointer.place = from
         try? await Task.sleep(for: .seconds(1))
         let start = ContinuousClock.now, moves = through.enumerated().map { (at: Double($0.offset) * every, place: $0.element) }
@@ -71,9 +74,13 @@ import Testing
             #expect(frame.kinds.wordsOutside == 0, "\(name) at \(ms) ms: words outside their label")
             #expect(frame.kinds.labels <= 1, "\(name) at \(ms) ms: more than one label")
         }
-        guard let last = read.last?.kinds else { return }
+        window.close()
+        guard let last = read.last?.kinds else { Issue.record("\(name): no frames"); return }
         let middle = SideChoices.middle(of: through.last ?? 0, heights: Self.heights) + Space.l
         #expect(abs(last.labelMiddle - middle) < 2, "\(name): it ends beside the wrong button")
+        // It moves: a frame of it on its way, neither where it was nor where it ends.
+        let between = read.dropFirst().contains { $0.kinds.labels == 1 && ($0.kinds.labelMiddle, $0.kinds.labelLeft) != (last.labelMiddle, last.labelLeft) }
+        #expect(between, "\(name): it jumps instead of moving")
         // How long the move took, for the eye: up to the last frame that is not the end.
         let moving = read.last { $0.kinds.rows != last.rows }
         print("\(name): still after \(Int(((moving?.at ?? 0) + Self.frame) * 1000)) ms")
@@ -110,7 +117,8 @@ import Testing
         private static func kind(_ pixel: ArraySlice<UInt8>) -> Kind {
             let (red, green, blue) = (pixel[pixel.startIndex], pixel[pixel.startIndex + 1], pixel[pixel.startIndex + 2])
             if min(red, green, blue) > 140 { return .words }
-            if red > 153, green < 77, blue < 77 { return .ground }
+            // The ground, or anything mixed with it, such as the edge of a word that stands on it.
+            if Int(red) - Int(max(green, blue)) > 40 { return .ground }
             if max(red, green, blue) < 90 { return .label }
             return .other
         }
@@ -142,6 +150,11 @@ import Testing
         }
 
         var labels: Int { labelRows.count }
+
+        /// In points from the leading edge.
+        var labelLeft: CGFloat {
+            CGFloat(rows.compactMap { $0.firstIndex(of: .label) }.min() ?? -1) / scale
+        }
 
         /// In points from the top.
         var labelMiddle: CGFloat { labelRows.first.map { CGFloat($0.lowerBound + $0.upperBound) / 2 / scale } ?? -1 }

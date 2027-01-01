@@ -52,6 +52,7 @@ import Testing
 
     @Test func aNameOfThePillHopsToTheNextButtonQuickly() {
         #expect(Motion.hop < Motion.appear)
+        #expect(Motion.step(isStill: false) == .easeOut(duration: Motion.hop))
         #expect(Motion.step(isStill: true) == nil)
     }
 

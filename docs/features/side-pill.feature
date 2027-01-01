@@ -9,7 +9,7 @@ Feature: The pill at the side
     When the pointer goes onto the mark
     Then the mark grows into three buttons: dictate, notetaker and notes, each a moment after the one above, with a small swing
     And the button under the pointer shows its name and its key beside it, sliding out from behind the button
-    And when the pointer moves to another button the name travels there quickly instead of blinking, its words and its label as one
+    And when the pointer moves to another button the name travels there quickly instead of blinking, its words and its label as one, and the button lights up with it
     And its words never show outside the label, only one name is out at a time, and the label is as wide as its words
     And after the pointer runs over all three buttons and back, the name of the last one stands beside it, with none on the way
     And when the pointer leaves, even while it keeps moving, everything shuts at once

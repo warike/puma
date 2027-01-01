@@ -69,10 +69,11 @@ struct SideChoiceNames: View {
         else if let pointed, choices.indices.contains(pointed) { name(choices[pointed], at: pointed).arrives(.behind) }
     }
 
-    /// Centred on the middle of its button. Its words and the width of its label change at once, so that the label is
-    /// always as wide as its words and no words are ever out of it; only where it stands travels, in `Motion.hop`.
+    /// Centred on the middle of its button. For another button its words and the width of its label change at once, so
+    /// that the label is always as wide as its words and no words are ever out of it; only where it stands travels, in
+    /// `Motion.hop`. The first name still comes out from behind its button.
     private func name(_ choice: SideChoice, at place: Int) -> some View {
-        SideName(choice.name).transaction { $0.animation = nil }.frame(height: 0)
+        SideName(choice.name).transaction(value: place) { $0.animation = nil }.frame(height: 0)
             .modifier(Drop(y: SideChoices.middle(of: place, heights: choices.map(\.height))))
     }
 }
