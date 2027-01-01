@@ -11,6 +11,8 @@ final class KeyboardController: UIInputViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        // Puma's round mic is the keyboard's dictation: the system's own microphone key is turned off.
+        hasDictationKey = true
         let keyboard = PhoneStartup.keyboard { [opener] in opener.open() }
         keyboard.onInsert = { [weak self] in self?.textDocumentProxy.insertText($0) }
         keyboard.onKey = { [weak self] in self?.press($0) }
@@ -33,6 +35,8 @@ final class KeyboardController: UIInputViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        // Where iOS draws its own globe under the keyboard, a second one would be one too many.
+        keyboard?.needsGlobe = needsInputModeSwitchKey
         keyboard?.show(true)
     }
 

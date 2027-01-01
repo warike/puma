@@ -10,13 +10,31 @@ public final class PhoneSound: SoundSources {
     private let listener = Listener()
     private let file: URL?
     private let lostAfter: Duration?
-    private var cooling: Task<Void, Never>?
+    /// Turns the input off at the end of the ready time, or when the recording that outlasted it ends.
+    private lazy var hold = MicrophoneHold { [weak self] in self?.turnOff() }
+    private var observers: [any NSObjectProtocol] = []
 
     /// `file`: a recording that is heard instead of the room, for the simulator; `lostAfter`: when that microphone goes away.
     public init(file: URL? = nil, lostAfter: Duration? = nil) {
         self.file = file
         self.lostAfter = lostAfter
+        let center = NotificationCenter.default
+        // A call, Siri or an alarm takes the microphone: the recording is lost, as on the Mac, so what was heard goes in.
+        observers.append(center.addObserver(forName: AVAudioSession.interruptionNotification, object: AVAudioSession.sharedInstance(), queue: .main) {
+            [listener] note in
+            let type = (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt).flatMap(AVAudioSession.InterruptionType.init)
+            if type == .began { MainActor.assumeIsolated { listener.lose() } }
+        })
+        // Headphones in or out mid-recording: the engine stops itself, so pick up the new input, or lose the recording.
+        observers.append(center.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.listener.isOn else { return }
+                do { try self.open() } catch { self.listener.lose() }
+            }
+        })
     }
+
+    isolated deinit { observers.forEach(NotificationCenter.default.removeObserver) }
 
     public let microphones: [MicrophoneChoice] = []
 
@@ -26,20 +44,32 @@ public final class PhoneSound: SoundSources {
         guard side == .room else { throw PhoneSoundError(errorDescription: "An app cannot hear the other side of a phone call") }
         if let file { return try RecordedMicrophone(file, lostAfter: lostAfter) }
         try open()
-        return PhoneMicrophone(listener: listener)
+        return recording()
     }
 
-    /// Keeps the input on, the sound dropped, until `end`; then it stops and the microphone mark goes away.
+    /// One recording's share of the input, which is already on.
+    func recording() -> PhoneMicrophone {
+        PhoneMicrophone(listener: listener) { [weak self] in self?.hold.recording($0) }
+    }
+
+    /// Keeps the input on, the sound dropped, until `end`; then it stops and the microphone mark goes away. Before the
+    /// person has allowed the microphone, nothing opens: iOS would ask at once, before they pressed anything.
     public func keepOn(until end: Date) {
+        guard file != nil || AVAudioApplication.shared.recordPermission == .granted else { return }
         try? (file == nil ? open() : playSilence())
-        cooling?.cancel()
-        cooling = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(max(0, end.timeIntervalSinceNow)))
-            guard !Task.isCancelled, let self, !self.listener.isOn else { return }
-            self.engine.inputNode.removeTap(onBus: 0)
-            self.engine.stop()
-            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-        }
+        hold.keep(until: end)
+    }
+
+    /// Asking for `inputNode` makes the input, so only a running engine that listens to the room is asked for it.
+    /// The input is on, or the silence that keeps the app awake while a file stands in for it. After a call or a headset
+    /// change the engine may have stopped by itself.
+    public var isOn: Bool { engine.isRunning }
+
+    private func turnOff() {
+        guard engine.isRunning else { return }
+        if file == nil { engine.inputNode.removeTap(onBus: 0) }
+        engine.stop()
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
     /// With a file for a microphone, the app still has to stay awake in the background: it plays silence, at no volume.
@@ -88,19 +118,36 @@ struct PhoneSoundError: LocalizedError { let errorDescription: String? }
 final class Listener: @unchecked Sendable {
     private let lock = NSLock()
     private var onSound: (@Sendable ([Float], Date) -> Void)?
+    private var onLost: (@MainActor () -> Void)?
 
     var isOn: Bool { lock.withLock { onSound != nil } }
-    func listen(_ onSound: (@Sendable ([Float], Date) -> Void)?) { lock.withLock { self.onSound = onSound } }
+    func listen(_ onSound: (@Sendable ([Float], Date) -> Void)?, onLost: (@MainActor () -> Void)? = nil) {
+        lock.withLock { (self.onSound, self.onLost) = (onSound, onLost) }
+    }
     func hear(_ sound: [Float], _ at: Date) { lock.withLock { onSound }?(sound, at) }
+    /// The microphone went away: whoever hears it now is told once.
+    @MainActor func lose() { lock.withLock { defer { onLost = nil }; return onLost }?() }
 }
 
 /// One recording's share of the input that `PhoneSound` keeps on.
 final class PhoneMicrophone: SoundSource {
     private let listener: Listener
+    private let isRecording: @MainActor (Bool) -> Void
 
-    init(listener: Listener) { self.listener = listener }
+    /// `isRecording`: told when this recording starts and ends.
+    init(listener: Listener, isRecording: @escaping @MainActor (Bool) -> Void) {
+        self.listener = listener
+        self.isRecording = isRecording
+    }
 
-    func start(onSound: @escaping @Sendable ([Float], Date) -> Void, onLost: @escaping @MainActor () -> Void) { listener.listen(onSound) }
-    func stop() { listener.listen(nil) }
+    func start(onSound: @escaping @Sendable ([Float], Date) -> Void, onLost: @escaping @MainActor () -> Void) {
+        listener.listen(onSound, onLost: onLost)
+        isRecording(true)
+    }
+
+    func stop() {
+        listener.listen(nil)
+        isRecording(false)
+    }
 }
 #endif

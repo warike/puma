@@ -164,6 +164,19 @@ import Testing
         withExtendedLifetime(bridge) {}
     }
 
+    /// The microphone was not allowed, or would not open: the keyboard is not told Puma is ready, so a tap opens Puma.
+    @Test func readyIsSaidOnlyWhileTheInputIsOn() async {
+        let bench = await Bench()
+        var isOn = false
+        let line = HandKeyboard(), bridge = KeyboardBridge(app: bench.app, line: line) { isOn }
+        bridge.wake()
+        bridge.beat()
+        #expect(!line.answers.contains { if case .ready = $0 { true } else { false } })
+        isOn = true
+        bridge.beat()
+        guard case .ready = line.answers.last else { Issue.record("not ready: \(line.answers)"); return }
+    }
+
     @Test func aBusyMicrophoneSaysSo() async {
         let bench = await Bench()
         let (bridge, line) = bridge(bench)

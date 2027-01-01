@@ -28,6 +28,17 @@ public struct Note: Codable, Identifiable, Hashable, Sendable {
 
     public var name: String { title.flatMap { $0.isEmpty ? nil : $0 } ?? "Untitled" }
 
+    /// The title, or else the first words of what was said: what the phone's list and page show.
+    public var shortTitle: String {
+        if let title, !title.isEmpty { return title }
+        let words = text.split(whereSeparator: \.isWhitespace), first = words.prefix(Self.shortTitleWords).joined(separator: " ")
+        if first.isEmpty { return name }
+        return words.count > Self.shortTitleWords ? first + "…" : first
+    }
+
+    /// How many words of a note without a title head it.
+    static let shortTitleWords = 8
+
     /// Nothing worth keeping: no words, and no title but the calendar's.
     public var isEmpty: Bool { text.isEmpty && (thoughts ?? "").isEmpty && ((title ?? "").isEmpty || guests != nil) }
 

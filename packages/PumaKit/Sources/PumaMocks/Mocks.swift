@@ -265,13 +265,18 @@ public final class HandKeys: ShortcutKeys {
 public final class OpenAccess: MacAccess {
     public private(set) var panes: [SettingsPane] = []
     public private(set) var links: [URL] = []
+    /// How often the microphone was asked for.
+    public private(set) var askedForMicrophone = 0
     public let microphone: Permission
     public var canPaste: Bool
     public init(microphone: Permission = .granted, canPaste: Bool = true) {
         self.microphone = microphone
         self.canPaste = canPaste
     }
-    public func askForMicrophone() async -> Bool { true }
+    public func askForMicrophone() async -> Bool {
+        askedForMicrophone += 1
+        return true
+    }
     public func askEarly(onTyping: @escaping @MainActor () -> Void) {}
     public func open(_ pane: SettingsPane) { panes.append(pane) }
     public func open(_ url: URL) { links.append(url) }

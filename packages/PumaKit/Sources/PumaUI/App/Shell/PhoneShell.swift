@@ -8,17 +8,20 @@ public struct PhoneShell: View {
     public init(phone: PhoneApp) { self.phone = phone }
 
     public var body: some View {
-        Group {
-            if phone.app.recorder.mode == .noting {
-                RecordingPage(phone: phone)
-            } else if phone.reading != nil {
-                NotePage(phone: phone)
-            } else {
-                NotesPage(phone: phone)
+        if phone.app.recorder.mode == .noting {
+            RecordingPage(phone: phone).frame(maxWidth: .infinity, maxHeight: .infinity).pane(.page)
+        } else {
+            // A note opens over the notes, with iOS's own back button to them.
+            NavigationStack {
+                NotesPage(phone: phone).frame(maxWidth: .infinity, maxHeight: .infinity).pane(.page)
+                    .navigationTitle("Notes").barHidden()
+                    .navigationDestination(isPresented: Bindable(phone).isReading) {
+                        NotePage(phone: phone).frame(maxWidth: .infinity, maxHeight: .infinity).pane(.page)
+                    }
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity).pane(.page)
     }
+
 }
 
 /// The Puma keyboard, in the keyboard's own extension.

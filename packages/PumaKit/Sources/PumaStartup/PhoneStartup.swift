@@ -21,7 +21,7 @@ import PumaUI
                                 access: PhoneAccess(hearsFile: soundFile != nil), signIn: NoSignIn(), meaning: MacMeaning())
         let preferences = Preferences(store: store)
         preferences.hearsMac = false
-        return PhoneApp(app: AppModel(services: services, preferences: preferences), line: line) { sounds.keepOn(until: $0) }
+        return PhoneApp(app: AppModel(services: services, preferences: preferences), line: line, keepOn: { sounds.keepOn(until: $0) }, inputIsOn: { sounds.isOn })
     }
 
     /// The keyboard's model. `open`: opens Puma; only the keyboard's own view can.

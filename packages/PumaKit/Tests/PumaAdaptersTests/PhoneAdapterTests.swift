@@ -1,3 +1,6 @@
+#if os(iOS)
+import AVFoundation
+#endif
 import Foundation
 @testable import PumaAdapters
 import PumaCore
@@ -35,6 +38,39 @@ import Testing
         #expect(heard.loudest > 0.1)
     }
 
+    @Test func theMicrophoneGoesAtTheEndOfTheReadyTime() async {
+        let clock = DrivenTime()
+        var stops = 0
+        let hold = MicrophoneHold(time: clock.time) { stops += 1 }
+        hold.keep(until: clock.time.now().addingTimeInterval(Link.ready))
+        await hold.waiting?.value
+        #expect(stops == 1)
+        #expect(clock.seconds == Link.ready)
+    }
+
+    @Test func aNoteThatOutlastsTheReadyTimeTurnsItOffWhenItEnds() async {
+        let clock = DrivenTime()
+        var stops = 0
+        let hold = MicrophoneHold(time: clock.time) { stops += 1 }
+        hold.recording(true)
+        hold.keep(until: clock.time.now().addingTimeInterval(Link.ready))
+        await hold.waiting?.value
+        #expect(stops == 0)
+        hold.recording(false)
+        #expect(stops == 1)
+    }
+
+    @Test func aNewReadyTimeMovesTheEnd() async {
+        let clock = DrivenTime()
+        var stops = 0
+        let hold = MicrophoneHold(time: clock.time) { stops += 1 }
+        hold.keep(until: clock.time.now().addingTimeInterval(Link.ready))
+        hold.keep(until: clock.time.now().addingTimeInterval(2 * Link.ready))
+        await hold.waiting?.value
+        #expect(stops == 1)
+        #expect(clock.seconds == 2 * Link.ready)
+    }
+
     @Test func aRecordedMicrophoneCanGoAway() async {
         let microphone = RecordedMicrophone(sound: [0.2, 0.2], lostAfter: .milliseconds(200))
         var isLost = false
@@ -46,6 +82,26 @@ import Testing
     @Test func theMicrophoneHearsOnlyTheRoom() {
         #expect(throws: (any Error).self) { try PhoneSound().source(for: .call, microphone: nil) }
         #expect(PhoneAccess(hearsFile: true).microphone == .granted)
+    }
+
+    /// A call, Siri or an alarm takes the microphone: the recording is lost, so what was heard still goes in. The test
+    /// never opens the input: the simulator's microphone is the Mac's own.
+    @Test func anInterruptionLosesTheRecording() {
+        let sound = PhoneSound(), recording = sound.recording()
+        var lost = 0
+        recording.start(onSound: { _, _ in }, onLost: { lost += 1 })
+        interrupt(.ended)
+        #expect(lost == 0)
+        interrupt(.began)
+        #expect(lost == 1)
+        recording.stop()
+        interrupt(.began)
+        #expect(lost == 1)
+    }
+
+    private func interrupt(_ type: AVAudioSession.InterruptionType) {
+        NotificationCenter.default.post(name: AVAudioSession.interruptionNotification, object: AVAudioSession.sharedInstance(),
+                                        userInfo: [AVAudioSessionInterruptionTypeKey: type.rawValue])
     }
     #endif
 }

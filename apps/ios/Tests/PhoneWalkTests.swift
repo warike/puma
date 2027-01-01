@@ -23,11 +23,18 @@ import XCTest
         XCTAssertTrue(said.waitForExistence(timeout: 30), "never heard \(words)")
     }
 
+    /// `tools/native/phone-walk.sh` runs this one alone, right after a fresh install: the keyboard has never talked to Puma.
+    func testAFreshInstallExplainsFullAccess() {
+        let (app, _) = apps()
+        app.launch()
+        XCTAssertTrue(app.staticTexts[PhoneWalk.fullAccess].waitForExistence(timeout: 10))
+        picture("R5-0-full-access", of: app)
+    }
+
     func testTheNotetakerStartsFromOneButton() {
         let (app, _) = apps()
         app.launch()
-        XCTAssertTrue(app.staticTexts["Full Access lets the keyboard talk to Puma. Nothing leaves this phone."].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["Hears the room, not the other side of a phone call."].exists)
+        XCTAssertTrue(app.staticTexts["Hears the room, not the other side of a phone call."].waitForExistence(timeout: 10))
         picture("R5-1-notes", of: app)
         app.buttons["Start Notetaker"].tap()
         XCTAssertTrue(app.buttons["Stop"].waitForExistence(timeout: 5))
@@ -111,6 +118,17 @@ import XCTest
         fieldGets(PhoneWalk.words, field)
     }
 
+    /// Puma is not running: the mic opens it, and iOS's way back returns to the app the person was typing in.
+    func testTheMicOpensPumaWhenItIsClosed() {
+        let (app, host) = apps()
+        app.terminate()
+        host.launch()
+        let (_, keyboard) = pumaKeyboard(in: host)
+        keyboard.buttons["Dictate"].tap()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 15))
+        picture("R4-4-opens-puma", of: app)
+    }
+
     func testTheKeyboardPutsTheWordsInTheField() {
         let (app, host) = apps()
         app.launch()
@@ -132,6 +150,11 @@ import XCTest
         fieldGets(PhoneWalk.words, field)
         XCTAssertEqual(keyboard.frame.height, height, accuracy: 0.5)
         picture("R4-3-pasted", of: host)
-        for key in ["Space", "Delete", "Return", "Next keyboard"] { XCTAssertTrue(host.buttons[key].exists, key) }
+        // The globe is the keyboard's only where iOS draws none of its own under it.
+        for key in ["Space", "Delete", "Return"] { XCTAssertTrue(host.buttons[key].exists, key) }
+        // The keyboard has talked to Puma, so it has Full Access: the notes no longer explain it.
+        app.activate()
+        XCTAssertTrue(app.staticTexts["Hears the room, not the other side of a phone call."].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts[PhoneWalk.fullAccess].exists)
     }
 }

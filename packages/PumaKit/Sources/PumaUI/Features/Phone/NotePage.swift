@@ -10,8 +10,7 @@ struct NotePage: View {
     var body: some View {
         PageScroll {
             VStack(alignment: .leading, spacing: Space.l) {
-                Button("Notes") { phone.closeNote() }.buttonStyle(.words())
-                Title(meeting.note.name, .page)
+                Title(meeting.note.shortTitle, .page)
                 if let summary = meeting.note.summary, !summary.isEmpty {
                     SectionHeader("Summary")
                     MarkdownText(summary)

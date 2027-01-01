@@ -56,8 +56,8 @@ import Testing
     }
 
     @Test func noAnswerOpensTheApp() async {
-        let link = HandApp(), time = DrivenTime(), keyboard = KeyboardModel(link: link, time: time.time)
-        link.say(.ready(until: Date().addingTimeInterval(200)))
+        let link = HandApp(), time = DrivenTime(), keyboard = KeyboardModel(link: link, time: time.time), now = time.time.now()
+        link.say(.ready(until: now.addingTimeInterval(200)), beat: now)
         keyboard.tapMic()
         #expect(link.opened == 0)
         await keyboard.waiting?.value
@@ -66,10 +66,10 @@ import Testing
     }
 
     @Test func anAnswerInTimeOpensNothing() async throws {
-        let link = HandApp(), time = DrivenTime(), keyboard = KeyboardModel(link: link, time: time.time)
-        link.say(.ready(until: Date().addingTimeInterval(200)))
+        let link = HandApp(), time = DrivenTime(), keyboard = KeyboardModel(link: link, time: time.time), now = time.time.now()
+        link.say(.ready(until: now.addingTimeInterval(200)), beat: now)
         keyboard.tapMic()
-        link.say(.listening(id: try #require(link.asks.last?.id), levels: [], words: ""))
+        link.say(.listening(id: try #require(link.asks.last?.id), levels: [], words: ""), beat: now)
         await keyboard.waiting?.value
         #expect(link.opened == 0)
         #expect(time.seconds == Link.askPatience)
@@ -116,6 +116,20 @@ import Testing
         link.say(.listening(id: id, levels: [0.4], words: "Move the design review."))
         link.say(.text(id: id, "Move the design review."))
         #expect(keyboard.state == .ready(until: until))
+    }
+
+    /// The app's ready time ended while the words were written down: the keyboard makes up none of its own, so a tap
+    /// opens Puma instead of promising a dictation the app cannot start.
+    @Test func theTextInAfterTheReadyTimeShowsPumaClosed() async throws {
+        let link = HandApp(), clock = DrivenTime(), keyboard = KeyboardModel(link: link, time: clock.time)
+        let until = clock.time.now().addingTimeInterval(Link.ready)
+        link.say(.ready(until: until), beat: clock.time.now())
+        keyboard.tapMic()
+        let id = try #require(link.asks.last?.id)
+        link.say(.listening(id: id, levels: [0.4], words: "Move the design review."), beat: clock.time.now())
+        await clock.time.pause(Link.ready + 1)
+        link.say(.text(id: id, "Move the design review."), beat: clock.time.now())
+        #expect(keyboard.state == .closed)
     }
 
     @Test func readyShowsItsEnd() {

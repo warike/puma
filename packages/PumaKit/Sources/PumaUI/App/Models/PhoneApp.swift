@@ -8,15 +8,19 @@ import PumaCore
     @ObservationIgnored public let keyboard: KeyboardBridge
     /// The note on the screen; nil: the notes.
     public private(set) var reading: UUID?
+    /// The Puma keyboard has Full Access: without it, it cannot write to the shared folder, so its first ask shows it.
+    public private(set) var keyboardHasFullAccess = false
     @ObservationIgnored private let keepOn: @MainActor (Date) -> Void
     @ObservationIgnored private var beating: Task<Void, Never>?
     @ObservationIgnored private var keptOn = Date.distantPast
 
-    /// `keepOn`: keeps the microphone on until a time, so that the keyboard can start a dictation from the background.
-    public init(app: AppModel, line: any KeyboardLine, keepOn: @escaping @MainActor (Date) -> Void = { _ in }) {
+    /// `keepOn`: keeps the microphone on until a time, so that the keyboard can start a dictation from the background;
+    /// `inputIsOn`: it is on now. The keyboard is told Puma is ready only while it is.
+    public init(app: AppModel, line: any KeyboardLine, keepOn: @escaping @MainActor (Date) -> Void = { _ in },
+                inputIsOn: @escaping @MainActor () -> Bool = { true }) {
         self.app = app
         self.keepOn = keepOn
-        keyboard = KeyboardBridge(app: app, line: line)
+        keyboard = KeyboardBridge(app: app, line: line, inputIsOn: inputIsOn)
     }
 
     /// The phone's own model writes titles and summaries when it is there: a fresh phone has chosen none.
@@ -33,6 +37,16 @@ import PumaCore
         beat()
     }
 
+    /// Opened by the keyboard's mic, pressed on purpose: the one time, besides a recording, that Puma asks for the
+    /// microphone. Once allowed, it goes on, so the keyboard can start dictations from the background.
+    public func openedByKeyboard() async {
+        wake()
+        let access = app.services.access
+        guard access.microphone == .notAsked, await access.askForMicrophone() else { return }
+        keptOn = .distantPast
+        beat()
+    }
+
     public func startNotetaker() {
         app.notetaker.begin()
         reading = app.meeting.id
@@ -45,14 +59,23 @@ import PumaCore
 
     public func closeNote() { reading = nil }
 
+    /// A note is open: false closes it, as iOS's back button does.
+    public var isReading: Bool {
+        get { reading != nil }
+        set { if !newValue { closeNote() } }
+    }
+
     /// The notes, a day at a time, the newest first.
     public var days: [NoteDay] { NoteDay.group(app.notes.saved) }
 
+    /// The input first, so that the beat can already say Puma is ready.
     private func beat() {
+        if keyboard.readyUntil != keptOn {
+            keptOn = keyboard.readyUntil
+            keepOn(keptOn)
+        }
         keyboard.beat()
-        guard keyboard.readyUntil != keptOn else { return }
-        keptOn = keyboard.readyUntil
-        keepOn(keptOn)
+        if !keyboardHasFullAccess, keyboard.hasHeardTheKeyboard { keyboardHasFullAccess = true }
     }
 
     isolated deinit { beating?.cancel() }

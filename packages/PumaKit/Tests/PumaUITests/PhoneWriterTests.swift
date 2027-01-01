@@ -12,6 +12,31 @@ import Testing
         #expect(bench.app.preferences.writer == .mac)
     }
 
+    /// The keyboard can write to the shared folder only with Full Access: its first ask shows it has it.
+    @Test func theFullAccessLineGoesOnceTheKeyboardTalks() async {
+        let bench = await Bench()
+        let line = HandKeyboard(), phone = PhoneApp(app: bench.app, line: line)
+        phone.start()
+        #expect(!phone.keyboardHasFullAccess)
+        line.write(KeyboardAsk(id: UUID(), act: .start, isShowing: false, beat: Date()))
+        phone.wake()
+        #expect(phone.keyboardHasFullAccess)
+    }
+
+    /// A fresh install: opening Puma asks for nothing, the keyboard's mic, pressed on purpose, asks for the microphone
+    /// and then turns it on, so the keyboard can start dictations.
+    @Test func theKeyboardsMicAsksForTheMicrophone() async {
+        let bench = await Bench(microphone: .notAsked)
+        var keptOn = 0
+        let phone = PhoneApp(app: bench.app, line: HandKeyboard(), keepOn: { _ in keptOn += 1 })
+        phone.wake()
+        #expect(bench.access.askedForMicrophone == 0)
+        let before = keptOn
+        await phone.openedByKeyboard()
+        #expect(bench.access.askedForMicrophone == 1)
+        #expect(keptOn > before)
+    }
+
     @Test func withoutTheModelNoWriterIsChosen() async {
         let bench = await Bench(writing: ScriptedWriting(ready: []))
         PhoneApp(app: bench.app, line: HandKeyboard()).start()

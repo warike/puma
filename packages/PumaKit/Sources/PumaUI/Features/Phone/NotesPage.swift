@@ -21,7 +21,7 @@ struct NotesPage: View {
                     ForEach(phone.days) { day in
                         SectionHeader(day.day.dayTitle)
                         LineCard {
-                            ForEach(day.notes) { note in NoteLine(time: note.date.time, text: note.title ?? note.text) { phone.read(note) } }
+                            ForEach(day.notes) { note in NoteLine(time: note.date.time, text: note.shortTitle) { phone.read(note) } }
                         }
                     }
                 }
@@ -29,9 +29,11 @@ struct NotesPage: View {
             }
         } bottom: {
             VStack(alignment: .leading, spacing: Space.l) {
-                // In line with the button under it: as wide, with the same margins.
-                IconNote("Full Access lets the keyboard talk to Puma. Nothing leaves this phone.", symbol: "keyboard")
-                    .frame(maxWidth: Metrics.Phone.start, alignment: .leading).padding(.horizontal, Space.l).frame(maxWidth: .infinity)
+                // Until the keyboard has Full Access. In line with the button under it: as wide, with the same margins.
+                if !phone.keyboardHasFullAccess {
+                    IconNote("Full Access lets the keyboard talk to Puma. Nothing leaves this phone.", symbol: "keyboard")
+                        .frame(maxWidth: Metrics.Phone.start, alignment: .leading).padding(.horizontal, Space.l).frame(maxWidth: .infinity)
+                }
                 BigStart("Start Notetaker", symbol: "record.circle", note: "Hears the room, not the other side of a phone call.") { phone.startNotetaker() }
             }
             .padding(.bottom, Space.xl)

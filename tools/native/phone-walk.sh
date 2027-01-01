@@ -47,27 +47,33 @@ keyboardOn() {
   xcrun simctl shutdown "$1" && xcrun simctl bootstatus "$1" -b >/dev/null
 }
 
+# The case that reads the notes before the keyboard has ever talked to Puma.
+fresh="PumaWalkTests/PhoneWalkTests/testAFreshInstallExplainsFullAccess"
 for pair in "Puma walk iPhone:com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro" "Puma walk iPad:com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M4-8GB"; do
   name="${pair%%:*}"
   [ -z "${ONLY:-}" ] || [ "${name##* }" = "$ONLY" ] || continue
   id="$(device "$name" "${pair#*:}")"
   trap 'xcrun simctl shutdown "$id" >/dev/null 2>&1 || true' EXIT
   xcrun simctl bootstatus "$id" -b >/dev/null
-  # A fresh install each walk: no notes from the last one.
-  xcrun simctl uninstall "$id" tech.warike.puma >/dev/null 2>&1 || true
-  xcrun simctl install "$id" "$products/Debug-iphonesimulator/Puma.app"
-  xcrun simctl install "$id" "$products/Debug-iphonesimulator/PumaHost.app"
-  keyboardOn "$id"
   for look in ${LOOKS:-light dark}; do
+    # A fresh install each look: no notes from the last one, and a keyboard that has not talked to Puma yet.
+    xcrun simctl uninstall "$id" tech.warike.puma >/dev/null 2>&1 || true
+    xcrun simctl install "$id" "$products/Debug-iphonesimulator/Puma.app"
+    xcrun simctl install "$id" "$products/Debug-iphonesimulator/PumaHost.app"
+    keyboardOn "$id"
     xcrun simctl ui "$id" appearance "$look"
-    result="$out/${name##* }-$look.xcresult"
-    rm -rf "$result" "$result.pictures"
-    TEST_RUNNER_PUMA_CLIP="$PWD/$out/clip.wav" TEST_RUNNER_PUMA_SILENCE="$PWD/$out/silence.wav" TEST_RUNNER_PUMA_WORDS="lunch" \
-      xcodebuild -quiet test-without-building -xctestrun "$(ls "$products"/*.xctestrun | head -1)" -destination "id=$id" -resultBundlePath "$result" || failed=1
     pictures="$out/${name##* }-$look" && rm -rf "$pictures" && mkdir -p "$pictures"
-    xcrun xcresulttool export attachments --path "$result" --output-path "$result.pictures" >/dev/null
-    # Each picture by the name the walk gave it.
-    python3 - "$result.pictures" "$pictures" <<'NAMES'
+    # First the one case that needs the fresh install, alone; then every other case.
+    for part in fresh rest; do
+      result="$out/${name##* }-$look-$part.xcresult"
+      rm -rf "$result" "$result.pictures"
+      if [ "$part" = fresh ]; then pick="-only-testing:$fresh"; else pick="-skip-testing:$fresh"; fi
+      TEST_RUNNER_PUMA_CLIP="$PWD/$out/clip.wav" TEST_RUNNER_PUMA_SILENCE="$PWD/$out/silence.wav" TEST_RUNNER_PUMA_WORDS="lunch" \
+        xcodebuild -quiet test-without-building -xctestrun "$(ls "$products"/*.xctestrun | head -1)" -destination "id=$id" \
+        -resultBundlePath "$result" "$pick" || failed=1
+      xcrun xcresulttool export attachments --path "$result" --output-path "$result.pictures" >/dev/null
+      # Each picture by the name the walk gave it.
+      python3 - "$result.pictures" "$pictures" <<'NAMES'
 import json, shutil, sys
 found, to = sys.argv[1:]
 for test in json.load(open(f"{found}/manifest.json")):
@@ -75,6 +81,7 @@ for test in json.load(open(f"{found}/manifest.json")):
         if shot["exportedFileName"].endswith(".png"):
             shutil.copy(f"{found}/{shot['exportedFileName']}", f"{to}/{shot['suggestedHumanReadableName'].split('_0_')[0]}.png")
 NAMES
+    done
   done
   xcrun simctl shutdown "$id"
 done

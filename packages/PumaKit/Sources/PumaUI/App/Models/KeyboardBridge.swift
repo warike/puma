@@ -12,10 +12,16 @@ import PumaCore
     private var done: UUID?
     /// Until when the app listens for the keyboard without being opened.
     public private(set) var readyUntil = Date.distantPast
+    /// The keyboard has written to the shared folder at least once, which it can only do with Full Access.
+    public var hasHeardTheKeyboard: Bool { line.lastAsk != nil }
 
-    public init(app: AppModel, line: any KeyboardLine) {
+    /// The phone's input is on: iOS lets no app start it from the background, so only then can the keyboard start one.
+    private let inputIsOn: @MainActor () -> Bool
+
+    public init(app: AppModel, line: any KeyboardLine, inputIsOn: @escaping @MainActor () -> Bool = { true }) {
         self.app = app
         self.line = line
+        self.inputIsOn = inputIsOn
         line.listen { [weak self] in self?.take($0) }
     }
 
@@ -100,7 +106,7 @@ import PumaCore
             line.answer(.listening(id: asking, levels: app.recorder.levels, words: Word.join(app.recorder.live[.room] ?? [])))
         } else if let id = line.finishing, holds(id, at: now) {
             return
-        } else if readyUntil > now {
+        } else if readyUntil > now, inputIsOn() {
             line.answer(.ready(until: readyUntil))
         }
     }

@@ -10,4 +10,6 @@ enum PhoneWalk {
     static var silence: String { ProcessInfo.processInfo.environment["PUMA_SILENCE"] ?? "" }
     /// The recording's last word: once it shows, all of it was heard, and the field must end up with it.
     static var words: String { ProcessInfo.processInfo.environment["PUMA_WORDS"] ?? "lunch" }
+    /// The notes' line until the keyboard has talked to Puma.
+    static let fullAccess = "Full Access lets the keyboard talk to Puma. Nothing leaves this phone."
 }

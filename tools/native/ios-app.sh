@@ -7,10 +7,19 @@ action="${1:-build}"
 IOS=1 bash tools/native/vendor.sh
 models=build/ios/models
 mkdir -p "$models/speakers"
+# Each model is unpacked beside the folder the app carries and moved in whole: a build stopped halfway leaves no half
+# model that the next build would take for a whole one.
 for model in en-es-it-pt.tzf nl-sv-no-da-is-af.tzf silero_vad.onnx tinylid.bin tinypar.tpar; do
-  [ -f "$models/$model" ] || gunzip -c "vendor/tinyasr/models/$model.gz" > "$models/$model"
+  [ -f "$models/$model" ] && continue
+  part="$(mktemp build/ios/.model.XXXXXX)"
+  gunzip -c "vendor/tinyasr/models/$model.gz" > "$part"
+  mv "$part" "$models/$model"
 done
-[ -d "$models/speakers/speaker-diarization" ] || cp -R vendor/voices-* "$models/speakers/speaker-diarization"  # the name FluidAudio looks for
+if [ ! -d "$models/speakers/speaker-diarization" ]; then  # the name FluidAudio looks for
+  part="$(mktemp -d build/ios/.voices.XXXXXX)"
+  cp -R vendor/voices-*/. "$part"
+  mv "$part" "$models/speakers/speaker-diarization"
+fi
 xcodegen generate --quiet --spec apps/ios/project.yml --project build/ios
 # The Mac app's pins, so that both build the same packages.
 pins=build/ios/Puma.xcodeproj/project.xcworkspace/xcshareddata/swiftpm

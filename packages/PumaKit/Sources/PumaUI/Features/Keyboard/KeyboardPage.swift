@@ -18,7 +18,7 @@ struct KeyboardPage: View {
                 if case .ready(let until) = keyboard.state { ReadyMark(until: until) }
             }
             TypingKeys {
-                TypingKey("Next keyboard", symbol: "globe") { keyboard.press(.next) }
+                if keyboard.needsGlobe { TypingKey("Next keyboard", symbol: "globe") { keyboard.press(.next) } }
                 TypingKey("Space", symbol: "space", isWide: true) { keyboard.press(.space) }
                 TypingKey("Delete", symbol: "delete.left") { keyboard.press(.delete) }
                 TypingKey("Return", symbol: "return") { keyboard.press(.newLine) }

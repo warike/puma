@@ -9,6 +9,8 @@ import PumaCore
     public enum HostKey { case next, space, delete, newLine }
 
     public private(set) var state = State.closed
+    /// iOS draws no globe of its own under this keyboard (`needsInputModeSwitchKey`), so the keyboard shows one.
+    public var needsGlobe = true
     /// When the dictation on show began to be heard.
     public private(set) var since: Date?
     /// Puts the text into the field the person types in.
@@ -105,16 +107,18 @@ import PumaCore
     }
 
     private func read(_ line: AppLine) {
-        switch line.shown(at: Date()) {
+        let now = time.now()
+        switch line.shown(at: now) {
         case .text(let id, let text):
             guard id == asking, id != inserted else { return }
             inserted = id
             asking = nil
             onInsert(text)
             say(.finish, id)
-            // The text is in: the mic comes back now, not at the app's next answer.
+            // The text is in: the mic comes back now, not at the app's next answer, but only until the time the app
+            // itself said it is ready. The keyboard makes up none: past it, a tap opens Puma.
             since = nil
-            state = .ready(until: readyUntil ?? Date().addingTimeInterval(Link.ready))
+            state = readyUntil.flatMap { $0 > now ? .ready(until: $0) : nil } ?? .closed
         case .ready(let until):
             since = nil
             readyUntil = until
