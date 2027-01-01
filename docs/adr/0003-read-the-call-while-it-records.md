@@ -32,7 +32,7 @@ The speech library already reads a recording in pieces (`tinyasr_file_push`, `ti
 - The cost of the accurate pass and of the voice windows moves from after the call into it; the total does not grow. Both share the cores with the live words, so the live word lag is measured with them (`make call`).
 - A change of language heard late reads its stretch again, and a wrong first language reads all of it again: rare, and the words come out right.
 - The voices of a call are joined over all of it, as before, so a speaker keeps one name for the whole call.
-- Memory while it records holds the last five minutes of the sound in blocks of a minute, the words, and what the models found in each window of each side, its frames sharing their weights. The allocator keeps freed large blocks dirty for later, 40 to 300 MB more in a long call, sampled each second; turning that off (`MallocLargeCache` 0) made each dictation finish later, so it stays on. The speech library asks for its blocks of 128 KiB or more in size classes (`tools/native/tinyasr.patch`): its live re-decode grows a little with each push, and in classes the next ask fits a block the last one freed, where exact sizes filled the cache with blocks no one asked for again. A change of language or a first language found wrong after more than five minutes leaves what was read before as it was read.
+- Memory while it records holds the last five minutes of the sound in blocks of a minute, the words, and what the models found in each window of each side, its frames sharing their weights. The allocator keeps freed large blocks dirty for later, 40 to 300 MB more in a long call, sampled each second; turning that off (`MallocLargeCache` 0) made each dictation finish later, so it stays on. The speech library asks for its blocks of 128 KiB or more in size classes, an eighth of the power of two at or above each, so a block grows by less than a quarter (`tools/native/tinyasr.patch`, tested each time `vendor.sh` builds it): its live re-decode grows a little with each push, and in classes the next ask fits a block the last one freed, where exact sizes filled the cache with blocks no one asked for again. A change of language or a first language found wrong after more than five minutes leaves what was read before as it was read, also when the change began before the sound still kept.
 
 ## Gates
 
@@ -42,9 +42,9 @@ The speech library already reads a recording in pieces (`tinyasr_file_push`, `ti
 | The sound it reads is placed by when it was heard, losses paid back in a pause | `SoundClockTests` in PumaAdaptersTests, `DriftTests` in PumaCoreTests |
 | A change of language heard late, a wrong first language, holes asked once | `AccuratePassTests` |
 | The note shows before its speakers; ears hear each side; nothing is sorted again at the end | `NotetakerTests.theNoteShowsBeforeItsSpeakers` |
-| A resumed meeting joins what the ears of its parts heard | `RecordingTests.aResumedMeetingJoinsWhatItsEarsHeard` |
+| A resumed meeting joins what the ears of its parts heard | `RecordingTests.aResumedMeetingJoinsWhatItsEarsHeard`, `JoinedEarsTests` (two real ears, where the voice models are) |
 | The weights of the frames of the voice windows are kept once for each different one | `SharedFramesTests` in PumaAdaptersTests |
-| Only the last five minutes of sound are kept, and read again | `SoundTapeTests`, `AccuratePassTests.aFirstLanguageFoundWrongLateIsReadAgainAsFarBackAsTheSoundIsKept` |
+| Only the last five minutes of sound are kept, and read again; a change that began before them keeps what was read | `SoundTapeTests`, `AccuratePassTests.aFirstLanguageFoundWrongLateIsReadAgainAsFarBackAsTheSoundIsKept`, `AccuratePassTests.twoChangesThatBeganBeforeTheKeptSoundKeepWhatWasRead` |
 | Stop to note, stop to speakers, memory, cpu, live lag on 30 and 127 minutes | `make call`, numbers in the pull request |
 | Words and speakers on the bench clips | `make bench` |
 

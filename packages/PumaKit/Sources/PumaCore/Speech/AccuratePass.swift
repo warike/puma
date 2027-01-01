@@ -177,12 +177,17 @@ public struct AccuratePass {
         stretch.looked = stretch.words.count
     }
 
-    /// The rest of its words. Read past its end, as when the change was heard late, it keeps only those before it.
+    /// The rest of its words. Read past its end, as when the change was heard late, it keeps only those before it, and
+    /// those before the sound still kept: the next stretch cannot read them again, so they stay as they were read.
+    /// A stretch let go before it began keeps nothing.
     private mutating func close(_ stretch: Stretch, at end: Int, _ sound: SoundTape, _ library: some AccurateReading) {
         let offset = Sound.seconds(stretch.began)
         var words = stretch.words + (stretch.reader?.finish() ?? []).map { $0.later(by: offset) }
-        if stretch.read > end { words = words.filter { Sound.count($0.start) < end } }
-        if plan.chosen.count > 1 { words = filled(words, stretch.began..<end, stretch.code, sound, library) }
+        let late = stretch.read > end ? min(stretch.read, sound.start) : end
+        // It never ends before it begins.
+        let upTo = max(stretch.began, end, late)
+        if stretch.read > end { words = words.filter { Sound.count($0.start) < upTo } }
+        if plan.chosen.count > 1 { words = filled(words, stretch.began..<upTo, stretch.code, sound, library) }
         done.append(Read(from: stretch.from, code: stretch.code, end: end, words: words))
     }
 

@@ -126,6 +126,35 @@ private func plan(_ changes: [(Double, String)], chosen: [String] = ["en"]) -> A
         #expect(read.words == before + after)
     }
 
+    /// Heard at 390 s of 400, in three chosen languages, when the sound before 60 s is let go: the words read before it stay as they were read, and
+    /// the language it heard last is read from there on.
+    private func heardLate(_ changes: [(Double, String)], reading last: String) -> (read: [Word], expected: [Word]) {
+        let chosen = ["en", "nl", "es"], call = sound(seconds: 400), english = plan([(0, "en")], chosen: chosen)
+        let read = rolling(call, plans: [(0, english), (390, plan(changes, chosen: chosen))])
+        let edge = Sound.seconds(SoundTape(Array(call[..<Sound.count(390)])).start)
+        let before = whole(Array(call[..<Sound.count(edge + 1)]), english).words.filter { $0.start < edge }
+        let after = whole(Array(call[Sound.count(edge)...]), plan([(0, last)], chosen: chosen)).words.map { $0.later(by: edge) }
+        return (read.words, before + after)
+    }
+
+    @Test func twoChangesThatBeganBeforeTheKeptSoundKeepWhatWasRead() {
+        let late = heardLate([(0, "en"), (20, "nl"), (40, "es")], reading: "es")
+        #expect(!late.expected.isEmpty)
+        #expect(late.read == late.expected)
+    }
+
+    @Test func aChangeThatBeganBeforeTheKeptSoundKeepsTheWordsAlreadyRead() {
+        let late = heardLate([(0, "en"), (30, "nl")], reading: "nl")
+        #expect(late.read.contains { $0.text.hasPrefix("en") && $0.start > 30 && $0.start < 60 })
+        #expect(late.read == late.expected)
+    }
+
+    @Test func aWrongFirstLanguageAndAnEarlyChangeKeepWhatWasRead() {
+        // The live reader only rebuilds a plan of one language; the pass holds without that rule.
+        let late = heardLate([(0, "es"), (20, "nl")], reading: "nl")
+        #expect(late.read == late.expected)
+    }
+
     @Test func holesInAnotherLanguageAreFilledOnceEach() {
         let call = sound(seconds: 150, mumbles: [30, 70, 140]), both = plan([(0, "en")], chosen: ["en", "nl"])
         let read = rolling(call, plans: [(0, both)]), end = whole(call, both)
