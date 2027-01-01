@@ -39,6 +39,7 @@
 | `arch-import` | Also: no `@_exported import`, so no module hands its imports on |
 | `arch-targets` | Both packages and `Info.plist` name the same macOS; `PumaKit` and `apps/ios/project.yml` the same iOS |
 | `mac-only-api` | PumaKit builds for the iPhone too: outside the Mac's own folders (`PumaAdapters/Mac`, `PumaCheck`, `apps/macos`), what only macOS has (AppKit, `NSWindow`, `.onExitCommand` and the like) stands inside `#if os(macOS)`. The iOS build in CI finds the rest |
+| `sim-no-mic` | Code built for the iPhone that asks for or opens the microphone (`requestRecordPermission`, `recordPermission`, `.inputNode`, `.playAndRecord`) also says `#if targetEnvironment(simulator)`: the simulator's microphone is the Mac's own, so a simulator build refuses it whatever the launch arguments |
 | `mac-own-fence` | A Swift file in PumaKit's Mac-only folders (`PumaAdapters/Mac`, `PumaCheck`) stands whole inside `#if os(macOS)` … `#endif`, so the iPhone build leaves it out: a new walk file that forgets it breaks the iPhone build. `NoteFolder` is the one file there the iPhone shares |
 | `arch-file-length` | A file has at most 300 lines |
 | `arch-dead-type` | Every type is used |

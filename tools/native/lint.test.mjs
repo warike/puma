@@ -302,6 +302,14 @@ test('a file of PumaKit only the Mac uses stands whole inside #if os(macOS)', ()
   assert.ok(!rules('import PumaCore\n', `${KIT}/PumaAdapters/Mac/NoteFolder.swift`).includes('mac-own-fence'), 'the iPhone keeps notes the same way');
 });
 
+test('code built for the iPhone that reaches the microphone never does so in the simulator', () => {
+  const phone = `${KIT}/PumaAdapters/Sound/PhoneSound.swift`, rules = (source, path) => arch.lintPlace(source, path).map(({ rule }) => rule);
+  assert.ok(rules('import AVFoundation\nlet a = await AVAudioApplication.requestRecordPermission()\n', phone).includes('sim-no-mic'), 'an unguarded question is found');
+  assert.ok(rules('import AVFoundation\nlet input = engine.inputNode\n', phone).includes('sim-no-mic'), 'an unguarded input is found');
+  assert.ok(!rules('import AVFoundation\n#if targetEnvironment(simulator)\nlet may = false\n#endif\nlet input = engine.inputNode\n', phone).includes('sim-no-mic'));
+  assert.ok(!rules('#if os(macOS)\nimport AVFoundation\nlet input = engine.inputNode\n#endif\n', `${KIT}/PumaAdapters/Sound/Microphone.swift`).includes('sim-no-mic'), 'the Mac\'s own microphone is not the simulator\'s');
+});
+
 test('the conventions name every rule and every layer', () => {
   for (const rule of ['dup-chain', ...Object.keys(arch.RULES), ...Object.keys(ui.RULES), ...Object.keys(tests.RULES)]) assert.ok(CONVENTIONS.includes(`\`${rule}\``), rule);
   for (const { path, allow } of arch.LAYERS) {

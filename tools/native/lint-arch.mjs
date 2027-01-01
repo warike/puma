@@ -13,6 +13,7 @@ export const RULES = {
   'arch-adapter-test': 'Every public adapter needs a test in PumaAdaptersTests that names it',
   'arch-targets': 'Each Package.swift, Info.plist and project.yml name the same macOS, and the same iOS',
   'mac-only-api': 'A call only the Mac has stands inside #if os(macOS) in code the iPhone shares',
+  'sim-no-mic': 'Code built for the iPhone that asks for or opens the microphone also says #if targetEnvironment(simulator): the simulator\'s microphone is the Mac\'s own, and a simulator build never reaches it',
   'mac-own-fence': 'A file in a folder of PumaKit only the Mac uses stands whole inside #if os(macOS), so the iPhone build leaves it out',
   'arch-file-length': `A file longer than ${LONGEST} lines does more than one thing`,
   'arch-dead-type': 'Nothing uses this type',
@@ -55,6 +56,8 @@ const STORES = ['PumaAdapters', 'PumaLink', 'PumaStartup', 'PumaCheck'].map((mod
 /** What only macOS has. The folders that are the Mac's own may use it freely. */
 const MAC_ONLY = /^import (AppKit|Carbon|CoreAudio|EventKit)\b|\bNS(Color|Font|Image|Window|Panel|View|Application|Workspace|Pasteboard|Screen|Event|Menu|MenuItem|Hosting\w*|Appearance|Toolbar|Cursor|RunningApplication)\b|\.onExitCommand\b|\.radioGroup\b|\.borderlessButton\b|\bCGEvent\w*|\bAXIsProcessTrusted|\bProcess\(\)/;
 const MAC_OWN = [`${KIT}/PumaAdapters/Mac/`, `${KIT}/PumaCheck/`, 'apps/macos/'];
+/** What asks for the microphone or opens it. */
+const MICROPHONE = /\brequestRecordPermission\b|\brecordPermission\b|\.inputNode\b|\.playAndRecord\b|\.record\b\s*[,)]/;
 /** In a Mac folder, and the iPhone's too: the notes are kept in files the same way on both. */
 const SHARED_IN_MAC = [`${KIT}/PumaAdapters/Mac/NoteFolder.swift`];
 
@@ -69,6 +72,9 @@ export function lintPlace(source, path) {
   const isShared = !MAC_OWN.some((own) => path.startsWith(own));
   const body = source.trim();
   if (!isShared && path.startsWith(`${KIT}/`) && !SHARED_IN_MAC.includes(path) && !(body.startsWith('#if os(macOS)') && body.endsWith('#endif'))) report(1, 'mac-own-fence');
+  const isMacOnly = !isShared || (body.startsWith('#if os(macOS)') && body.endsWith('#endif'));
+  const reaches = lines.findIndex((text) => MICROPHONE.test(text));
+  if (!isMacOnly && !path.includes('/Tests/') && reaches >= 0 && !source.includes('#if targetEnvironment(simulator)')) report(reaches + 1, 'sim-no-mic');
   lines.forEach((text, index) => {
     const directive = text.trim();
     if (directive.startsWith('#if')) fences.push(/^#if os\(macOS\)\s*$/.test(directive));

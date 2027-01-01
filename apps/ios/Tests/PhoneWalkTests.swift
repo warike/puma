@@ -126,6 +126,9 @@ import XCTest
         let (_, keyboard) = pumaKeyboard(in: host)
         keyboard.buttons["Dictate"].tap()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 15))
+        // Started by its link, Puma still hears the recording: nothing asks for the simulator's microphone, the Mac's own.
+        let asks = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        XCTAssertFalse(asks.waitForExistence(timeout: 5), "something asked for the microphone: \(asks.label)")
         picture("R4-4-opens-puma", of: app)
     }
 

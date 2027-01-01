@@ -84,6 +84,17 @@ import Testing
         #expect(PhoneAccess(hearsFile: true).microphone == .granted)
     }
 
+    #if targetEnvironment(simulator)
+    /// The simulator's microphone is the Mac's own: nothing here asks for it or opens it, whatever the launch arguments.
+    @Test func theSimulatorNeverReachesTheMicrophone() async {
+        #expect(PhoneAccess().microphone == .denied)
+        #expect(await PhoneAccess().askForMicrophone() == false)
+        #expect(throws: (any Error).self) { try PhoneSound().source(for: .room, microphone: nil) }
+        PhoneSound().keepOn(until: Date().addingTimeInterval(60))
+        #expect(!PhoneSound().isOn)
+    }
+    #endif
+
     /// A call, Siri or an alarm takes the microphone: the recording is lost, so what was heard still goes in. The test
     /// never opens the input: the simulator's microphone is the Mac's own.
     @Test func anInterruptionLosesTheRecording() {

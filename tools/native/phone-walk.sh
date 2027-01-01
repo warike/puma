@@ -61,6 +61,9 @@ for pair in "Puma walk iPhone:com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pr
     xcrun simctl install "$id" "$products/Debug-iphonesimulator/Puma.app"
     xcrun simctl install "$id" "$products/Debug-iphonesimulator/PumaHost.app"
     keyboardOn "$id"
+    # The recording stands in Puma's own settings too: when the keyboard's mic starts Puma by its link, iOS hands it no
+    # launch argument, and without this it would take the simulator's microphone, which is the Mac's own.
+    xcrun simctl spawn "$id" defaults write tech.warike.puma PumaSoundFile "$PWD/$out/clip.wav"
     xcrun simctl ui "$id" appearance "$look"
     pictures="$out/${name##* }-$look" && rm -rf "$pictures" && mkdir -p "$pictures"
     # First the one case that needs the fresh install, alone; then every other case.

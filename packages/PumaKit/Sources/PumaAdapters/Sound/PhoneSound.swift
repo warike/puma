@@ -55,7 +55,7 @@ public final class PhoneSound: SoundSources {
     /// Keeps the input on, the sound dropped, until `end`; then it stops and the microphone mark goes away. Before the
     /// person has allowed the microphone, nothing opens: iOS would ask at once, before they pressed anything.
     public func keepOn(until end: Date) {
-        guard file != nil || AVAudioApplication.shared.recordPermission == .granted else { return }
+        guard file != nil || Self.mayAskTheMicrophone && AVAudioApplication.shared.recordPermission == .granted else { return }
         try? (file == nil ? open() : playSilence())
         hold.keep(until: end)
     }
@@ -88,7 +88,15 @@ public final class PhoneSound: SoundSources {
         player.play()
     }
 
+    /// The simulator's microphone is the Mac's own: a simulator build never opens it, whatever the launch arguments.
+    #if targetEnvironment(simulator)
+    static let mayAskTheMicrophone = false
+    #else
+    static let mayAskTheMicrophone = true
+    #endif
+
     private func open() throws {
+        guard Self.mayAskTheMicrophone else { throw PhoneSoundError(errorDescription: "The simulator never opens the microphone: it is the Mac's own") }
         guard !engine.isRunning else { return }
         let session = AVAudioSession.sharedInstance()
         try session.setCategory(.playAndRecord, mode: .measurement, options: [.mixWithOthers, .defaultToSpeaker, .allowBluetoothHFP])
