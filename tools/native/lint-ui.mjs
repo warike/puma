@@ -92,7 +92,8 @@ function placeOf(path) {
   return { isTheme, isComponent, isUI, isScreen: isUI && !isTheme && !isComponent, isFeature: path.includes('/PumaUI/Features/'),
     isShell: path.includes('/PumaUI/App/Shell/'), isAdapter: path.includes('/PumaAdapters/'),
     isPackage: path.startsWith('packages/'), isStartup: path.includes('/PumaStartup/') || path.includes('/PumaCheck/'),
-    isEntry: (path.startsWith('apps/ios/') && !path.startsWith('apps/ios/Tests/')) || path.startsWith('apps/macos/Sources/') };
+    isEntry: (path.startsWith('apps/ios/') && !path.startsWith('apps/ios/Tests/')) || path.startsWith('apps/macos/Sources/'),
+    isHost: path.startsWith('apps/ios/Host/') };
 }
 
 /** What an entry point may not hold: the calls and properties of a look, the types that are one, and what makes a view. */
@@ -102,14 +103,18 @@ const ENTRY_TYPES = new Set(['Color', 'UIColor', 'NSColor', 'CGColor', 'Font', '
   'LinearGradient', 'RadialGradient', 'AngularGradient', 'Gradient']);
 /** What makes a view of its own in an entry point. The walk's host app keeps its one `TextField`: it stands in for another app. */
 const ENTRY_DRAWN = new Set(['Text', 'Image', 'Label', 'Button', 'VStack', 'HStack', 'ZStack', 'LazyVStack', 'LazyHStack', 'Grid', 'Spacer', 'Divider',
-  'Rectangle', 'RoundedRectangle', 'Circle', 'Capsule', 'Ellipse', 'Path', 'Canvas', 'UILabel', 'UIImageView', 'UIButton', 'UIStackView', 'UIView']);
+  'Rectangle', 'RoundedRectangle', 'Circle', 'Capsule', 'Ellipse', 'Path', 'Canvas', 'List', 'ScrollView', 'Form', 'Toggle', 'Picker', 'Slider', 'Menu',
+  'TextField', 'SecureField', 'TextEditor', 'UILabel', 'UIImageView', 'UIButton', 'UIStackView', 'UIView', 'UITextField', 'UITextView', 'UISwitch',
+  'UITableView', 'UIScrollView']);
+/** The walk's host app stands in for another maker's app: its one field is what the keyboard types into. */
+const HOST_FIELD = new Set(['TextField']);
 /** What gives a UIKit view a look, set as a property: a screen, and the shell, set none of it. */
 const UIKIT_LOOK = new Set(['backgroundColor', 'tintColor', 'textColor', 'cornerRadius', 'borderColor', 'borderWidth', 'shadowColor', 'shadowOpacity',
   'shadowRadius', 'alpha']);
 const ENTRY_VIEWS = /^(View|ViewModifier|Shape|UIViewRepresentable|NSViewRepresentable|UIViewControllerRepresentable|NSViewControllerRepresentable)$|Style$/;
 
 /** An entry point (`apps/ios`, `apps/macos/Sources`) declares no view and gives nothing a look: it hosts the shell. */
-function checkEntry(node, report) {
+function checkEntry(node, report, place) {
   if (node.type === 'class_declaration') {
     const parents = node.namedChildren.filter((child) => child.type === 'inheritance_specifier').map((child) => child.text.split('.').at(-1).replace(/<.*/s, ''));
     const view = parents.find((parent) => ENTRY_VIEWS.test(parent));
@@ -117,7 +122,8 @@ function checkEntry(node, report) {
   }
   if (node.type === 'call_expression') {
     const { name, node: at } = callee(node);
-    if (ENTRY_LOOK.has(name) || SYSTEM_STYLE.test(name) || ENTRY_DRAWN.has(name)) report(at, 'app-entry', name);
+    const isHostField = place.isHost && HOST_FIELD.has(name);
+    if (ENTRY_LOOK.has(name) || SYSTEM_STYLE.test(name) || (ENTRY_DRAWN.has(name) && !isHostField)) report(at, 'app-entry', name);
   }
   if (node.type === 'navigation_suffix' && ENTRY_LOOK.has(node.namedChildren.at(-1)?.text)) report(node, 'app-entry', node.text.slice(1));
   if (isName(node) && ENTRY_TYPES.has(node.text)) report(node, 'app-entry', node.text);
@@ -151,7 +157,7 @@ export async function lintFile(source, path) {
   refused.forEach(({ node, word }) => report(node, 'unwaivable', word));
   if (place.isFeature || place.isShell) checkFeatureTypes(tree, path, report, place);
   for (const node of descendants(tree.rootNode)) {
-    if (place.isEntry) checkEntry(node, report);
+    if (place.isEntry) checkEntry(node, report, place);
     if (place.isFeature) checkFeatureNode(node, report);
     if (node.type === 'call_expression') {
       if (place.isUI && !place.isTheme) checkTokens(node, report);

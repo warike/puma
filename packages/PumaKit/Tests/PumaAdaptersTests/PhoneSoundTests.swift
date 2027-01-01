@@ -183,7 +183,6 @@ import Testing
         recording.stop()
     }
 
-    /// The real desk: an engine is made, its input never asked for.
     @Test func eachMoveIsTold() async {
         let sound = sound()
         var told: [PhoneInput] = []
@@ -192,6 +191,7 @@ import Testing
         #expect(told == [.opening, .on])
     }
 
+    /// The real desk: an engine is made, its input never asked for.
     @Test func theRealDeskRunsOffTheMainThread() async {
         let desk = EngineDesk {}
         #expect(await desk.isOffTheMainThread())

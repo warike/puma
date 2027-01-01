@@ -13,6 +13,8 @@ import PumaCore
     @ObservationIgnored private let keepOn: @MainActor (Date) -> Void
     @ObservationIgnored private let readInput: @MainActor () -> PhoneInput
     @ObservationIgnored private var beating: Task<Void, Never>?
+    /// Tells the keyboard that the input moved; a test awaits it.
+    @ObservationIgnored private(set) var telling: Task<Void, Never>?
     @ObservationIgnored private var keptOn = Date.distantPast
 
     /// `keepOn`: keeps the microphone on until a time, so that the keyboard can start a dictation from the background;
@@ -83,8 +85,13 @@ import PumaCore
     /// The notes, a day at a time, the newest first.
     public var days: [NoteDay] { NoteDay.group(app.notes.saved) }
 
-    /// The microphone's input moved: the keyboard hears at once that Puma is ready, or no longer is, not at the next beat.
-    public func inputMoved() { keyboard.beat() }
+    /// The microphone's input moved: the keyboard hears that Puma is ready, or no longer is, on the main actor's next turn,
+    /// not at the next beat. Never inside the move: that may run inside the keyboard's own start, which would read the
+    /// same ask again and start it twice.
+    public func inputMoved() {
+        telling?.cancel()
+        telling = Task { [weak self] in self?.keyboard.beat() }
+    }
 
     /// The input first: it opens off the main thread, and says when it is on through `inputMoved()`.
     private func beat() {
@@ -96,5 +103,8 @@ import PumaCore
         if !keyboardHasFullAccess, keyboard.hasHeardTheKeyboard { keyboardHasFullAccess = true }
     }
 
-    isolated deinit { beating?.cancel() }
+    isolated deinit {
+        beating?.cancel()
+        telling?.cancel()
+    }
 }
