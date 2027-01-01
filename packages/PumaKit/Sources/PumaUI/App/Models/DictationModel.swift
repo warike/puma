@@ -78,4 +78,20 @@ import PumaCore
         if !typer.type(note.text) { island.show(.question(.paste)) }
         if let other = heard.otherLanguage { island.show(.question(.add(language: other))) }
     }
+
+    // MARK: The last dictation
+
+    private var last: String? { notes.saved.filter { $0.kind == .dictation && !$0.text.isEmpty }.max { $0.date < $1.date }?.text }
+
+    /// Pasted as a dictation is: where Puma may not paste, the words stay on the clipboard and the island asks to turn it on.
+    func pasteLast() {
+        guard let last else { return notices.say("No dictation yet") }
+        if !typer.type(last) { island.show(.question(.paste)) }
+    }
+
+    func copyLast() {
+        guard let last else { return notices.say("No dictation yet") }
+        typer.copy(last)
+        notices.say("Copied")
+    }
 }
