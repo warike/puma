@@ -1,5 +1,6 @@
 import Foundation
 @testable import PumaAdapters
+import PumaLink
 import PumaCore
 import Testing
 

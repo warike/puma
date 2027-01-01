@@ -32,23 +32,26 @@ export const LAYERS = [
   { path: `${KIT}/PumaAdapters/Meaning/`, allow: [...PURE, 'NaturalLanguage'] },
   { path: `${KIT}/PumaAdapters/Phone/`, allow: [...PURE, 'UIKit', 'AVFoundation'] },
   { path: `${KIT}/PumaAdapters/Mac/`, allow: [...PURE, 'AppKit', 'AVFoundation', 'Carbon.HIToolbox', 'EventKit'] },
+  { path: `${KIT}/PumaLink/`, allow: PURE },
   { path: `${KIT}/PumaMocks/`, allow: PURE },
   { path: `${KIT}/PumaUI/Theme/`, allow: ['SwiftUI', 'AppKit', 'UIKit'] },
   { path: `${KIT}/PumaUI/Components/`, allow: [...SCREEN, 'AppKit', 'UIKit'] },
   { path: `${KIT}/PumaUI/Features/`, allow: SCREEN },
   { path: `${KIT}/PumaUI/App/Models/`, allow: ['Observation', ...PURE] },
   { path: `${KIT}/PumaUI/App/Shell/`, allow: [...SCREEN, 'AppKit'] },
-  { path: `${KIT}/PumaStartup/`, allow: [...PURE, 'PumaUI', 'PumaAdapters'] },
+  { path: `${KIT}/PumaStartup/`, allow: [...PURE, 'PumaUI', 'PumaAdapters', 'PumaLink'] },
   { path: `${KIT}/PumaCheck/`, allow: [...PURE, 'AppKit', 'PumaUI', 'PumaAdapters', 'PumaMocks', 'PumaStartup'] },
   { path: 'apps/', allow: ['AppKit', 'SwiftUI', 'PumaUI', 'PumaStartup'] },
   { path: 'apps/ios/', allow: ['UIKit', 'SwiftUI', 'PumaUI', 'PumaStartup'] },
   { path: 'apps/ios/Tests/', allow: ['XCTest', 'Foundation'] },
+  // The keyboard: the shared files and the pages, never the speech or the sound (ADR 0005).
+  { path: 'apps/ios/Keyboard/', allow: ['UIKit', 'SwiftUI', 'PumaUI', 'PumaLink'] },
 ];
 
 const IMPORT = /^(?:@\w+\s+)*import\s+(?:(?:struct|enum|class|protocol|func)\s+)?([\w.]+)/;
 const STORAGE = /\b(FileManager|FileHandle)\b|\.write\(\s*to:/;
 const IMPURE = /\bTask\s*[{(]|\b(Process|DispatchQueue|URLSession|NSLog)\b/;
-const STORES = ['PumaAdapters', 'PumaStartup', 'PumaCheck'].map((module) => `${KIT}/${module}/`);
+const STORES = ['PumaAdapters', 'PumaLink', 'PumaStartup', 'PumaCheck'].map((module) => `${KIT}/${module}/`);
 /** What only macOS has. The folders that are the Mac's own may use it freely. */
 const MAC_ONLY = /^import (AppKit|Carbon|CoreAudio|EventKit)\b|\bNS(Color|Font|Image|Window|Panel|View|Application|Workspace|Pasteboard|Screen|Event|Menu|MenuItem|Hosting\w*|Appearance|Toolbar|Cursor|RunningApplication)\b|\.onExitCommand\b|\.radioGroup\b|\.borderlessButton\b|\bCGEvent\w*|\bAXIsProcessTrusted|\bProcess\(\)/;
 const MAC_OWN = [`${KIT}/PumaAdapters/Mac/`, `${KIT}/PumaCheck/`, 'apps/macos/'];

@@ -203,6 +203,9 @@ test('a module imports only what its layer may', () => {
   assert.deepEqual(placed('import UIKit', 'apps/ios/Keyboard/KeyboardController.swift'), [], 'the iPhone app may use UIKit');
   assert.deepEqual(placed('import PumaAdapters', 'apps/ios/App/PumaApp.swift'), ['arch-import'], 'the iPhone app gets adapters through Startup only');
   assert.deepEqual(placed('import XCTest', 'apps/ios/Tests/PhoneWalkTests.swift'), []);
+  assert.deepEqual(placed('import PumaStartup', 'apps/ios/Keyboard/KeyboardController.swift'), ['arch-import'], 'the keyboard links no speech or sound');
+  assert.deepEqual(placed('import PumaLink', 'apps/ios/Keyboard/KeyboardController.swift'), [], 'the keyboard links the shared files');
+  assert.deepEqual(placed('import PumaAdapters', `${KIT}/PumaLink/KeyboardFiles.swift`), ['arch-import']);
   assert.deepEqual(placed('import SwiftUI', SCREEN), []);
   assert.deepEqual(placed('#if os(macOS)\n@_exported import AppKit\n#endif', COMPONENT), ['arch-import']);
   assert.deepEqual(placed('#if os(macOS)\nimport AppKit\n#endif', COMPONENT), []);

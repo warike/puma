@@ -51,7 +51,7 @@ targets:
         buildPhase: resources
     dependencies:
       - package: PumaKit
-        product: PumaStartup
+        product: PumaLink
       - package: PumaKit
         product: PumaUI
     settings:

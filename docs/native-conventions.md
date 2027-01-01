@@ -15,24 +15,26 @@
 | `PumaAdapters/Meaning/` | Foundation, PumaCore, NaturalLanguage |
 | `PumaAdapters/Phone/` | Foundation, PumaCore, UIKit, AVFoundation |
 | `PumaAdapters/Mac/` | Foundation, PumaCore, AppKit, AVFoundation, Carbon.HIToolbox, EventKit |
+| `PumaLink/` | Foundation, PumaCore |
 | `PumaMocks/` | Foundation, PumaCore |
 | `PumaUI/Theme/` | SwiftUI, AppKit, UIKit |
 | `PumaUI/Components/` | SwiftUI, Observation, Foundation, PumaCore, AppKit, UIKit |
 | `PumaUI/Features/` | SwiftUI, Observation, Foundation, PumaCore |
 | `PumaUI/App/Models/` | Observation, Foundation, PumaCore |
 | `PumaUI/App/Shell/` | SwiftUI, Observation, Foundation, PumaCore, AppKit |
-| `PumaStartup/` | Foundation, PumaCore, PumaUI, PumaAdapters |
+| `PumaStartup/` | Foundation, PumaCore, PumaUI, PumaAdapters, PumaLink |
 | `PumaCheck/` | Foundation, PumaCore, AppKit, PumaUI, PumaAdapters, PumaMocks, PumaStartup |
 | `apps/` | AppKit, SwiftUI, PumaUI, PumaStartup |
 | `apps/ios/` | UIKit, SwiftUI, PumaUI, PumaStartup |
 | `apps/ios/Tests/` | XCTest, Foundation |
+| `apps/ios/Keyboard/` | UIKit, SwiftUI, PumaUI, PumaLink |
 
 ## Structure
 
 | Rule | What it asks |
 | --- | --- |
 | `arch-pure-domain` | `PumaCore` starts no task or process and touches no file or queue |
-| `arch-file-io` | Files are read and written in `PumaAdapters` and `PumaStartup` |
+| `arch-file-io` | Files are read and written in `PumaAdapters`, `PumaLink` and `PumaStartup` |
 | `arch-adapter-test` | A test names every public adapter |
 | `arch-import` | Also: no `@_exported import`, so no module hands its imports on |
 | `arch-targets` | Both packages and `Info.plist` name the same macOS; `PumaKit` and `apps/ios/project.yml` the same iOS |

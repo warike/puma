@@ -30,6 +30,7 @@ apps/macos ──> PumaStartup ──> PumaAdapters ──> PumaCore
 | `PumaUI/Components` | Every control and surface. The only place that gives something a look |
 | `PumaUI/App` | The models that hold the state, and the shell that opens the windows |
 | `PumaUI/Features` | One folder for each page: it puts components together and calls the models. One view a file, and it draws nothing |
+| `PumaLink` | The two files the iPhone app and its keyboard share, and the folder they are in. The keyboard links only this, `PumaUI` and `PumaCore`, no speech or sound (ADR 0005) |
 | `PumaStartup` | Puts adapters into models. The one place that knows both |
 | `PumaMocks` | Ports for tests, `DrivenTime`, the time a test drives, and `settle`, the one way a test waits for something to happen |
 | `PumaCheck` | A tool for developers that runs the real app unseen. Never in the app |

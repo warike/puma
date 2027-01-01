@@ -1,4 +1,4 @@
-import PumaStartup
+import PumaLink
 import PumaUI
 import SwiftUI
 import UIKit
@@ -13,7 +13,8 @@ final class KeyboardController: UIInputViewController {
         super.viewDidLoad()
         // Puma's round mic is the keyboard's dictation: the system's own microphone key is turned off.
         hasDictationKey = true
-        let keyboard = PhoneStartup.keyboard { [opener] in opener.open() }
+        // The keyboard links the shared files and the pages only: no speech, no sound (ADR 0005).
+        let keyboard = KeyboardModel(link: FileAppLink(folder: SharedFolder.url) { [opener] in opener.open() })
         keyboard.onInsert = { [weak self] in self?.textDocumentProxy.insertText($0) }
         keyboard.onKey = { [weak self] in self?.press($0) }
         let shown = UIHostingController(rootView: KeyboardRoot(keyboard: keyboard, opener: opener))
