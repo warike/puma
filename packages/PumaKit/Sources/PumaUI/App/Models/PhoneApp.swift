@@ -11,17 +11,23 @@ import PumaCore
     /// The Puma keyboard has Full Access: without it, it cannot write to the shared folder, so its first ask shows it.
     public private(set) var keyboardHasFullAccess = false
     @ObservationIgnored private let keepOn: @MainActor (Date) -> Void
+    @ObservationIgnored private let readInput: @MainActor () -> PhoneInput
     @ObservationIgnored private var beating: Task<Void, Never>?
     @ObservationIgnored private var keptOn = Date.distantPast
 
     /// `keepOn`: keeps the microphone on until a time, so that the keyboard can start a dictation from the background;
-    /// `inputIsOn`: it is on now. The keyboard is told Puma is ready only while it is.
+    /// `input`: where the microphone's input stands now. The keyboard is told Puma is ready only while it is on.
     public init(app: AppModel, line: any KeyboardLine, keepOn: @escaping @MainActor (Date) -> Void = { _ in },
-                inputIsOn: @escaping @MainActor () -> Bool = { true }) {
+                input: @escaping @MainActor () -> PhoneInput = { .on }) {
+        Signposts.begin(.launchToPage)
         self.app = app
         self.keepOn = keepOn
-        keyboard = KeyboardBridge(app: app, line: line, inputIsOn: inputIsOn)
+        readInput = input
+        keyboard = KeyboardBridge(app: app, line: line) { input() == .on }
     }
+
+    /// Where the microphone's input stands: the keyboard's "getting ready" follows from `opening`.
+    public var input: PhoneInput { readInput() }
 
     /// The phone's own model writes titles and summaries when it is there: a fresh phone has chosen none.
     public func start() {

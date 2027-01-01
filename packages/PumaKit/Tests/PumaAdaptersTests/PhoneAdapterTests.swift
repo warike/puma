@@ -38,6 +38,21 @@ import Testing
         #expect(heard.loudest > 0.1)
     }
 
+    /// However short or empty the recording, no piece of it reaches past its end: after it, silence.
+    @Test func aShortOrEmptyRecordingNeverReachesPastItsEnd() async {
+        #expect(RecordedMicrophone.piece(of: [], at: 0, count: 3) == [0, 0, 0])
+        #expect(RecordedMicrophone.piece(of: [0.5], at: 0, count: 3) == [0.5, 0, 0])
+        #expect(RecordedMicrophone.piece(of: [0.5, 0.25], at: 1, count: 3) == [0.25, 0, 0])
+        #expect(RecordedMicrophone.piece(of: [0.5, 0.25], at: 7, count: 2) == [0, 0])
+        #expect(RecordedMicrophone.piece(of: [0.5, 0.25], at: -1, count: 2) == [0.5, 0.25])
+        #expect(RecordedMicrophone.piece(of: [0.5], at: 0, count: -1) == [])
+        let microphone = RecordedMicrophone(sound: []), heard = Heard()
+        microphone.start(onSound: { sound, _ in heard.add(sound) }, onLost: {})
+        #expect(await settle { heard.count >= RecordedMicrophone.tenth })
+        microphone.stop()
+        #expect(heard.loudest == 0)
+    }
+
     @Test func theMicrophoneGoesAtTheEndOfTheReadyTime() async {
         let clock = DrivenTime()
         var stops = 0

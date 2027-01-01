@@ -14,6 +14,7 @@ export const RULES = {
   'arch-targets': 'Each Package.swift, Info.plist and project.yml name the same macOS, and the same iOS',
   'mac-only-api': 'A call only the Mac has stands inside #if os(macOS) in code the iPhone shares',
   'sim-no-mic': 'Code built for the iPhone that asks for or opens the microphone also says #if targetEnvironment(simulator): the simulator\'s microphone is the Mac\'s own, and a simulator build never reaches it',
+  'debug-only': 'A stand-in for tests (RecordedMicrophone) stands inside #if DEBUG, wherever it is named, so a release build holds none',
   'mac-own-fence': 'A file in a folder of PumaKit only the Mac uses stands whole inside #if os(macOS), so the iPhone build leaves it out',
   'arch-file-length': `A file longer than ${LONGEST} lines does more than one thing`,
   'arch-dead-type': 'Nothing uses this type',
@@ -39,7 +40,10 @@ export const LAYERS = [
   { path: `${KIT}/PumaUI/Components/`, allow: [...SCREEN, 'AppKit', 'UIKit'] },
   { path: `${KIT}/PumaUI/Features/`, allow: SCREEN },
   { path: `${KIT}/PumaUI/App/Models/`, allow: ['Observation', ...PURE] },
-  { path: `${KIT}/PumaUI/App/Shell/`, allow: [...SCREEN, 'AppKit'] },
+  // The signposts the bench reads (docs/bench.md): the one file of the models that may import os.
+  { path: `${KIT}/PumaUI/App/Models/Signposts.swift`, allow: ['Observation', ...PURE, 'os'] },
+  // The keyboard's view is hosted in UIKit on the phone, as the Mac's windows are in AppKit.
+  { path: `${KIT}/PumaUI/App/Shell/`, allow: [...SCREEN, 'AppKit', 'UIKit'] },
   { path: `${KIT}/PumaStartup/`, allow: [...PURE, 'PumaUI', 'PumaAdapters', 'PumaLink'] },
   { path: `${KIT}/PumaCheck/`, allow: [...PURE, 'AppKit', 'PumaUI', 'PumaAdapters', 'PumaMocks', 'PumaStartup'] },
   { path: 'apps/', allow: ['AppKit', 'SwiftUI', 'PumaUI', 'PumaStartup'] },
@@ -58,6 +62,8 @@ const MAC_ONLY = /^import (AppKit|Carbon|CoreAudio|EventKit)\b|\bNS(Color|Font|I
 const MAC_OWN = [`${KIT}/PumaAdapters/Mac/`, `${KIT}/PumaCheck/`, 'apps/macos/'];
 /** What asks for the microphone or opens it. */
 const MICROPHONE = /\brequestRecordPermission\b|\brecordPermission\b|\.inputNode\b|\.playAndRecord\b|\.record\b\s*[,)]/;
+/** Stand-ins for tests that the apps reach only in a build for development. */
+const DEBUG_ONLY = /\bRecordedMicrophone\b/;
 /** In a Mac folder, and the iPhone's too: the notes are kept in files the same way on both. */
 const SHARED_IN_MAC = [`${KIT}/PumaAdapters/Mac/NoteFolder.swift`];
 
@@ -69,6 +75,7 @@ export function lintPlace(source, path) {
   const report = (line, rule, detail = '') => findings.push({ line, rule, message: detail ? `${RULES[rule]}: ${detail}` : RULES[rule] });
   if (lines.length > LONGEST) report(1, 'arch-file-length', `${lines.length}`);
   const fences = [];  // for each open #if: true while its branch is the Mac's only
+  const debug = [];  // for each open #if: true while its branch is a build for development's only
   const isShared = !MAC_OWN.some((own) => path.startsWith(own));
   const body = source.trim();
   if (!isShared && path.startsWith(`${KIT}/`) && !SHARED_IN_MAC.includes(path) && !(body.startsWith('#if os(macOS)') && body.endsWith('#endif'))) report(1, 'mac-own-fence');
@@ -77,10 +84,19 @@ export function lintPlace(source, path) {
   if (!isMacOnly && !path.includes('/Tests/') && reaches >= 0 && !source.includes('#if targetEnvironment(simulator)')) report(reaches + 1, 'sim-no-mic');
   lines.forEach((text, index) => {
     const directive = text.trim();
-    if (directive.startsWith('#if')) fences.push(/^#if os\(macOS\)\s*$/.test(directive));
-    else if (directive.startsWith('#else') || directive.startsWith('#elseif')) fences.splice(-1, 1, false);
-    else if (directive.startsWith('#endif')) fences.pop();
+    if (directive.startsWith('#if')) {
+      fences.push(/^#if os\(macOS\)\s*$/.test(directive));
+      debug.push(/^#if DEBUG\s*$/.test(directive));
+    } else if (directive.startsWith('#else') || directive.startsWith('#elseif')) {
+      fences.splice(-1, 1, false);
+      debug.splice(-1, 1, false);
+    } else if (directive.startsWith('#endif')) {
+      fences.pop();
+      debug.pop();
+    }
     const bare = directive.startsWith('//') ? '' : directive.replace(/"(?:[^"\\]|\\.)*"/g, '""');
+    const said = directive.startsWith('//') ? '' : directive.replace(/"(?:[^"\\]|\\.)*"/g, '""').replace(/\/\/.*$/, '');
+    if (!path.includes('/Tests/') && !debug.includes(true) && DEBUG_ONLY.test(said)) report(index + 1, 'debug-only', said.match(DEBUG_ONLY)[0]);
     if (isShared && !fences.includes(true) && MAC_ONLY.test(bare)) report(index + 1, 'mac-only-api', bare.match(MAC_ONLY)[0]);
     const imported = IMPORT.exec(text.trim())?.[1];
     if (imported && !layer.allow.includes(imported)) report(index + 1, 'arch-import', imported);

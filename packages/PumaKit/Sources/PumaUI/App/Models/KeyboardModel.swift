@@ -36,6 +36,7 @@ import PumaCore
 
     /// `time`: what it waits by, the system's own by default.
     public init(link: any AppLink, time: Time = .system) {
+        Signposts.begin(.keyboardLoad)
         self.link = link
         self.time = time
         listen()
@@ -52,12 +53,17 @@ import PumaCore
         beating = every(Link.beat) { [weak self] in self?.beat() }
     }
 
-    public func press(_ key: HostKey) { onKey(key) }
+    public func press(_ key: HostKey) {
+        Signposts.begin(.keyPress)
+        onKey(key)
+        Signposts.end(.keyPress)
+    }
 
     public var isRecording: Bool { if case .listening = state { asking != nil } else { false } }
 
     /// The round mic: opens the app when it does not listen, else starts a dictation.
     public func tapMic() {
+        Signposts.begin(.micToListening)
         guard state != .closed else { return link.open() }
         guard asking == nil else { return }
         let id = UUID()
@@ -73,7 +79,11 @@ import PumaCore
     }
 
     /// ✓: the text goes into the field.
-    public func finish() { if let asking { say(.finish, asking) } }
+    public func finish() {
+        guard let asking else { return }
+        Signposts.begin(.finishToText)
+        say(.finish, asking)
+    }
 
     /// ✕: thrown away.
     public func cancel() {
@@ -114,6 +124,7 @@ import PumaCore
             inserted = id
             asking = nil
             onInsert(text)
+            Signposts.end(.finishToText)
             say(.finish, id)
             // The text is in: the mic comes back now, not at the app's next answer, but only until the time the app
             // itself said it is ready. The keyboard makes up none: past it, a tap opens Puma.
@@ -129,7 +140,10 @@ import PumaCore
             }
             state = .ready(until: until)
         case .listening(let id, let levels, let words):
-            if id == asking { heard = id }
+            if id == asking, heard != id {
+                heard = id
+                Signposts.end(.micToListening)
+            }
             if since == nil { since = Date() }
             state = .listening(levels: levels, words: words)
         case .closed:

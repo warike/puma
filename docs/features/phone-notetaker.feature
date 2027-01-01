@@ -30,6 +30,14 @@ Feature: Puma on the iPhone and the iPad
     And the microphone goes at that time, or when a note that outlasts it ends
     And while the microphone is off (not allowed, would not open, or taken) the keyboard does not say "Ready until", and its mic opens Puma
 
+  Scenario: The microphone opens without holding the screen
+    When Puma opens the microphone, at launch, for the keyboard or for a note
+    Then the screen answers at once while the phone's sound system opens it
+    And the input is opening until it is on, and Puma says ready only once it is on
+    And a sound system that gives no answer within 3 seconds, or says no, leaves the input failed and loses the note that listened, so what was heard still goes in
+    And before the microphone is allowed nothing opens, and a note cannot start
+    And a headset that comes or goes turns the input off, and opens it again while a note listens
+
   Scenario: The Puma keyboard keeps its height
     Then the keyboard is as tall ready, recording, after the text, and while Puma is not listening
     And the words over the pill have the pill's two edges

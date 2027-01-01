@@ -40,12 +40,13 @@ export const RULES = {
   'strong-self-in-long-task': 'A looping Task in a class holds it for ever; capture [weak self]',
   'observer-without-cancel': 'An observer that is not kept cannot be removed',
   'unchecked-sendable-doc': '@unchecked Sendable needs a doc comment that names, in backticks, the queue or lock that guards it',
+  'app-entry': 'An app\'s entry point only hosts the shell: no view of its own and no look (colour, type, frame, room, glass); PumaUI draws',
   ...SCREEN_RULES,
   unwaivable: 'This rule cannot be waived; make a general component',
 };
 
 /** The design system's rules: no comment silences them. */
-const UNWAIVABLE = new Set(['raw-look', 'raw-button', 'raw-divider', 'raw-hover', 'raw-color', 'raw-copy', 'raw-text-field', 'raw-more-menu',
+const UNWAIVABLE = new Set(['app-entry', 'raw-look', 'raw-button', 'raw-divider', 'raw-hover', 'raw-color', 'raw-copy', 'raw-text-field', 'raw-more-menu',
   'raw-markdown', 'raw-shimmer', 'unwrapped-binding', ...Object.keys(SCREEN_RULES)]);
 /** On a screen the values cannot be waived either: a screen has no value of its own to explain. */
 const UNWAIVABLE_ON_SCREEN = new Set(['fixed-size', 'font-token', 'spacing-token', 'edge-token', 'radius-token', 'opacity-token', 'effect-token', 'motion-token',
@@ -90,7 +91,30 @@ function placeOf(path) {
   const isUI = path.includes('/PumaUI/');
   return { isTheme, isComponent, isUI, isScreen: isUI && !isTheme && !isComponent, isFeature: path.includes('/PumaUI/Features/'),
     isShell: path.includes('/PumaUI/App/Shell/'), isAdapter: path.includes('/PumaAdapters/'),
-    isPackage: path.startsWith('packages/'), isStartup: path.includes('/PumaStartup/') || path.includes('/PumaCheck/') };
+    isPackage: path.startsWith('packages/'), isStartup: path.includes('/PumaStartup/') || path.includes('/PumaCheck/'),
+    isEntry: (path.startsWith('apps/ios/') && !path.startsWith('apps/ios/Tests/')) || path.startsWith('apps/macos/Sources/') };
+}
+
+/** What an entry point may not hold: the calls and properties of a look, the types that are one, and what makes a view. */
+const ENTRY_LOOK = new Set([...LOOK, 'frame', 'padding', 'safeAreaPadding', 'offset', 'glassEffect', 'backgroundColor', 'tintColor', 'textColor',
+  'cornerRadius', 'borderColor', 'borderWidth', 'shadowColor', 'alpha']);
+const ENTRY_TYPES = new Set(['Color', 'UIColor', 'NSColor', 'CGColor', 'Font', 'UIFont', 'NSFont', 'Material', 'Glass', 'UIBlurEffect', 'UIVisualEffectView',
+  'LinearGradient', 'RadialGradient', 'AngularGradient', 'Gradient']);
+const ENTRY_VIEWS = /^(View|ViewModifier|Shape|UIViewRepresentable|NSViewRepresentable|UIViewControllerRepresentable|NSViewControllerRepresentable)$|Style$/;
+
+/** An entry point (`apps/ios`, `apps/macos/Sources`) declares no view and gives nothing a look: it hosts the shell. */
+function checkEntry(node, report) {
+  if (node.type === 'class_declaration') {
+    const parents = node.namedChildren.filter((child) => child.type === 'inheritance_specifier').map((child) => child.text.split('.').at(-1).replace(/<.*/s, ''));
+    const view = parents.find((parent) => ENTRY_VIEWS.test(parent));
+    if (view) report(node, 'app-entry', `${node.childForFieldName('name')?.text}: ${view}`);
+  }
+  if (node.type === 'call_expression') {
+    const { name, node: at } = callee(node);
+    if (ENTRY_LOOK.has(name) || SYSTEM_STYLE.test(name)) report(at, 'app-entry', name);
+  }
+  if (node.type === 'navigation_suffix' && ENTRY_LOOK.has(node.namedChildren.at(-1)?.text)) report(node, 'app-entry', node.text.slice(1));
+  if (isName(node) && ENTRY_TYPES.has(node.text)) report(node, 'app-entry', node.text);
 }
 
 /** Lines each `lint:allow <rules> <reason>` comment covers: its own and the next. A rule that cannot be waived is reported. */
@@ -121,6 +145,7 @@ export async function lintFile(source, path) {
   refused.forEach(({ node, word }) => report(node, 'unwaivable', word));
   if (place.isFeature || place.isShell) checkFeatureTypes(tree, path, report, place);
   for (const node of descendants(tree.rootNode)) {
+    if (place.isEntry) checkEntry(node, report);
     if (place.isFeature) checkFeatureNode(node, report);
     if (node.type === 'call_expression') {
       if (place.isUI && !place.isTheme) checkTokens(node, report);

@@ -14,6 +14,7 @@ public struct PhoneShell: View {
             // A note opens over the notes, with iOS's own back button to them.
             NavigationStack {
                 NotesPage(phone: phone).frame(maxWidth: .infinity, maxHeight: .infinity).pane(.page)
+                    .onAppear { Signposts.end(.launchToPage) }
                     .navigationTitle("Notes").barHidden()
                     .navigationDestination(isPresented: Bindable(phone).isReading) {
                         NotePage(phone: phone).frame(maxWidth: .infinity, maxHeight: .infinity).pane(.page)
@@ -24,11 +25,21 @@ public struct PhoneShell: View {
 
 }
 
-/// The Puma keyboard, in the keyboard's own extension.
+/// The Puma keyboard, in the keyboard's own extension. It hands on SwiftUI's way to open Puma, the one a keyboard may use.
 public struct KeyboardShell: View {
+    @Environment(\.openURL) private var openURL
     private let keyboard: KeyboardModel
+    private let onOpen: @MainActor (OpenURLAction) -> Void
 
-    public init(keyboard: KeyboardModel) { self.keyboard = keyboard }
+    public init(keyboard: KeyboardModel, onOpen: @escaping @MainActor (OpenURLAction) -> Void) {
+        self.keyboard = keyboard
+        self.onOpen = onOpen
+    }
 
-    public var body: some View { KeyboardPage(keyboard: keyboard) }
+    public var body: some View {
+        KeyboardPage(keyboard: keyboard).onAppear {
+            Signposts.end(.keyboardLoad)
+            onOpen(openURL)
+        }
+    }
 }

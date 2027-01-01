@@ -28,7 +28,7 @@ apps/macos ──> PumaStartup ──> PumaAdapters ──> PumaCore
 | `PumaAdapters` | The ports made real: sound, speech, voices, writers, meaning, disk, calendars, keys |
 | `PumaUI/Theme` | Colours, sizes, type and motion |
 | `PumaUI/Components` | Every control and surface. The only place that gives something a look |
-| `PumaUI/App` | The models that hold the state, and the shell that opens the windows |
+| `PumaUI/App` | The models that hold the state, the signposts the bench reads, and the shell that opens the windows and hosts the phone's keyboard |
 | `PumaUI/Features` | One folder for each page: it puts components together and calls the models. One view a file, and it draws nothing |
 | `PumaLink` | The two files the iPhone app and its keyboard share, and the folder they are in. The keyboard links only this, `PumaUI` and `PumaCore`, no speech or sound (ADR 0005) |
 | `PumaStartup` | Puts adapters into models. The one place that knows both |

@@ -21,7 +21,8 @@
 | `PumaUI/Components/` | SwiftUI, Observation, Foundation, PumaCore, AppKit, UIKit |
 | `PumaUI/Features/` | SwiftUI, Observation, Foundation, PumaCore |
 | `PumaUI/App/Models/` | Observation, Foundation, PumaCore |
-| `PumaUI/App/Shell/` | SwiftUI, Observation, Foundation, PumaCore, AppKit |
+| `PumaUI/App/Models/Signposts.swift` | Observation, Foundation, PumaCore, os: the signposts the bench reads (`docs/bench.md`), in one file, so no model reaches for the system log by itself |
+| `PumaUI/App/Shell/` | SwiftUI, Observation, Foundation, PumaCore, AppKit, UIKit: the Mac's windows are hosted in AppKit, the phone's keyboard in UIKit (`KeyboardHost`) |
 | `PumaStartup/` | Foundation, PumaCore, PumaUI, PumaAdapters, PumaLink |
 | `PumaCheck/` | Foundation, PumaCore, AppKit, PumaUI, PumaAdapters, PumaMocks, PumaStartup |
 | `apps/` | AppKit, SwiftUI, PumaUI, PumaStartup |
@@ -40,6 +41,7 @@
 | `arch-targets` | Both packages and `Info.plist` name the same macOS; `PumaKit` and `apps/ios/project.yml` the same iOS |
 | `mac-only-api` | PumaKit builds for the iPhone too: outside the Mac's own folders (`PumaAdapters/Mac`, `PumaCheck`, `apps/macos`), what only macOS has (AppKit, `NSWindow`, `.onExitCommand` and the like) stands inside `#if os(macOS)`. The iOS build in CI finds the rest |
 | `sim-no-mic` | Code built for the iPhone that asks for or opens the microphone (`requestRecordPermission`, `recordPermission`, `.inputNode`, `.playAndRecord`) also says `#if targetEnvironment(simulator)`: the simulator's microphone is the Mac's own, so a simulator build refuses it whatever the launch arguments |
+| `debug-only` | A stand-in for tests that the app reaches only in a build for development (`RecordedMicrophone`) is declared and named only inside `#if DEBUG`, so a release build holds none. Tests are built for development |
 | `mac-own-fence` | A Swift file in PumaKit's Mac-only folders (`PumaAdapters/Mac`, `PumaCheck`) stands whole inside `#if os(macOS)` … `#endif`, so the iPhone build leaves it out: a new walk file that forgets it breaks the iPhone build. `NoteFolder` is the one file there the iPhone shares |
 | `arch-file-length` | A file has at most 300 lines |
 | `arch-dead-type` | Every type is used |
@@ -64,6 +66,14 @@ A screen is a file in `PumaUI/Features`. It puts components together and calls m
 | `screen-size` | A size, room or offset is `Metrics.x`, `Space.x`, a sum of them, or 0. `.padding()` without a size is the system's, so it is found too |
 
 `raw-look` also finds effects, the styles of system controls, an opacity other than 0 or 1, `.environment` of a look and an `.overlay` of anything but a view. `raw-color` also finds the name `Color` and `.red`, `.primary` and the like. `raw-markdown` finds `**` in a string.
+
+## Entry points
+
+An entry point, a Swift file in `apps/ios` (the app, its keyboard and the walk's host app) or `apps/macos/Sources`, only hosts the shell. The walk's tests in `apps/ios/Tests` are no entry point.
+
+| Rule | What it asks |
+| --- | --- |
+| `app-entry` | No view, modifier, shape or style of its own, and no look: no colour, font, frame, padding, offset, glass or material, in SwiftUI or UIKit (`backgroundColor`, `layer.cornerRadius`). The look is in `PumaUI`; the keyboard's view is hosted by `KeyboardHost` in `App/Shell`. It cannot be waived |
 
 ## One place for each thing
 
@@ -131,7 +141,7 @@ Say why, on the line itself or the one above. It covers the rule it names on tho
 // lint:allow foreach-self-id each speaker is there once
 ```
 
-The rules of the design cannot be waived: `raw-look`, `raw-button`, `raw-divider`, `raw-hover`, `raw-color`, `raw-copy`, `raw-text-field`, `raw-more-menu`, `raw-markdown`, `raw-shimmer`, `unwrapped-binding` and the rules of screens. On a screen the values cannot be waived either: `fixed-size`, `font-token`, `spacing-token`, `edge-token`, `radius-token`, `opacity-token`, `effect-token`, `motion-token`, `geometry-reader` and `no-italic`. `unwaivable` reports an attempt. Make a general component instead.
+The rules of the design cannot be waived: `app-entry`, `raw-look`, `raw-button`, `raw-divider`, `raw-hover`, `raw-color`, `raw-copy`, `raw-text-field`, `raw-more-menu`, `raw-markdown`, `raw-shimmer`, `unwrapped-binding` and the rules of screens. On a screen the values cannot be waived either: `fixed-size`, `font-token`, `spacing-token`, `edge-token`, `radius-token`, `opacity-token`, `effect-token`, `motion-token`, `geometry-reader` and `no-italic`. `unwaivable` reports an attempt. Make a general component instead.
 
 ## The compiler
 

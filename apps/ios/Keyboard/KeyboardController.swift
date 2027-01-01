@@ -1,25 +1,22 @@
 import PumaLink
 import PumaUI
-import SwiftUI
 import UIKit
 
 /// The Puma keyboard. It asks Puma to listen and puts in the text it asked for; it sends, keeps and reads nothing that
 /// is typed.
 final class KeyboardController: UIInputViewController {
-    private let opener = Opener()
     private var keyboard: KeyboardModel?
+    private var host: KeyboardHost?
 
     override func viewDidLoad() {
         super.viewDidLoad()
         // Puma's round mic is the keyboard's dictation: the system's own microphone key is turned off.
         hasDictationKey = true
         // The keyboard links the shared files and the pages only: no speech, no sound (ADR 0005).
-        let keyboard = KeyboardModel(link: FileAppLink(folder: SharedFolder.url) { [opener] in opener.open() })
+        let keyboard = KeyboardModel(link: FileAppLink(folder: SharedFolder.url) { [weak self] in self?.host?.open() })
         keyboard.onInsert = { [weak self] in self?.textDocumentProxy.insertText($0) }
         keyboard.onKey = { [weak self] in self?.press($0) }
-        let shown = UIHostingController(rootView: KeyboardRoot(keyboard: keyboard, opener: opener))
-        shown.view.backgroundColor = .clear
-        shown.sizingOptions = .intrinsicContentSize
+        let shown = KeyboardHost(keyboard: keyboard)
         addChild(shown)
         view.addSubview(shown.view)
         shown.view.translatesAutoresizingMaskIntoConstraints = false
@@ -32,6 +29,7 @@ final class KeyboardController: UIInputViewController {
         shown.didMove(toParent: self)
         keyboard.start()
         self.keyboard = keyboard
+        host = shown
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -61,20 +59,4 @@ final class KeyboardController: UIInputViewController {
         case .newLine: textDocumentProxy.insertText("\n")
         }
     }
-}
-
-/// Opens Puma with SwiftUI's own way, the one a keyboard may use.
-@MainActor final class Opener {
-    var action: OpenURLAction?
-
-    func open() { action?(URL(string: PhoneApp.keyboardsLink)!) }
-}
-
-/// The keyboard's view, and the hand it lends the opener.
-struct KeyboardRoot: View {
-    @Environment(\.openURL) private var openURL
-    let keyboard: KeyboardModel
-    let opener: Opener
-
-    var body: some View { KeyboardShell(keyboard: keyboard).onAppear { opener.action = openURL } }
 }

@@ -64,6 +64,7 @@ const FIXTURES = {
   'raw-section-header': [SCREEN, view('Text("a").textStyle(.caps, .soft)'), view('SectionHeader("a")')],
   'raw-row-line': [SCREEN, view('HStack { Text("a")\n    Spacer()\n    Text("b") }'), view('SpreadRow { Text("a") } trailing: { Text("b") }')],
   unwaivable: [SCREEN, view('// lint:allow raw-divider it looks better\n    Text("a")'), view('// lint:allow foreach-self-id each is there once\n    Text("a")')],
+  'app-entry': ['apps/ios/App/PumaApp.swift', view('Text("a").padding()'), '@main\nstruct PumaApp: App {\n  var body: some Scene { WindowGroup { PhoneShell(phone: phone).task { phone.start() } } }\n}'],
 };
 
 /** Other spellings of a look that a rule finds too, as [rule, where, a form it finds, a form it lets through]. */
@@ -308,6 +309,51 @@ test('code built for the iPhone that reaches the microphone never does so in the
   assert.ok(rules('import AVFoundation\nlet input = engine.inputNode\n', phone).includes('sim-no-mic'), 'an unguarded input is found');
   assert.ok(!rules('import AVFoundation\n#if targetEnvironment(simulator)\nlet may = false\n#endif\nlet input = engine.inputNode\n', phone).includes('sim-no-mic'));
   assert.ok(!rules('#if os(macOS)\nimport AVFoundation\nlet input = engine.inputNode\n#endif\n', `${KIT}/PumaAdapters/Sound/Microphone.swift`).includes('sim-no-mic'), 'the Mac\'s own microphone is not the simulator\'s');
+});
+
+/** Each place of the phone's interface, with a file that breaks its rules and one that keeps them: [path, rule, bad, good]. */
+const PHONE_PLACES = [
+  [`${KIT}/PumaUI/Features/Phone/Page.swift`, 'raw-look', view('Text("a").foregroundStyle(.white).padding(Space.s)'), view('Text("a").textStyle(.body).padding(Space.s)')],
+  [`${KIT}/PumaUI/Features/Keyboard/Page.swift`, 'raw-look', view('Image(systemName: "mic").glassEffect()'), view('Text("a").textStyle(.body)')],
+  [`${KIT}/PumaUI/App/Shell/PhoneShell.swift`, 'raw-look', view('NotesPage(phone: phone).background(Palette.page)'), view('NotesPage(phone: phone).pane(.page)')],
+  ['apps/ios/App/PumaApp.swift', 'app-entry', '@main\nstruct PumaApp: App {\n  var body: some Scene { WindowGroup { PhoneShell(phone: phone).font(.title).frame(width: 300) } }\n}',
+    '@main\nstruct PumaApp: App {\n  var body: some Scene { WindowGroup { PhoneShell(phone: phone).onOpenURL { url in phone.open(url) } } }\n}'],
+  ['apps/ios/Keyboard/KeyboardController.swift', 'app-entry',
+    'final class KeyboardController: UIInputViewController {\n  override func viewDidLoad() {\n    let shown = UIHostingController(rootView: KeyboardShell(keyboard: keyboard))\n    shown.view.backgroundColor = .clear\n  }\n}\nstruct Root: View {\n  var body: some View { Text("a") }\n}',
+    'final class KeyboardController: UIInputViewController {\n  override func viewDidLoad() {\n    let shown = KeyboardHost(keyboard: keyboard)\n    addChild(shown)\n    view.addSubview(shown.view)\n  }\n}'],
+  ['apps/macos/Sources/main.swift', 'app-entry', 'let shade = NSColor.systemRed\nNSApplication.shared.run()', 'let delegate = AppDelegate()\nNSApplication.shared.run()'],
+];
+
+for (const [path, rule, bad, good] of PHONE_PLACES) {
+  test(`${path.replace(`${KIT}/`, '')}: a look of its own is found, and a file that only hosts is let through`, async () => {
+    const found = async (source) => (await ui.lintFile(source, path)).map((finding) => finding.rule);
+    assert.ok((await found(bad)).includes(rule), `not found in:\n${bad}`);
+    assert.deepEqual(await found(good), []);
+  });
+}
+
+test('an entry point finds each kind of look, and a test of the walk is no entry point', async () => {
+  const found = async (source, path = 'apps/ios/Keyboard/KeyboardController.swift') => (await ui.lintFile(source, path)).map((finding) => finding.rule);
+  for (const look of ['let tint = Color.red', 'let type = UIFont.systemFont(ofSize: 12)', 'struct Look: ViewModifier {}', 'let a = b.textFieldStyle(.roundedBorder)',
+    'let a = b.padding()', 'shown.view.layer.cornerRadius = 8']) assert.ok((await found(look)).includes('app-entry'), look);
+  assert.ok((await found('let a = b.padding()', 'apps/ios/Host/HostApp.swift')).includes('app-entry'), 'the walk\'s host app is an entry point too');
+  assert.deepEqual(await found('let a = app.buttons["Dictate"].frame', 'apps/ios/Tests/PhoneWalkTests.swift'), []);
+  assert.ok((await found('// lint:allow app-entry the keyboard needs it\nlet a = b.padding()')).includes('unwaivable'));
+});
+
+test('a stand-in for tests stands inside #if DEBUG wherever it is named', () => {
+  const sound = `${KIT}/PumaAdapters/Sound/PhoneSound.swift`;
+  assert.ok(placed('let m = try RecordedMicrophone(file)\n', sound).includes('debug-only'), 'a stand-in in a release build is found');
+  assert.ok(placed('#if DEBUG\nlet a = 1\n#else\nlet m = RecordedMicrophone(sound: [])\n#endif\n', sound).includes('debug-only'), 'the #else of DEBUG is a release build');
+  assert.ok(placed('public final class RecordedMicrophone: SoundSource {}\n', `${KIT}/PumaAdapters/Sound/RecordedMicrophone.swift`).includes('debug-only'), 'an unfenced declaration is found');
+  assert.ok(!placed('#if DEBUG\nlet m = try RecordedMicrophone(file)\n#endif\n', sound).includes('debug-only'));
+  assert.ok(!placed('/// Plays like `RecordedMicrophone`.\nlet a = 1 // not RecordedMicrophone\n', sound).includes('debug-only'), 'a comment is no code');
+  assert.ok(!placed('let m = RecordedMicrophone(sound: [])\n', 'packages/PumaKit/Tests/PumaAdaptersTests/PhoneAdapterTests.swift').includes('debug-only'), 'tests build for development');
+});
+
+test('only the signposts among the models may import os', () => {
+  assert.deepEqual(placed('import os', `${KIT}/PumaUI/App/Models/Signposts.swift`), []);
+  assert.deepEqual(placed('import os', MODEL), ['arch-import']);
 });
 
 test('the conventions name every rule and every layer', () => {
