@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import * as arch from './lint-arch.mjs';
+import * as tests from './lint-tests.mjs';
 import * as ui from './lint-ui.mjs';
 
 const KIT = 'packages/PumaKit/Sources';
@@ -241,8 +242,34 @@ test('the manifests name one macOS', () => {
   assert.deepEqual(arch.targetFindings([kit, plist('15.0')]).map(({ rule }) => rule), ['arch-targets']);
 });
 
+const TEST = 'packages/PumaKit/Tests/PumaUITests/PageTests.swift';
+const suite = (body) => `@MainActor @Suite struct PageTests {\n    @Test func itWaits() async {\n        let bench = await Bench()\n        ${body}\n    }\n}`;
+const waits = (source, list = []) => tests.fixedWaits([{ path: TEST, source }], list).map(({ rule, line }) => `${rule}:${line}`);
+
+test('a test never sleeps a fixed time; it drives time or settles', () => {
+  for (const sleep of ['try? await Task.sleep(for: .milliseconds(50))', 'Thread.sleep(forTimeInterval: 0.1)', 'usleep(1_000)']) {
+    assert.deepEqual(waits(suite(sleep)), ['test-fixed-wait:4'], sleep);
+  }
+  assert.deepEqual(waits(suite('#expect(await bench.settle { bench.app.island.card == nil })')), []);
+  assert.deepEqual(waits(suite('// not Task.sleep(for: .seconds(1))\n        print("Task.sleep(")')), []);
+});
+
+test('a wait named in WAITS stays, and an entry that names no wait is found', () => {
+  const named = [{ path: TEST, in: 'PageTests.itWaits', why: 'a bench' }];
+  assert.deepEqual(waits(suite('try? await Task.sleep(for: .seconds(1))'), named), []);
+  assert.deepEqual(waits(suite('try? await Task.sleep(for: .seconds(1))'), [{ ...named[0], in: 'PageTests.other' }]), ['test-fixed-wait:4', 'test-fixed-wait:1']);
+  assert.deepEqual(waits(suite('try? await Task.sleep(for: .seconds(1))'), [{ path: TEST, why: 'a whole file' }]), []);
+  assert.deepEqual(waits(suite('#expect(true)'), named), ['test-fixed-wait:1']);
+  const two = `@Suite struct PageTests {\n    @Test func prior() async {\n        try? await Task.sleep(for: .seconds(1))\n    }\n    @Test(.timeLimit(.minutes(1))) @MainActor func next() async {\n        try? await Task.sleep(for: .seconds(1))\n    }\n}`;
+  assert.deepEqual(waits(two, [{ path: TEST, in: 'PageTests.prior', why: 'a bench' }]), ['test-fixed-wait:6']);
+});
+
+test('every wait left in WAITS says why', () => {
+  for (const wait of tests.WAITS) assert.ok(wait.why?.length > 5 && wait.path.startsWith('packages/PumaKit/Tests/'), JSON.stringify(wait));
+});
+
 test('the conventions name every rule and every layer', () => {
-  for (const rule of ['dup-chain', ...Object.keys(arch.RULES), ...Object.keys(ui.RULES)]) assert.ok(CONVENTIONS.includes(`\`${rule}\``), rule);
+  for (const rule of ['dup-chain', ...Object.keys(arch.RULES), ...Object.keys(ui.RULES), ...Object.keys(tests.RULES)]) assert.ok(CONVENTIONS.includes(`\`${rule}\``), rule);
   for (const { path, allow } of arch.LAYERS) {
     const row = CONVENTIONS.split('\n').find((line) => line.startsWith(`| \`${path.replace(`${KIT}/`, '')}\``));
     assert.ok(row, path);

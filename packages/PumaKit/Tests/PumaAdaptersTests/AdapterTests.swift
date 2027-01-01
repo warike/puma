@@ -1,8 +1,10 @@
 import AppKit
 import AVFoundation
+import Carbon.HIToolbox
 import Foundation
 @testable import PumaAdapters
 import PumaCore
+import PumaMocks
 import Testing
 
 @MainActor @Suite struct NoteFolderTests {
@@ -44,6 +46,98 @@ import Testing
         defer { board.releaseGlobally() }
         #expect(CursorTyper(board: board, canType: { false }).type("Hello there") == false)
         #expect(board.string(forType: .string) == "Hello there")
+    }
+
+    /// Whatever key started the dictation, fn, Option of Opt+D or any other, and is still down: the paste waits for it to
+    /// come up, is Cmd+V with only Cmd, and the clipboard of before comes back. The clock stands still, so the keys are
+    /// held for as long as the test says, however slow the Mac. Nothing here reaches the screen.
+    @Test(arguments: [CGEventFlags.maskSecondaryFn, .maskAlternate, [.maskShift, .maskControl], .maskCommand])
+    func thePasteIsCommandVOnlyAndTheClipboardComesBack(held: CGEventFlags) async {
+        let board = NSPasteboard(name: .init("puma-test-\(UUID().uuidString)")), keys = HeldKeys(held), time = DrivenTime(isStill: true)
+        defer { board.releaseGlobally() }
+        board.clearContents()
+        board.setString("What was copied before", forType: .string)
+        let typer = CursorTyper(board: board, canType: { true }, keys: keys.keys, time: time.time)
+        defer { withExtendedLifetime((typer, time)) {} }
+        #expect(typer.type("Hello there"))
+        #expect(board.string(forType: .string) == "Hello there")
+        #expect(await settle { time.pauses >= 3 }, "it never looked at the keys")
+        #expect(keys.posted.isEmpty, "pasted while \(held) was down")
+        keys.held = [.maskAlphaShift]
+        await typer.giving?.value
+        #expect(board.string(forType: .string) == "What was copied before")
+        #expect(keys.posted.map(\.flags) == [.maskCommand, .maskCommand])
+        #expect(keys.posted.map { $0.getIntegerValueField(.keyboardEventKeycode) } == [Int64(kVK_ANSI_V), Int64(kVK_ANSI_V)])
+        #expect(keys.posted.map { $0.type } == [.keyDown, .keyUp])
+    }
+
+    /// A key that stays down does not stop the paste: after a second it goes anyway, still with only Cmd.
+    @Test func aKeyThatStaysDownDelaysThePasteOnlyAMoment() async {
+        let board = NSPasteboard(name: .init("puma-test-\(UUID().uuidString)")), keys = HeldKeys(.maskAlternate), time = DrivenTime()
+        defer { board.releaseGlobally() }
+        let typer = CursorTyper(board: board, canType: { true }, keys: keys.keys, time: time.time)
+        defer { withExtendedLifetime((typer, time)) {} }
+        #expect(typer.type("Hello there"))
+        await typer.giving?.value
+        #expect(keys.posted.map(\.flags) == [.maskCommand, .maskCommand])
+        #expect((1.7...1.75).contains(time.seconds), "pasted at \(time.seconds - 0.7) s, not after a second")
+    }
+
+    /// A second dictation while the first still waits for the keys: one paste, of the newer text, then the clipboard of before.
+    @Test func aSecondDictationWhileTheFirstWaitsPastesOnce() async {
+        let board = NSPasteboard(name: .init("puma-test-\(UUID().uuidString)")), keys = HeldKeys(.maskAlternate), time = DrivenTime(isStill: true)
+        defer { board.releaseGlobally() }
+        board.clearContents()
+        board.setString("What was copied before", forType: .string)
+        let typer = CursorTyper(board: board, canType: { true }, keys: keys.keys, time: time.time)
+        defer { withExtendedLifetime((typer, time)) {} }
+        #expect(typer.type("First words"))
+        let first = typer.giving
+        #expect(typer.type("Second words"))
+        keys.held = []
+        await first?.value
+        await typer.giving?.value
+        #expect(keys.posted.count == 2)
+        #expect(board.string(forType: .string) == "What was copied before")
+    }
+
+    /// Something copied while the paste waits for the keys is not pasted, and stays on the clipboard.
+    @Test func whatIsCopiedWhileThePasteWaitsIsNotPasted() async {
+        let board = NSPasteboard(name: .init("puma-test-\(UUID().uuidString)")), keys = HeldKeys(.maskCommand), time = DrivenTime(isStill: true)
+        defer { board.releaseGlobally() }
+        let typer = CursorTyper(board: board, canType: { true }, keys: keys.keys, time: time.time)
+        defer { withExtendedLifetime((typer, time)) {} }
+        #expect(typer.type("Hello there"))
+        board.clearContents()
+        board.setString("Copied meanwhile", forType: .string)
+        keys.held = []
+        await typer.giving?.value
+        #expect(keys.posted.isEmpty)
+        #expect(board.string(forType: .string) == "Copied meanwhile")
+    }
+}
+
+/// Keys the person holds, and the ones posted, which go nowhere.
+@MainActor private final class HeldKeys {
+    var held: CGEventFlags
+    private(set) var posted: [CGEvent] = []
+    init(_ held: CGEventFlags) { self.held = held }
+    var keys: CursorTyper.Keys { CursorTyper.Keys(held: { [unowned self] in held }, post: { [unowned self] in posted.append($0) }) }
+}
+
+/// Time the test drives: each pause moves it on by as long as was asked, or, while it stands still, not at all.
+@MainActor private final class DrivenTime {
+    private let start = Date(timeIntervalSinceReferenceDate: 0)
+    private let isStill: Bool
+    private(set) var seconds = 0.0
+    private(set) var pauses = 0
+    init(isStill: Bool = false) { self.isStill = isStill }
+    var time: CursorTyper.Time {
+        CursorTyper.Time(now: { [unowned self] in start.addingTimeInterval(seconds) }, pause: { [unowned self] in
+            pauses += 1
+            if !isStill { seconds += $0 }
+            await Task.yield()
+        })
     }
 }
 
@@ -87,18 +181,14 @@ import Testing
     }
 
     /// Opening the microphone, not started, is enough for macOS to make its aggregate; it shows among the devices a moment
-    /// later. Only on a Mac with a microphone.
-    @Test(.enabled(if: AudioObjectID.usedMicrophone != nil)) func theDeviceMacOSMakesForThisAppIsNoMicrophone() async throws {
-        let engine = AVAudioEngine(), own = "CADefaultDeviceAggregate-\(getpid())-"
-        defer { withExtendedLifetime(engine) {} }
-        _ = engine.inputNode.outputFormat(forBus: 0)
-        let isListed = {
-            AVCaptureDevice.DiscoverySession(deviceTypes: [.microphone, .external], mediaType: .audio, position: .unspecified).devices
-                .contains { $0.uniqueID.hasPrefix(own) }
-        }
-        for _ in 0..<50 where !isListed() { try await Task.sleep(for: .milliseconds(100)) }
-        #expect(isListed(), "macOS listed no aggregate of its own for this test")
-        #expect(!MacSound().microphones.contains { $0.id.hasPrefix(own) })
+    /// later. On a build machine (CI set) that made none in time it is skipped with that reason; on a person's Mac with a
+    /// microphone a missing aggregate fails, so a renamed one is noticed. The rule itself is checked without any device in
+    /// `PickableMicrophoneTests`.
+    @Test(.enabled(if: OwnAggregate.hasMicrophone && (OwnAggregate.id != nil || !OwnAggregate.isBuildMachine),
+                   "macOS made no aggregate of its own for this test"))
+    func theDeviceMacOSMakesForThisAppIsNoMicrophone() throws {
+        _ = try #require(OwnAggregate.id, "macOS listed no aggregate of its own for this test")
+        #expect(!MacSound().microphones.contains { $0.id.hasPrefix(OwnAggregate.prefix) })
     }
 
     @Test func aCalendarNobodyAllowedGivesNoMeetings() {
@@ -109,7 +199,15 @@ import Testing
         #expect(readings <= 1)
     }
 
-    @Test func withoutFnTheKeyIsOptD() { #expect(MacShortcuts().names.dictate == "Opt+D") }
+    /// One key for two actions: macOS gives it once, and the other comes back refused. A key nobody presses, gone at once.
+    @Test func aKeyMacOSGivesOnceIsRefusedTheSecondTime() {
+        let keys = MacShortcuts(), rare = Shortcut.code(80, "F19", [.control, .option, .shift, .command])
+        let refused = keys.bind([.pasteLast: [rare], .copyLast: [rare]], to: ShortcutActions(down: { _ in }, up: { _ in }, chord: {}, changed: {}))
+        #expect(refused == [rare])
+        // Cancel's keys are tried at once, though taken only while dictating.
+        #expect(keys.bind([.pasteLast: [rare], .cancel: [rare]], to: ShortcutActions(down: { _ in }, up: { _ in }, chord: {}, changed: {})) == [rare])
+        #expect(keys.bind([:], to: ShortcutActions(down: { _ in }, up: { _ in }, chord: {}, changed: {})).isEmpty)
+    }
 
     @Test func aFolderWithoutModelsIsAnError() async {
         let nowhere = URL(fileURLWithPath: "/nowhere")
@@ -140,4 +238,24 @@ import Testing
         Sound.samples(tone).forEach { add($0) }
         try data.write(to: file)
     }
+}
+
+/// The aggregate macOS makes for this test process once its microphone is opened, not started; nil when none showed in 5 s.
+private enum OwnAggregate {
+    nonisolated(unsafe) static let engine = AVAudioEngine()
+    static let prefix = "CADefaultDeviceAggregate-\(getpid())-"
+    static let hasMicrophone = AudioObjectID.usedMicrophone != nil
+    static let isBuildMachine = ProcessInfo.processInfo.environment["CI"] != nil
+
+    static let id: String? = {
+        guard hasMicrophone else { return nil }
+        _ = engine.inputNode.outputFormat(forBus: 0)
+        for _ in 0..<50 {
+            let found = AVCaptureDevice.DiscoverySession(deviceTypes: [.microphone, .external], mediaType: .audio, position: .unspecified)
+                .devices.first { $0.uniqueID.hasPrefix(prefix) }
+            if let found { return found.uniqueID }
+            Thread.sleep(forTimeInterval: 0.1)
+        }
+        return nil
+    }()
 }

@@ -45,6 +45,8 @@ import PumaCore
         case keep(UUID)
         /// It sounded like this language, which is not one of the chosen.
         case add(language: String)
+        /// Puma may not paste: the text is on the clipboard. Turn pasting on?
+        case paste
     }
 
     public static let secondsToResume = 7.0
@@ -70,15 +72,15 @@ import PumaCore
     private let notices: Notices
     private let windows: WindowsModel
     private let preferences: Preferences
-    private let keys: any ShortcutKeys
+    private let keyboard: ShortcutsModel
 
-    init(recorder: Recorder, meeting: MeetingModel, notices: Notices, windows: WindowsModel, preferences: Preferences, keys: any ShortcutKeys) {
+    init(recorder: Recorder, meeting: MeetingModel, notices: Notices, windows: WindowsModel, preferences: Preferences, keyboard: ShortcutsModel) {
         self.recorder = recorder
         self.meeting = meeting
         self.notices = notices
         self.windows = windows
         self.preferences = preferences
-        self.keys = keys
+        self.keyboard = keyboard
     }
 
     public var wings: Wings {
@@ -98,7 +100,7 @@ import PumaCore
         case .idle: return isPointed ? .choices : .none
         // The moving bars already say it listens: words only once there are some.
         case .dictating where preferences.liveText && !words.isEmpty: return .words(words)
-        case .dictating: return isPointed ? .hint(key: keys.names.dictate) : .none
+        case .dictating: return isPointed ? .hint(key: keyboard.names.dictate) : .none
         case .noting: return isPointed && !windows.isShown(.meeting) && !meeting.turns.isEmpty ? .talk : .none
         case .finishing: return .none
         }

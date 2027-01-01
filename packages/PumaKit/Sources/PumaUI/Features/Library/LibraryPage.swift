@@ -22,6 +22,7 @@ struct LibraryPage: View {
             SheetLayer(isShown: library.settings != nil) { library.settings = nil } sheet: {
                 SettingsLayer(app: app).padding(.horizontal, Metrics.bar).padding(.vertical, Space.xxl)
             }
+            SheetLayer(isShown: library.settings != nil && app.keyboard.isShown) { app.keyboard.isShown = false } sheet: { ShortcutsLayer(app: app) }
         }
         .textStyle(.body).frame(minWidth: Metrics.libraryMinimum.width, minHeight: Metrics.libraryMinimum.height).pane(.side)
     }

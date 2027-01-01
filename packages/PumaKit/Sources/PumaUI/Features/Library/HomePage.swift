@@ -26,7 +26,7 @@ struct HomePage: View {
 
     @ViewBuilder private var dictations: some View {
         let days = app.library.dictationDays
-        if days.isEmpty { Text("No dictations yet. Hold \(app.shortcuts.dictate) and speak.").textStyle(.body, .soft) }
+        if days.isEmpty { Text("No dictations yet. \(app.shortcuts.holdAndSpeak).").textStyle(.body, .soft) }
         ForEach(days) { day in
             SectionHeader(day.day.dayTitle)
             VStack(spacing: 0) {

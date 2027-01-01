@@ -1,7 +1,8 @@
 import AppKit
 import Carbon.HIToolbox
+import PumaCore
 
-/// A system-wide shortcut. Needs no permission.
+/// A system-wide shortcut. Needs no permission. Nil: macOS did not give it, as when another app has it.
 @MainActor final class Hotkey {
     private static let signature = OSType(0x5055_4D41)
     private static var live: [UInt32: Hotkey] = [:]
@@ -23,7 +24,7 @@ import Carbon.HIToolbox
     private let up: () -> Void
     private var reference: EventHotKeyRef?
 
-    init(_ keyCode: Int, _ modifiers: Int = 0, down: @escaping () -> Void, up: @escaping () -> Void = {}) {
+    init?(_ keyCode: Int, _ modifiers: Int = 0, down: @escaping () -> Void, up: @escaping () -> Void = {}) {
         _ = Self.installHandler
         id = Self.nextID
         Self.nextID += 1
@@ -31,8 +32,18 @@ import Carbon.HIToolbox
         self.up = up
         let status = RegisterEventHotKey(UInt32(keyCode), UInt32(modifiers), EventHotKeyID(signature: Self.signature, id: id),
                                          GetApplicationEventTarget(), 0, &reference)
-        if status != noErr { NSLog("shortcut \(keyCode) not registered: \(status)") }
+        guard status == noErr else {
+            NSLog("shortcut \(keyCode) not registered: \(status)")
+            return nil
+        }
         Self.live[id] = self
+    }
+
+    /// The shortcut, with the modifiers as Carbon numbers them.
+    convenience init?(_ shortcut: Shortcut, down: @escaping () -> Void, up: @escaping () -> Void = {}) {
+        guard let code = shortcut.code, Shortcut.codes.contains(code) else { return nil }
+        let carbon: [(Shortcut.Modifiers, Int)] = [(.control, controlKey), (.option, optionKey), (.shift, shiftKey), (.command, cmdKey)]
+        self.init(code, carbon.filter { shortcut.modifiers.contains($0.0) }.reduce(0) { $0 | $1.1 }, down: down, up: up)
     }
 
     private static func fire(_ id: UInt32, isPress: Bool) {

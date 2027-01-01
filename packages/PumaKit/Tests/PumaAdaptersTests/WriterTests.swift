@@ -111,8 +111,7 @@ struct FakeTools {
     /// Waits until the fake writes `name`. False: it did not in 30 s, a limit only to fail by.
     func appears(_ name: String) async -> Bool {
         let file = folder.appendingPathComponent(name).path
-        for _ in 0..<3_000 where !FileManager.default.fileExists(atPath: file) { try? await Task.sleep(for: .milliseconds(10)) }
-        return FileManager.default.fileExists(atPath: file)
+        return await settle { FileManager.default.fileExists(atPath: file) }
     }
 
     func remove() { try? FileManager.default.removeItem(at: folder) }

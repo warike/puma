@@ -219,6 +219,7 @@ public struct ScriptedCalls: CallSensor {
 
 public final class PaperTyper: TextTyper {
     public private(set) var typed: [String] = []
+    public private(set) var copied: [String] = []
     private let canType: Bool
     public init(canType: Bool = true) { self.canType = canType }
 
@@ -226,15 +227,38 @@ public final class PaperTyper: TextTyper {
         typed.append(text)
         return canType
     }
+
+    public func copy(_ text: String) { copied.append(text) }
 }
 
 public final class HandKeys: ShortcutKeys {
-    public let names = ShortcutNames()
+    public var mac = ShortcutMap.Mac(hasFn: true, sharesKeys: false)
+    /// Keys macOS would not give.
+    public var refuses: Set<Shortcut> = []
+    public private(set) var bound: [ShortcutAction: [Shortcut]] = [:]
     public private(set) var actions: ShortcutActions?
     public private(set) var escape: (@MainActor () -> Void)?
+    private var heard: (@MainActor (Shortcut?) -> Void)?
     public init() {}
-    public func bind(_ actions: ShortcutActions) { self.actions = actions }
+
+    public var isListening: Bool { heard != nil }
+
+    public func bind(_ keys: [ShortcutAction: [Shortcut]], to actions: ShortcutActions) -> Set<Shortcut> {
+        bound = keys
+        self.actions = actions
+        return refuses.intersection(keys.values.joined())
+    }
+
     public func catchEscape(_ action: (@MainActor () -> Void)?) { escape = action }
+    public func listen(_ heard: @escaping @MainActor (Shortcut?) -> Void) { self.heard = heard }
+    public func stopListening() { heard = nil }
+
+    /// The person presses `shortcut` while a field listens; nil: Escape.
+    public func press(_ shortcut: Shortcut?) {
+        let heard = heard
+        self.heard = nil
+        heard?(shortcut)
+    }
 }
 
 /// Allows what the test says, and remembers what was opened.
@@ -242,7 +266,11 @@ public final class OpenAccess: MacAccess {
     public private(set) var panes: [SettingsPane] = []
     public private(set) var links: [URL] = []
     public let microphone: Permission
-    public init(microphone: Permission = .granted) { self.microphone = microphone }
+    public var canPaste: Bool
+    public init(microphone: Permission = .granted, canPaste: Bool = true) {
+        self.microphone = microphone
+        self.canPaste = canPaste
+    }
     public func askForMicrophone() async -> Bool { true }
     public func askEarly(onTyping: @escaping @MainActor () -> Void) {}
     public func open(_ pane: SettingsPane) { panes.append(pane) }

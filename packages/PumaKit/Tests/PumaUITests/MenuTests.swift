@@ -1,5 +1,6 @@
 import AppKit
 import PumaCore
+import PumaMocks
 import SwiftUI
 @testable import PumaUI
 import Testing
@@ -60,15 +61,17 @@ import Testing
         window.orderFrontRegardless()
         defer { window.orderOut(nil) }
         func popUps(in view: NSView) -> [NSPopUpButton] { ((view as? NSPopUpButton).map { [$0] } ?? []) + view.subviews.flatMap(popUps) }
-        // SwiftUI puts the button in on a later pass; a busy Mac takes longer.
-        for _ in 0..<50 {
+        func filled() -> NSMenu? {
             for button in popUps(in: window.contentView ?? NSView()) {
                 guard let menu = button.menu else { continue }
                 _ = (menu.delegate as AnyObject?)?.perform(NSSelectorFromString("popUpButtonCell:willShowMenu:"), with: button.cell, with: menu)
                 if menu.items.contains(where: { $0.title == "Move to Trash" }) { return menu }
             }
-            try? await Task.sleep(for: .milliseconds(100))
+            return nil
         }
-        return nil
+        // SwiftUI puts the button in on a later pass; a busy Mac takes longer.
+        var menu: NSMenu?
+        _ = await settle { menu = filled(); return menu != nil }
+        return menu
     }
 }
