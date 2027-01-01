@@ -10,10 +10,10 @@ struct KeyboardPage: View {
 
     var body: some View {
         KeyboardGround {
-            if keyboard.isRecording, case .listening(let levels, let words) = keyboard.state {
+            if keyboard.isRecording, case .listening(let levels, let words, let since) = keyboard.state {
                 PillStack {
                     WordsBubble(words)
-                    RecordingPill(levels: levels, look: .dictating, since: keyboard.since ?? Date(), cancel: keyboard.cancel, end: keyboard.finish)
+                    RecordingPill(levels: levels, look: .dictating, since: since, cancel: keyboard.cancel, end: keyboard.finish)
                 }
             } else {
                 RoundMic(act: keyboard.tapMic)

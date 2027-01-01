@@ -97,7 +97,10 @@ public enum Metrics {
         public static let pill: CGFloat = 56
         public static let pillWidth: CGFloat = 340
         public static let bars: CGFloat = 130
-        public static let dot: CGFloat = 40
+        /// The pill's round buttons: a 44-point target, the least a finger needs.
+        public static let dot: CGFloat = 44
+        /// A note's line in the list is never shorter than a finger's target.
+        public static let row: CGFloat = 44
         public static let page: CGFloat = 640
         public static let start: CGFloat = 420
     }

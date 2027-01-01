@@ -4,13 +4,12 @@ import PumaCore
 
 /// The Puma keyboard's side (ADR 0005): it asks, shows what the app says, and puts a text in once, only for its own ask.
 @MainActor @Observable public final class KeyboardModel {
-    public enum State: Equatable { case closed, ready(until: Date), listening(levels: [Double], words: String) }
+    /// `since`: when the dictation on show began to be heard, by the keyboard's own clock.
+    public enum State: Equatable { case closed, ready(until: Date), listening(levels: [Double], words: String, since: Date) }
     /// The keys that type into the field without Puma.
     public enum HostKey { case next, space, delete, newLine }
 
     public private(set) var state = State.closed
-    /// When the dictation on show began to be heard.
-    public private(set) var since: Date?
     /// Puts the text into the field the person types in.
     @ObservationIgnored public var onInsert: (String) -> Void = { _ in }
     /// Does what a key of the host's own keyboard does.
@@ -128,10 +127,8 @@ import PumaCore
             say(.finish, id)
             // The text is in: the mic comes back now, not at the app's next answer, but only until the time the app
             // itself said it is ready. The keyboard makes up none: past it, a tap opens Puma.
-            since = nil
             state = readyUntil.flatMap { $0 > now ? .ready(until: $0) : nil } ?? .closed
         case .ready(let until):
-            since = nil
             readyUntil = until
             // Ready after the app took this ask, or after the tick or the cross: that dictation is over.
             if asking != nil, heard == asking || lastAct != .start {
@@ -144,10 +141,10 @@ import PumaCore
                 heard = id
                 Signposts.end(.micToListening)
             }
-            if since == nil { since = Date() }
-            state = .listening(levels: levels, words: words)
+            // Heard since the app first said it listens, by the keyboard's own clock; each beat after keeps that time.
+            let since = if case .listening(_, _, let began) = state { began } else { now }
+            state = .listening(levels: levels, words: words, since: since)
         case .closed:
-            since = nil
             asking = nil
             waiting?.cancel()
             state = .closed

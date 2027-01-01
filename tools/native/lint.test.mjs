@@ -331,7 +331,7 @@ test('the room\'s source of a PhoneSound the test handed a desk is let through; 
   assert.deepEqual(mic(file('', `let sound = ${handed}\n        ${opens}`)), [], 'built here with a desk');
   assert.deepEqual(mic(file(helper, `let sound = sound()\n        #expect(throws: (any Error).self) { try sound.source(for: .room, microphone: nil) }`)), [], 'in a closure of the same test');
   assert.deepEqual(mic(file('', `let sound = PhoneSound()\n        ${opens}`)), ['test-no-mic:5'], 'built without a desk: the real one');
-  assert.deepEqual(mic(file('', `let sound = PhoneSound(time: .system, mayListen: { true }, desk: { EngineDesk(onChange: $0) })\n        ${opens}`)), ['test-no-mic:5'], 'handed the real desk');
+  assert.deepEqual(mic(file('', `let sound = PhoneSound(time: .system, mayListen: { true }, desk: { EngineDesk(onChange: $0) })\n        ${opens}`)), ['test-no-mic:4', 'test-no-mic:5'], 'handed the real desk');
   assert.deepEqual(mic(file('', `let sound = PhoneSound(time: .system, mayListen: { true }) { changed in HandDesk() }\n        ${opens}`)), ['test-no-mic:5'], 'a desk the label does not name');
   assert.deepEqual(mic(file('', `let sound = PhoneSound(time: .system, mayListen: { true }) // desk: { _ in HandDesk() }\n        ${opens}`)), ['test-no-mic:5'], 'a desk in a comment');
   assert.deepEqual(mic(file('private func sound() -> PhoneSound {\n        PhoneSound()\n    }', `let sound = sound()\n        ${opens}`)), ['test-no-mic:7'], 'a function of the file that hands it none');
@@ -339,6 +339,14 @@ test('the room\'s source of a PhoneSound the test handed a desk is let through; 
   assert.deepEqual(mic(file(`func other() {\n        let sound = ${handed}\n    }`, opens)), ['test-no-mic:6'], 'a binding whose scope has closed');
   assert.deepEqual(mic(file(`private func listen(_ sound: PhoneSound) throws {\n        ${opens}\n    }`, `let sound = ${handed}\n        try listen(sound)`)), ['test-no-mic:3'], 'a parameter: who built it is not known here');
   assert.deepEqual(mic(file('', `let sound = ${handed}\n        try sound.source(for: .room, microphone: nil)\n        try MacSound().source(for: .room, microphone: nil).start(onSound: { _, _ in }, onLost: {})`)), ['test-no-mic:6'], 'only that receiver is let through');
+  const shadows = (inner) => mic(file('', `let sound = ${handed}\n        ${inner}\n        ${opens}`));
+  assert.deepEqual(shadows('let (sound, _) = (PhoneSound(), 1)'), ['test-no-mic:6'], 'a tuple hides the handed one');
+  assert.deepEqual(shadows('if case let .some(sound) = Optional(PhoneSound()) {}'), ['test-no-mic:6'], 'a case pattern hides the handed one');
+  assert.deepEqual(shadows('let `sound` = PhoneSound()'), ['test-no-mic:6'], 'a name in backticks is the same name');
+  assert.deepEqual(mic(file('', `let real: @MainActor (@escaping @MainActor @Sendable () -> Void) -> any SoundDesk = { EngineDesk(onChange: $0) }\n        let sound = PhoneSound(time: .system, mayListen: { true }, desk: real)\n        ${opens}`)), ['test-no-mic:4', 'test-no-mic:6'], 'the real desk kept in a name');
+  assert.deepEqual(mic(file('final class Wrapper: SoundDesk {\n        let inner = EngineDesk {}\n    }', `let sound = PhoneSound(time: .system, mayListen: { true }, desk: { _ in Wrapper() })\n        ${opens}`)), ['test-no-mic:3'], 'the real desk wrapped in another');
+  assert.deepEqual(mic('@Suite struct EngineDeskTests {\n    @Test func itRunsOffTheMainThread() async {\n        #expect(await EngineDesk(onChange: {}).isOffTheMainThread())\n    }\n}'), [], 'asking the real desk where it runs, which opens nothing');
+  assert.deepEqual(mic('@Suite struct EngineDeskTests {\n    @Test func itOpens() async throws {\n        try await EngineDesk(onChange: {}).open(Listener())\n    }\n}'), ['test-no-mic:3'], 'the real desk opened');
 });
 
 test('a test copies onto a board of its own, never one of a fixed name or the general one', () => {
