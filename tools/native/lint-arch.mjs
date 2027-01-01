@@ -13,6 +13,7 @@ export const RULES = {
   'arch-adapter-test': 'Every public adapter needs a test in PumaAdaptersTests that names it',
   'arch-targets': 'Each Package.swift, Info.plist and project.yml name the same macOS, and the same iOS',
   'mac-only-api': 'A call only the Mac has stands inside #if os(macOS) in code the iPhone shares',
+  'mac-own-fence': 'A file in a folder of PumaKit only the Mac uses stands whole inside #if os(macOS), so the iPhone build leaves it out',
   'arch-file-length': `A file longer than ${LONGEST} lines does more than one thing`,
   'arch-dead-type': 'Nothing uses this type',
   'ui-feature-isolation': 'Pages do not know each other; a shared part moves to Components or App',
@@ -48,6 +49,8 @@ const STORES = ['PumaAdapters', 'PumaStartup', 'PumaCheck'].map((module) => `${K
 /** What only macOS has. The folders that are the Mac's own may use it freely. */
 const MAC_ONLY = /^import (AppKit|Carbon|CoreAudio|EventKit)\b|\bNS(Color|Font|Image|Window|Panel|View|Application|Workspace|Pasteboard|Screen|Event|Menu|MenuItem|Hosting\w*|Appearance|Toolbar|Cursor|RunningApplication)\b|\.onExitCommand\b|\.radioGroup\b|\.borderlessButton\b|\bCGEvent\w*|\bAXIsProcessTrusted|\bProcess\(\)/;
 const MAC_OWN = [`${KIT}/PumaAdapters/Mac/`, `${KIT}/PumaCheck/`, 'apps/macos/'];
+/** In a Mac folder, and the iPhone's too: the notes are kept in files the same way on both. */
+const SHARED_IN_MAC = [`${KIT}/PumaAdapters/Mac/NoteFolder.swift`];
 
 /** What is wrong with one file for where it stands. */
 export function lintPlace(source, path) {
@@ -58,6 +61,8 @@ export function lintPlace(source, path) {
   if (lines.length > LONGEST) report(1, 'arch-file-length', `${lines.length}`);
   const fences = [];  // for each open #if: true while its branch is the Mac's only
   const isShared = !MAC_OWN.some((own) => path.startsWith(own));
+  const body = source.trim();
+  if (!isShared && path.startsWith(`${KIT}/`) && !SHARED_IN_MAC.includes(path) && !(body.startsWith('#if os(macOS)') && body.endsWith('#endif'))) report(1, 'mac-own-fence');
   lines.forEach((text, index) => {
     const directive = text.trim();
     if (directive.startsWith('#if')) fences.push(/^#if os\(macOS\)\s*$/.test(directive));

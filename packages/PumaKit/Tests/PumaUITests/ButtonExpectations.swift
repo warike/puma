@@ -32,19 +32,25 @@ extension ButtonTests {
         "Get Codex": .changes([.opened]), "Open page": .changes([.opened]), "Turn on": .changes([.opened]),
         "Connect calendar": .changes([.calendar]), "Connect": .changes([.calendar, .signIn]), "Cancel": .changes([.signIn, .panel]), "Paste": .changes([.signIn]),
         "Try again": .changes([.signIn]), "Get a new code": .changes([.signIn]), "Start again": .changes([.signIn]), "Use": .changes([.setting]), "Disconnect": .changes([.setting]),
-        "Claude": .picks(.claude),
+        "Claude": .picks(.claude, or: [.panel]),
         "Claude, Your meetings go to Anthropic through Claude Code on this Mac: their words, titles, guests and notes. You connect it first.":
             .picks(.claude),
-        "ChatGPT": .picks(.chatgpt),
+        "ChatGPT": .picks(.chatgpt, or: [.panel]),
         "ChatGPT, Your meetings go to OpenAI through Codex on this Mac: their words, titles, guests and notes. You connect it first.":
             .picks(.chatgpt),
-        "This Mac": .leaves { $0.preferences.writer == .mac }, "This Mac, Private. Nothing leaves this Mac.": .leaves { $0.preferences.writer == .mac },
+        "This Mac": .leaves(or: [.panel]) { $0.preferences.writer == .mac }, "This Mac, Private. Nothing leaves this Mac.": .leaves { $0.preferences.writer == .mac },
         "This Mac, Private. Needs Apple Intelligence, which is off: turn it on in System Settings.": .leaves { $0.preferences.writer == .mac },
         "No summaries": .leaves { $0.preferences.writer == nil && $0.preferences.hasChosenWriter },
-        "Off": .leaves { $0.preferences.writer == nil },
-        "Light": .leaves { $0.preferences.theme == .light }, "Dark": .leaves { $0.preferences.theme == .dark }, "System": .leaves { $0.preferences.theme == .system },
-        "Side of the screen": .leaves { $0.preferences.place == .side }, "Notch": .leaves { $0.preferences.place == .notch },
-        "Desk microphone": .leaves { $0.preferences.microphone == "desk" }, "Same as macOS": .leaves { $0.preferences.microphone == nil },
+        "Off": .leaves(or: [.panel]) { $0.preferences.writer == nil },
+        // A line of a dropdown: what it says is chosen, and its list closes.
+        "Light": .leaves(or: [.panel]) { $0.preferences.theme == .light }, "Dark": .leaves(or: [.panel]) { $0.preferences.theme == .dark },
+        "System": .leaves(or: [.panel]) { $0.preferences.theme == .system },
+        "Side of the screen": .leaves(or: [.panel]) { $0.preferences.place == .side }, "Notch": .leaves(or: [.panel]) { $0.preferences.place == .notch },
+        "Desk microphone": .leaves(or: [.panel]) { $0.preferences.microphone == "desk" }, "Same as macOS": .leaves(or: [.panel]) { $0.preferences.microphone == nil },
+        "Conference room array microphone with echo cancelling": .leaves(or: [.panel]) { $0.preferences.microphone == "array" },
+        // A dropdown opens its list, or closes it.
+        "Microphone": .changes([.panel]), "Languages": .changes([.panel]), "Controls": .changes([.panel]), "Theme": .changes([.panel]),
+        "Who writes summaries": .changes([.panel]), "Close the list": .changes([.panel]),
         "Switch": .leaves { $0.preferences.microphone == "phones" }, "Don't Switch": .leaves { $0.preferences.microphone == "desk" },
         "Hear calls": .changes([.setting]), "Live text": .changes([.setting]), "Notice meetings": .changes([.setting]),
         "Add Italian": .leaves { $0.preferences.languages.contains("it") }, "Afrikaans": .changes([.setting]), "Danish": .changes([.setting]),
@@ -101,7 +107,8 @@ enum Expected {
 
 extension Expected {
     /// A provider writes from now on, or its sign-in runs, or it started and its card says how it went.
-    static func picks(_ provider: Provider) -> Self {
-        .leaves(or: [.signIn]) { $0.preferences.writer == provider.writer || $0.connections.step(provider).isRunning }
+    /// `or`: what else may change, like the list of a dropdown that closes.
+    static func picks(_ provider: Provider, or more: [Change] = []) -> Self {
+        .leaves(or: [.signIn] + more) { $0.preferences.writer == provider.writer || $0.connections.step(provider).isRunning }
     }
 }

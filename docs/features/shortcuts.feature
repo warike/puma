@@ -58,3 +58,9 @@ Feature: Shortcuts the person can change
     Given the person gave Paste last transcript a key
     When they press it
     Then the last dictation is pasted where they type; Copy last transcript puts it on the clipboard
+
+  Scenario: Paste last transcript where Puma may not paste
+    Given Accessibility is not allowed
+    When the person presses the key of Paste last transcript
+    Then the last dictation stays on the clipboard and nothing is pasted
+    And the island says Puma can't paste yet, with Turn on, as after a dictation

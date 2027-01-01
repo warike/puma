@@ -113,7 +113,8 @@ const SPELLINGS = [
   // A transition on a screen, even a named one, would skip Reduce Motion: things come and go through `arrives`.
   ['raw-motion', SCREEN, view('Text("a").transition(.veil)'), view('Text("a").arrives(.rise)')],
   ['raw-control', SCREEN, view('Menu("More") { Button("a") { go() } }'), view('MoreMenu { Toggle("a", isOn: $on) }')],
-  ['raw-control', SCREEN, view('Slider(value: $level)'), view('ChoicePicker("a", selection: $on, choices: choices)')],
+  ['raw-control', SCREEN, view('Slider(value: $level)'), view('Dropdown("a", selection: $on, choices: choices)')],
+  ['raw-control', SCREEN, view('Picker("Theme", selection: $theme) { Text("Dark") }'), view('Dropdown("Theme", selection: $theme, choices: choices)')],
   ['screen-token', SCREEN, view('Text("a").onTapGesture { withAnimation(.easeOut(duration: Motion.quick)) { go() } }'), view('Text("a").onTapGesture { go() }')],
   ['screen-size', SCREEN, view('Text("a").padding(.horizontal, gap)'), view('Text("a").padding(.horizontal, Space.s)')],
   ['screen-size', SCREEN, view('Text("a").padding(Space.s * 2)'), view('Text("a").padding([.top, .bottom], Space.s)')],
@@ -208,7 +209,7 @@ test('a module imports only what its layer may', () => {
 test('the domain is pure, and only adapters touch the disk', () => {
   assert.deepEqual(placed('Task { run() }', CORE), ['arch-pure-domain']);
   assert.deepEqual(placed('FileManager.default', MODEL), ['arch-file-io']);
-  assert.deepEqual(placed('FileManager.default', ADAPTER), []);
+  assert.deepEqual(placed('#if os(macOS)\nFileManager.default\n#endif', ADAPTER), []);
   assert.deepEqual(placed('// FileManager keeps them', MODEL), []);
 });
 
@@ -284,6 +285,15 @@ test('a call only the Mac has stays inside #if os(macOS) in shared code', () => 
   assert.ok(!rules(call, ADAPTER).includes('mac-only-api'), 'PumaAdapters/Mac is the Mac\'s own folder');
   assert.ok(rules('#if os(macOS)\nlet a = 1\n#else\nlet window = NSWindow()\n#endif\n').includes('mac-only-api'), 'the #else of a Mac fence is not the Mac\'s');
   assert.ok(!rules('#if os(macOS)\n#if DEBUG\nlet window = NSWindow()\n#endif\n#endif\n').includes('mac-only-api'), 'a fence inside a Mac fence is still the Mac\'s');
+});
+
+test('a file of PumaKit only the Mac uses stands whole inside #if os(macOS)', () => {
+  const walk = `${KIT}/PumaCheck/WalkNew.swift`, rules = (source, path) => arch.lintPlace(source, path).map(({ rule }) => rule);
+  assert.ok(rules('import PumaCore\nextension Walk {}\n', walk).includes('mac-own-fence'), 'an unfenced walk file is found');
+  assert.ok(!rules('#if os(macOS)\nimport PumaCore\nextension Walk {}\n#endif\n', walk).includes('mac-own-fence'));
+  assert.ok(!rules('import AppKit\n', 'apps/macos/Sources/Puma/App.swift').includes('mac-own-fence'), 'the Mac app is not built for the iPhone');
+  assert.ok(!rules('import PumaCore\n', COMPONENT).includes('mac-own-fence'), 'shared code needs no whole-file fence');
+  assert.ok(!rules('import PumaCore\n', `${KIT}/PumaAdapters/Mac/NoteFolder.swift`).includes('mac-own-fence'), 'the iPhone keeps notes the same way');
 });
 
 test('the conventions name every rule and every layer', () => {

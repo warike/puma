@@ -20,14 +20,16 @@ public enum Surface {
         case .quiet: Palette.edge
         case .warm: Palette.warm
         case .green: Palette.green
-        case .card, .floating, .bar, .pointedBar, .typedBar, .list, .sheet: Palette.card
+        case .card, .floating, .bar, .pointedBar, .typedBar, .sheet: Palette.card
+        case .list: Palette.raised
         case .draft: .clear
         }
     }
 
     var line: Color {
         switch self {
-        case .page, .card, .floating, .bar, .list: Palette.edge
+        case .page, .card, .floating, .bar: Palette.edge
+        case .list: Palette.raisedEdge
         case .pointedBar: Palette.faint
         case .typedBar: Palette.focus
         case .draft: Palette.dashed

@@ -16,6 +16,8 @@ import SwiftUI
     /// The icons of each window and the shapes they sit in, measured only while unseen: none in the app itself.
     public let islandRoom: EdgeProbe?
     private let rooms: [WindowsModel.Window: EdgeProbe]
+    /// The open dropdown of each window.
+    private let dropdowns: [WindowsModel.Window: Dropdowns] = [.library: Dropdowns(), .meeting: Dropdowns()]
 
     /// `isUnseen`: for a test. Nothing shows and nothing takes a click, but everything is drawn.
     public convenience init(app: AppModel, isUnseen: Bool = false) { self.init(app: app, isUnseen: isUnseen, laysMenusOpen: false) }
@@ -48,6 +50,7 @@ import SwiftUI
     var islandMenu: NSMenu { island.menu }
     public func window(_ window: WindowsModel.Window) -> NSWindow? { pages[window] }
     public func room(_ window: WindowsModel.Window) -> EdgeProbe? { rooms[window] }
+    public func dropdowns(_ window: WindowsModel.Window) -> Dropdowns? { dropdowns[window] }
 
     private static func appearance(_ theme: Preferences.Theme) -> NSAppearance? {
         switch theme {
@@ -73,12 +76,12 @@ import SwiftUI
         let onClose = { [app] in app.windows.didHide(window) }, onKey = { [app] in app.windows.didBecomeKey(window) }
         switch window {
         case .library:
-            let content = LibraryPage(app: app).environment(\.laysMenusOpen, laysMenusOpen).environment(\.edgeProbe, rooms[window])
+            let content = LibraryPage(app: app).dropdownLayer(dropdowns[window] ?? Dropdowns()).environment(\.laysMenusOpen, laysMenusOpen).environment(\.edgeProbe, rooms[window])
             let page = PageWindow(size: Metrics.library, isUnseen: isUnseen, content: content, onClose: onClose, onKey: onKey)
             page.center()
             return page
         case .meeting:
-            let content = MeetingPage(app: app).environment(\.laysMenusOpen, laysMenusOpen).environment(\.edgeProbe, rooms[window])
+            let content = MeetingPage(app: app).dropdownLayer(dropdowns[window] ?? Dropdowns()).environment(\.laysMenusOpen, laysMenusOpen).environment(\.edgeProbe, rooms[window])
             let page = PageWindow(size: Metrics.meeting, isUnseen: isUnseen, content: content, onClose: onClose, onKey: onKey)
             // At the side, so it leaves room for the call.
             let screen = NSScreen.main?.visibleFrame ?? .zero

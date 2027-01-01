@@ -10,6 +10,7 @@ import Testing
     enum Place: String, CaseIterable, Sendable {
         case home, notetaker, insights, emptyInsights, pointedNote, emptyNotetaker, noAccount, writtenNote, noteWithoutSummary, chosenWriter, recording, finishing
         case sideChoices, notchChoices, sideDictating, notchDictating, sideNoting, notchNoting, call, meetingSoon, stopped, keep, language, paste, microphone
+        case settings, longMicrophone
         case noPaste, summaries, claudeWaiting, wrongCode, chatgptWaiting, toolMissing, noNetwork, connected
         case opening, tookTooLong, codeExpired, refused, signedOut, notChosen, macOff, macOffNote
         case shortcuts, shortcutListening, shortcutConflict, shortcutSaved
@@ -101,6 +102,80 @@ import Testing
         #expect(abs(narrow - wide) < 0.5, "\(label) is \(narrow) pt wide in the meeting window, \(wide) pt at its own width")
     }
 
+    /// A choice in Settings is Puma's own dropdown: a button that says the choice, and a list that comes up when it is
+    /// pressed and goes when a line is picked. No control of macOS is behind it.
+    @Test func aDropdownSaysItsChoiceAndPicksFromItsList() async {
+        // Not Theme: the title bar has a button named Light or Dark too.
+        let stage = await Stage(.settings), controls = Button(name: "Controls", number: 0), notch = Button(name: "Notch", number: 0)
+        defer { stage.leave() }
+        #expect(!stage.hasSystemChoices, "a pop-up or a radio button of macOS is behind a choice in Settings")
+        #expect(stage.value(of: controls) == "Side of the screen")
+        #expect(!stage.buttons().contains(notch), "the list lies open before its dropdown is pressed")
+        await stage.press(controls)
+        #expect(stage.buttons().contains(notch), "pressing the dropdown opens no list")
+        await stage.press(notch)
+        #expect(stage.app.preferences.place == .notch)
+        #expect(!stage.buttons().contains(notch), "the list stays open after a pick")
+        #expect(stage.value(of: controls) == "Notch")
+    }
+
+    /// Escape closes an open list, and nothing is chosen.
+    @Test func escapeClosesADropdownWithoutAChange() async {
+        let stage = await Stage(.settings), controls = Button(name: "Controls", number: 0), notch = Button(name: "Notch", number: 0)
+        defer { stage.leave() }
+        let before = stage.app.preferences.place
+        await stage.press(controls)
+        #expect(stage.buttons().contains(notch), "pressing the dropdown opens no list")
+        await stage.escape()
+        #expect(!stage.buttons().contains(notch), "Escape leaves the list open")
+        #expect(stage.app.preferences.place == before)
+    }
+
+    /// A list comes up under its dropdown where there is room, and a click beside it closes it.
+    @Test func aListOpensBelowAndClosesOnAClickBeside() async throws {
+        let stage = await Stage(.settings), microphone = Button(name: "Microphone", number: 0), same = Button(name: "Same as macOS", number: 0)
+        defer { stage.leave() }
+        let button = try #require(stage.frame(of: microphone))
+        await stage.press(microphone)
+        let line = try #require(stage.frame(of: same), "pressing the dropdown opens no list")
+        #expect(line.maxY <= button.minY, "the list is above its dropdown: \(line) over \(button)")
+        await stage.press(Button(name: "Close the list", number: 0))
+        #expect(!stage.buttons().contains(same), "a click beside the list leaves it open")
+    }
+
+    /// A list whose page goes stays closed when the page comes back.
+    @Test func aListClosesWithItsPage() async {
+        let stage = await Stage(.settings), list = Button(name: "Close the list", number: 0)
+        defer { stage.leave() }
+        await stage.press(Button(name: "Theme", number: 0))
+        #expect(stage.buttons().contains(list), "pressing the dropdown opens no list")
+        await stage.show(.summaries)
+        await stage.show(.general)
+        #expect(!stage.buttons().contains(list), "the list of Theme opened again by itself")
+    }
+
+    /// A long name is cut: its dropdown stays as wide as the others, and says the whole name to VoiceOver.
+    @Test func aLongChoiceKeepsTheDropdownsWidth() async throws {
+        let stage = await Stage(.longMicrophone), microphone = Button(name: "Microphone", number: 0), long = Bench.longMicrophone.name
+        defer { stage.leave() }
+        let theme = try #require(stage.width(of: Button(name: "Theme", number: 0))), before = try #require(stage.width(of: microphone))
+        await stage.press(microphone)
+        await stage.press(Button(name: long, number: 0))
+        #expect(stage.value(of: microphone) == long)
+        #expect(stage.width(of: microphone) == before)
+        #expect(before == theme, "Microphone is \(before) pt wide, Theme \(theme) pt")
+    }
+
+    /// The languages are said once, in their dropdown, and not again under the title of their row.
+    @Test func theLanguagesAreSaidOnlyInTheirDropdown() async {
+        let stage = await Stage(.settings)
+        defer { stage.leave() }
+        let names = stage.app.preferences.languages.map(Language.name(of:)), texts = stage.texts()
+        #expect(texts.contains("My languages"), "no words of the page are read: \(texts)")
+        #expect(names.allSatisfy { stage.value(of: Button(name: "Languages", number: 0))?.contains($0) == true }, "the dropdown does not say \(names)")
+        #expect(texts.filter { text in names.contains { text.contains($0) } }.isEmpty, "the languages are said beside their dropdown too")
+    }
+
     @Test func aSearchOpensTakesTextAndCloses() async {
         for place in [Place.notetaker, .writtenNote] {
             let stage = await Stage(place)
@@ -181,7 +256,11 @@ struct Button: Hashable {
         case .language: app.island.show(.question(.add(language: "it")))
         case .paste: app.island.show(.question(.paste))
         case .noPaste: app.openLibrary(settings: .general)
-        case .microphone: 
+        case .settings: app.openLibrary(settings: .general)
+        case .longMicrophone:
+            bench.sounds.connect(Bench.longMicrophone, isUsed: false)
+            app.openLibrary(settings: .general)
+        case .microphone:
             bench.sounds.connect(Bench.headphones, isUsed: true)
             _ = await bench.settle { app.island.card != nil }
         case .shortcuts, .shortcutListening, .shortcutConflict, .shortcutSaved: shortcuts()
@@ -284,15 +363,69 @@ struct Button: Hashable {
     func turnedOff() -> Set<Button> { Set(nodes().filter { Self.isTrue($0.value, "isAccessibilityEnabled") == false }.keys) }
 
     /// How wide a button is drawn.
-    func width(of button: Button) -> CGFloat? {
+    func width(of button: Button) -> CGFloat? { frame(of: button)?.width }
+
+    /// Where a button is drawn, on the screen: up is more.
+    func frame(of button: Button) -> CGRect? {
         let frame = NSSelectorFromString("accessibilityFrame")
-        return nodes()[button].flatMap { $0.responds(to: frame) ? ($0.value(forKey: "accessibilityFrame") as? NSValue)?.rectValue.width : nil }
+        return nodes()[button].flatMap { $0.responds(to: frame) ? ($0.value(forKey: "accessibilityFrame") as? NSValue)?.rectValue : nil }
     }
 
     /// The meeting window three times as wide, so that nothing in it is short of room.
     func widenTheMeeting() async {
         shell.window(.meeting)?.setContentSize(CGSize(width: Metrics.meeting.width * 3, height: Metrics.meeting.height))
         await draw()
+    }
+
+    /// What VoiceOver says a button holds: the choice of a dropdown.
+    func value(of button: Button) -> String? { nodes()[button].flatMap { Self.read($0, "accessibilityValue") as? String } }
+
+    /// A pop-up, a menu or a radio button of macOS is on a window.
+    var hasSystemChoices: Bool {
+        func look(in node: NSObject) -> Bool {
+            if let role = Self.read(node, "accessibilityRole") as? String, ["AXPopUpButton", "AXMenuButton", "AXRadioButton"].contains(role) { return true }
+            return (Self.read(node, "accessibilityChildren") as? [NSObject] ?? []).contains { look(in: $0) }
+        }
+        return windows.compactMap(\.contentView).contains { look(in: $0) }
+    }
+
+    /// Escape, as the key is pressed in the library.
+    func escape() async {
+        guard let window = shell.window(.library) else { return }
+        let key = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                   windowNumber: window.windowNumber, context: nil, characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}",
+                                   isARepeat: false, keyCode: 53)
+        if let key { window.sendEvent(key) }
+        await draw()
+    }
+
+    var app: AppModel { bench.app }
+
+    /// A page of Settings, once the page before it has gone: a dropdown of each page stands for it.
+    func show(_ page: LibraryModel.Settings) async {
+        let marks: [LibraryModel.Settings: String] = [.general: "Theme", .summaries: "Who writes summaries"]
+        bench.app.library.settings = page
+        let isThere = await bench.settle(within: .seconds(5)) {
+            let names = Set(buttons().map(\.name))
+            return marks.allSatisfy { names.contains($0.value) == ($0.key == page) }
+        }
+        #expect(isThere, "the page \(page) does not show")
+        await draw()
+    }
+
+    /// The words on the windows outside their buttons.
+    func texts() -> [String] {
+        var found: [String] = []
+        func look(in node: NSObject) {
+            let role = Self.read(node, "accessibilityRole") as? String
+            if role == "AXButton" { return }
+            if role == "AXStaticText" {
+                found += [Self.read(node, "accessibilityValue"), Self.read(node, "accessibilityLabel")].compactMap { $0 as? String }.filter { !$0.isEmpty }
+            }
+            for child in Self.read(node, "accessibilityChildren") as? [NSObject] ?? [] { look(in: child) }
+        }
+        for window in windows { if let view = window.contentView { look(in: view) } }
+        return found
     }
 
     /// What Share would hand over.

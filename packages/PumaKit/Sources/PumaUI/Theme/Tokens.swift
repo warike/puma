@@ -41,6 +41,8 @@ public enum Motion {
     public static let swing = Animation.interpolatingSpring(stiffness: 240, damping: 20)
     /// Between one button of the pill and the next as they grow out of the mark.
     public static let stagger = 0.03
+    /// A name of the pill going to the next button, its words and its label as one: quicker than anything that comes.
+    public static let hop = 0.12
     public static let recolour = 0.3
     /// One run of the light over what is still being made.
     public static let shimmer = 1.8
@@ -52,6 +54,8 @@ public enum Motion {
 
     /// How a selection moves to its new row: with the swing, or at once for someone who asked for less motion.
     public static func slide(isStill: Bool) -> Animation? { isStill ? nil : swing }
+    /// How the name of the pill goes to the next button: in `hop`, or at once for someone who asked for less motion.
+    public static func step(isStill: Bool) -> Animation? { isStill ? nil : .easeOut(duration: hop) }
     /// How a control takes its new look when it is pointed at or clicked into: softly, or at once for less motion.
     public static func fade(isStill: Bool) -> Animation? { isStill ? nil : .easeOut(duration: appear) }
 }

@@ -73,7 +73,7 @@ import PumaCore
         self.preferences = preferences
         let notes = NotesModel(store: services.store), notices = Notices(), windows = WindowsModel(), agenda = AgendaModel(source: services.calendar)
         let recorder = Recorder(speech: services.speech, sorter: services.sorter, sounds: services.sounds, access: services.access, preferences: preferences, notices: notices)
-        let keyboard = ShortcutsModel(preferences: preferences, keys: services.keys, notes: notes, typer: services.typer, notices: notices)
+        let keyboard = ShortcutsModel(preferences: preferences, keys: services.keys)
         let after = AfterCallModel(notes: notes, preferences: preferences, sorter: services.sorter, service: services.writing)
         let meeting = MeetingModel(notes: notes, preferences: preferences, recorder: recorder, after: after)
         let island = IslandModel(recorder: recorder, meeting: meeting, notices: notices, windows: windows, preferences: preferences, keyboard: keyboard)
@@ -142,8 +142,8 @@ import PumaCore
         case .handsFree: if recorder.mode == .dictating { dictation.finish() } else if recorder.mode == .idle { dictation.begin() }
         case .notetaker: notetaker.toggle()
         case .cancel: dictation.cancel()
-        case .pasteLast: keyboard.pasteLast()
-        case .copyLast: keyboard.copyLast()
+        case .pasteLast: dictation.pasteLast()
+        case .copyLast: dictation.copyLast()
         }
     }
 

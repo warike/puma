@@ -110,8 +110,3 @@ extension Binding where Value: Equatable & Sendable {
         Binding(get: { value }, set: { chosen in MainActor.assumeIsolated { if chosen != value { choose(chosen) } } })
     }
 }
-
-extension Binding where Value == Bool {
-    /// A switch for one member of a set.
-    @MainActor public static func isMember(_ isOn: Bool, toggle: @escaping @MainActor () -> Void) -> Binding<Bool> { choice(isOn) { _ in toggle() } }
-}

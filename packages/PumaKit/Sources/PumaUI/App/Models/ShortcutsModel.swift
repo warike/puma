@@ -39,16 +39,10 @@ import PumaCore
     @ObservationIgnored private var hiding: Task<Void, Never>?
     private let preferences: Preferences
     private let keys: any ShortcutKeys
-    private let notes: NotesModel
-    private let typer: any TextTyper
-    private let notices: Notices
 
-    init(preferences: Preferences, keys: any ShortcutKeys, notes: NotesModel, typer: any TextTyper, notices: Notices) {
+    init(preferences: Preferences, keys: any ShortcutKeys) {
         self.preferences = preferences
         self.keys = keys
-        self.notes = notes
-        self.typer = typer
-        self.notices = notices
         mac = keys.mac
     }
 
@@ -124,20 +118,5 @@ import PumaCore
         isSaved = true
         hiding?.cancel()
         hiding = later(.seconds(2)) { [weak self] in self?.isSaved = false }
-    }
-
-    // MARK: The last dictation
-
-    private var last: String? { notes.saved.filter { $0.kind == .dictation && !$0.text.isEmpty }.max { $0.date < $1.date }?.text }
-
-    func pasteLast() {
-        guard let last else { return notices.say("No dictation yet") }
-        if !typer.type(last) { notices.say("Copied. Cmd+V to paste", for: 2.5) }
-    }
-
-    func copyLast() {
-        guard let last else { return notices.say("No dictation yet") }
-        typer.copy(last)
-        notices.say("Copied")
     }
 }
