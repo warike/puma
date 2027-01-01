@@ -66,10 +66,11 @@ if [ "${IOS:-}" = 1 ] && [ ! -f "$FRAMEWORK/$TINYASR_BUILT-ios" ]; then
     IPHONEOS_DEPLOYMENT_TARGET=26.0 cargo build -q --release --features c-api --manifest-path "$TINYASR/Cargo.toml" --target "$target"
     libraries+=(-library "$TINYASR/target/$target/release/libtinyasr.a" -headers "$TINYASR/target/headers")
   done
-  whole="$(mktemp -d)/CTinyASR.xcframework"
-  xcodebuild -create-xcframework "${libraries[@]}" -output "$whole" >/dev/null
-  touch "$whole/$TINYASR_BUILT" "$whole/$TINYASR_BUILT-ios"
-  rm -rf "$FRAMEWORK" && mv "$whole" "$FRAMEWORK"
+  # Beside the Mac's, on the same disk, so that taking its place is one rename.
+  place="$(mktemp -d "$(dirname "$FRAMEWORK")/.ios.XXXXXX")"
+  xcodebuild -create-xcframework "${libraries[@]}" -output "$place/CTinyASR.xcframework" >/dev/null
+  touch "$place/CTinyASR.xcframework/$TINYASR_BUILT" "$place/CTinyASR.xcframework/$TINYASR_BUILT-ios"
+  rm -rf "$FRAMEWORK" && mv "$place/CTinyASR.xcframework" "$FRAMEWORK" && rmdir "$place"
 fi
 [ "$what" = library ] && exit 0
 
