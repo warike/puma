@@ -71,6 +71,22 @@ struct Step<State: Equatable & Sendable, Move: Sendable>: Sendable, CustomTestSt
     @Test(arguments: refused) func aRefusedMoveChangesNothing(_ step: Step<Ending, Ending.Move>) { #expect(step.from.after(step.move) == nil) }
 }
 
+/// The pointer on the pill: every move it allows, and every move it refuses.
+@Suite struct IslandPointerTests {
+    typealias Pointer = IslandModel.Pointer
+
+    static let allowed: [Step<Pointer, Pointer.Move>] = [Step(.away, .come(hasToast: false), .on(holdsToast: false)),
+                                                         Step(.away, .come(hasToast: true), .on(holdsToast: true)),
+                                                         Step(.on(holdsToast: false), .leave, .away), Step(.on(holdsToast: true), .leave, .away)]
+
+    /// It comes only when away, so a toast that arrives while it is on is not held; and it leaves only when on.
+    static let refused: [Step<Pointer, Pointer.Move>] = [Step(.on(holdsToast: false), .come(hasToast: true), nil),
+                                                         Step(.on(holdsToast: true), .come(hasToast: false), nil), Step(.away, .leave, nil)]
+
+    @Test(arguments: allowed) func anAllowedMoveLands(_ step: Step<Pointer, Pointer.Move>) { #expect(step.from.after(step.move) == step.to) }
+    @Test(arguments: refused) func aRefusedMoveChangesNothing(_ step: Step<Pointer, Pointer.Move>) { #expect(step.from.after(step.move) == nil) }
+}
+
 /// The note on screen and how it is looked at: every move it allows, and every move it refuses.
 @Suite struct MeetingScreenTests {
     typealias Screen = MeetingModel.Screen

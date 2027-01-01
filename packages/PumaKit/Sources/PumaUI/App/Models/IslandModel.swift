@@ -58,7 +58,21 @@ import PumaCore
     /// Moves the pill by what the pointer moved. The shell knows how.
     @ObservationIgnored var onDrag: (_ by: CGSize, _ isDropped: Bool) -> Void = { _, _ in }
     /// Where the pointer is: away, or on the pill, holding the time of the toast it found there.
-    public enum Pointer: Equatable { case away, on(holdsToast: Bool) }
+    public enum Pointer: Equatable, Sendable {
+        case away, on(holdsToast: Bool)
+
+        enum Move: Equatable, Sendable { case come(hasToast: Bool), leave }
+
+        /// Where `move` takes the pointer; nil: it is refused and nothing changes. It comes only when away and leaves
+        /// only when on.
+        func after(_ move: Move) -> Self? {
+            switch (self, move) {
+            case (.away, .come(let hasToast)): .on(holdsToast: hasToast)
+            case (.on, .leave): .away
+            default: nil
+            }
+        }
+    }
     public private(set) var pointer = Pointer.away
     public var isPointed: Bool { pointer != .away }
     /// The icon of the open row that the pointer is on, or was on last.
@@ -130,7 +144,7 @@ import PumaCore
         guard isInside != isPointed else { return }
         guard !isInside else {
             // The pointer on the pill holds the time of its toast; only its leaving lets it go.
-            pointer = .on(holdsToast: toast != nil)
+            move(.come(hasToast: toast != nil))
             expiring?.cancel()
             if pointer == .on(holdsToast: true) { toasts.hold(true) }
             return
@@ -138,11 +152,14 @@ import PumaCore
         leaving = later(.seconds(Self.secondsToLeave)) { [weak self] in
             guard let self else { return }
             let held = pointer == .on(holdsToast: true)
-            pointer = .away
+            move(.leave)
             expire()
             if held { toasts.hold(false) }
         }
     }
+
+    /// The one place the pointer moves.
+    private func move(_ move: Pointer.Move) { if let next = pointer.after(move) { pointer = next } }
 
     // MARK: Cards
 
