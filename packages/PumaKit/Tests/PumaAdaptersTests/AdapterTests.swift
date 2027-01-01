@@ -87,18 +87,12 @@ import Testing
     }
 
     /// Opening the microphone, not started, is enough for macOS to make its aggregate; it shows among the devices a moment
-    /// later. Only on a Mac with a microphone.
-    @Test(.enabled(if: AudioObjectID.usedMicrophone != nil)) func theDeviceMacOSMakesForThisAppIsNoMicrophone() async throws {
-        let engine = AVAudioEngine(), own = "CADefaultDeviceAggregate-\(getpid())-"
-        defer { withExtendedLifetime(engine) {} }
-        _ = engine.inputNode.outputFormat(forBus: 0)
-        let isListed = {
-            AVCaptureDevice.DiscoverySession(deviceTypes: [.microphone, .external], mediaType: .audio, position: .unspecified).devices
-                .contains { $0.uniqueID.hasPrefix(own) }
-        }
-        for _ in 0..<50 where !isListed() { try await Task.sleep(for: .milliseconds(100)) }
-        #expect(isListed(), "macOS listed no aggregate of its own for this test")
-        #expect(!MacSound().microphones.contains { $0.id.hasPrefix(own) })
+    /// later. Only where macOS made one in time: a Mac without a microphone, or a busy build machine, skips it with
+    /// that reason. The rule itself is checked without any device in `PickableMicrophoneTests`.
+    @Test(.enabled(if: OwnAggregate.id != nil, "macOS made no aggregate of its own for this test"))
+    func theDeviceMacOSMakesForThisAppIsNoMicrophone() throws {
+        let own = try #require(OwnAggregate.id)
+        #expect(!MacSound().microphones.contains { $0.id == own || $0.id.hasPrefix(OwnAggregate.prefix) })
     }
 
     @Test func aCalendarNobodyAllowedGivesNoMeetings() {
@@ -140,4 +134,22 @@ import Testing
         Sound.samples(tone).forEach { add($0) }
         try data.write(to: file)
     }
+}
+
+/// The aggregate macOS makes for this test process once its microphone is opened, not started; nil when none showed in 5 s.
+private enum OwnAggregate {
+    nonisolated(unsafe) static let engine = AVAudioEngine()
+    static let prefix = "CADefaultDeviceAggregate-\(getpid())-"
+
+    static let id: String? = {
+        guard AudioObjectID.usedMicrophone != nil else { return nil }
+        _ = engine.inputNode.outputFormat(forBus: 0)
+        for _ in 0..<50 {
+            let found = AVCaptureDevice.DiscoverySession(deviceTypes: [.microphone, .external], mediaType: .audio, position: .unspecified)
+                .devices.first { $0.uniqueID.hasPrefix(prefix) }
+            if let found { return found.uniqueID }
+            Thread.sleep(forTimeInterval: 0.1)
+        }
+        return nil
+    }()
 }
