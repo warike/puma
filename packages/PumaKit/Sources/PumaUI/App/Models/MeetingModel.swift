@@ -7,45 +7,44 @@ import PumaCore
 @MainActor @Observable public final class MeetingModel {
     public enum Phase: Sendable { case recording, finishing, done }
     public enum Tab: Sendable, CaseIterable { case thoughts, transcript, summary }
-    /// Which note is on screen and how it is looked at, or none yet. Assign speakers opens over the note. Another note
-    /// comes with a fresh look; the same one keeps its own.
+    /// Which note is on screen, or none yet; Assign speakers opens over it.
     public enum Shown: Equatable, Sendable {
-        case nothing
-        case note(UUID, Look)
-        case assigning(UUID, Look)
-
-        public struct Look: Equatable, Sendable {
-            /// The line about accuracy, until it is closed.
-            public var showsHint = true
-            /// What is searched for in the transcript; nil: not searching.
-            public var search: String?
-            public var hitIndex = 0
-        }
-
-        enum Move: Equatable, Sendable { case show(UUID), hint(Bool), assign(Bool), search(String?), nextHit }
+        case nothing, note(UUID), assigning(UUID)
 
         public var id: UUID? {
             switch self {
             case .nothing: nil
-            case .note(let id, _), .assigning(let id, _): id
+            case .note(let id), .assigning(let id): id
             }
         }
-        /// How the note is looked at; with none, as a note not looked at before.
-        public var look: Look {
-            switch self {
-            case .nothing: Look()
-            case .note(_, let look), .assigning(_, let look): look
-            }
-        }
+    }
 
-        /// Where `move` takes the note on screen; nil: it is refused and nothing changes. With no note, only showing
-        /// one moves; Assign speakers opens only when closed and closes only when open.
+    /// How the note on screen is looked at.
+    public struct Look: Equatable, Sendable {
+        /// The line about accuracy, until it is closed.
+        public var showsHint = true
+        /// What is searched for in the transcript; nil: not searching.
+        public var search: String?
+        public var hitIndex = 0
+    }
+
+    /// The note on screen and its look, which only `after(_:)` moves, together. Another note comes with a fresh look;
+    /// the same one keeps its own. The model keeps the two parts apart only so that typing a search redraws what
+    /// shows the search, not the page, as before.
+    struct Screen: Equatable, Sendable {
+        var shown = Shown.nothing
+        var look = Look()
+
+        enum Move: Equatable, Sendable { case show(UUID), hint(Bool), assign(Bool), search(String?), nextHit }
+
+        /// Where `move` takes the screen; nil: it is refused and nothing changes. With no note, only showing one moves;
+        /// Assign speakers opens only when closed and closes only when open.
         func after(_ move: Move) -> Self? {
-            switch (self, move) {
-            case (_, .show(let id)): id == self.id ? self : Self.note(id, Look())
+            switch (shown, move) {
+            case (_, .show(let id)): id == shown.id ? self : Self(shown: .note(id))
             case (.nothing, _): nil
-            case (.note(let id, let look), .assign(true)): .assigning(id, look)
-            case (.assigning(let id, let look), .assign(false)): .note(id, look)
+            case (.note(let id), .assign(true)): Self(shown: .assigning(id), look: look)
+            case (.assigning(let id), .assign(false)): Self(shown: .note(id), look: look)
             case (_, .assign): nil
             case (_, .hint(let shows)): changing { $0.showsHint = shows }
             case (_, .search(let text)): changing { look in
@@ -57,18 +56,15 @@ import PumaCore
         }
 
         private func changing(_ change: (inout Look) -> Void) -> Self {
-            var look = self.look
-            change(&look)
-            switch self {
-            case .nothing: return self
-            case .note(let id, _): return .note(id, look)
-            case .assigning(let id, _): return .assigning(id, look)
-            }
+            var next = self
+            change(&next.look)
+            return next
         }
     }
 
     public var tab = Tab.transcript
     public private(set) var shown = Shown.nothing
+    public private(set) var look = Look()
     /// What has been said so far, while it records.
     var live: [Turn] = []
 
@@ -94,7 +90,7 @@ import PumaCore
     public var id: UUID? { shown.id }
     /// The line about accuracy, until it is closed.
     public var showsHint: Bool {
-        get { shown.look.showsHint }
+        get { look.showsHint }
         set { move(.hint(newValue)) }
     }
     public var isAssigning: Bool {
@@ -103,10 +99,10 @@ import PumaCore
     }
     /// What is searched for in the transcript; nil: not searching.
     public var search: String? {
-        get { shown.look.search }
+        get { look.search }
         set { move(.search(newValue)) }
     }
-    public var hitIndex: Int { shown.look.hitIndex }
+    public var hitIndex: Int { look.hitIndex }
 
     public var note: Note { id.flatMap(notes.note) ?? blank }
     public var phase: Phase {
@@ -148,8 +144,12 @@ import PumaCore
         isAssigning = false
     }
 
-    /// The one place the note on screen moves.
-    private func move(_ move: Shown.Move) { if let next = shown.after(move) { shown = next } }
+    /// The one place the note on screen and its look move. Each part is written only when it changes.
+    private func move(_ move: Screen.Move) {
+        guard let next = Screen(shown: shown, look: look).after(move) else { return }
+        if next.shown != shown { shown = next.shown }
+        if next.look != look { look = next.look }
+    }
 
     /// Everyone a speaker may be: you, the invited, and people named before.
     public var knownPeople: [String] { [preferences.me] + (note.guests ?? []) + preferences.people }
