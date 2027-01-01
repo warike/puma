@@ -32,6 +32,8 @@ jobs:
         with:
           persist-credentials: false
       - run: make library
+        env:
+          IOS: 1
       - run: make lint-swift
       - run: make test
       - run: make build
