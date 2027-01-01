@@ -53,11 +53,14 @@ public struct Listening: Sendable {
     /// The language spoken last: it starts with that one.
     public let last: String
     public let began: Date
+    /// How its end is read: only a dictation may end with its live words.
+    public let purpose: Purpose
 
-    public init(languages: [String], last: String, began: Date) {
+    public init(languages: [String], last: String, began: Date, purpose: Purpose) {
         self.languages = languages
         self.last = last
         self.began = began
+        self.purpose = purpose
     }
 }
 

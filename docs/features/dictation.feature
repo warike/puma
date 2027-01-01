@@ -18,8 +18,9 @@ Feature: Dictation
 
   Scenario: The words come soon after letting go
     When the person lets go
-    Then the words heard while they spoke stand, and only the sentence still open is read again
-    And the language is not listened for again when the last check while they spoke heard the one it writes in
+    Then the text is the words heard while they spoke, with the sentence still open read again to its end
+    And that is so only when the check of the first minute heard the language they were heard in, and no language outside the chosen
+    But when either check heard another language, all of it is read again, as a call is
 
   Scenario: Cancel
     When the person presses Escape or clicks the cross

@@ -36,7 +36,7 @@ func sound(_ path: String) -> [Float] {
         let all = sound(path)
         var live: [Word] = []
         // Each tenth heard right after the one before, however fast it is read.
-        let began = Date(), reader = engine.reader(for: Listening(languages: Language.usual, last: "en", began: began), ear: nil) { live = $0 }
+        let began = Date(), reader = engine.reader(for: Listening(languages: Language.usual, last: "en", began: began, purpose: .call), ear: nil) { live = $0 }
         for start in stride(from: 0, to: all.count, by: 1_600) {
             reader.push(Array(all[start..<min(start + 1_600, all.count)]), heardAt: began + Sound.seconds(start))
         }

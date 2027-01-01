@@ -15,7 +15,7 @@ import Testing
     private func tenths(_ range: Range<Int>) -> [[Float]] { range.map { [Float](repeating: Float($0 + 1) / 100, count: tenth) } }
 
     private func heard(_ pushes: [(sound: [Float], at: Double)], began: Date, ear: (any VoiceEar)? = nil) async -> [Int16] {
-        let reader = engine.reader(for: Listening(languages: ["en"], last: "en", began: began), ear: ear) { _ in }
+        let reader = engine.reader(for: Listening(languages: ["en"], last: "en", began: began, purpose: .call), ear: ear) { _ in }
         for push in pushes { reader.push(push.sound, heardAt: began + push.at) }
         return await reader.finish().sound
     }
