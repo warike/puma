@@ -193,6 +193,9 @@ import PumaUI
         return NSPoint(x: app.side == .left ? 21 : size.width - 21, y: size.height / 2 - below)
     }
 
+    /// The open dropdown of a window.
+    func dropdowns(_ window: WindowsModel.Window) -> Dropdowns? { shell.dropdowns(window) }
+
     private func send(_ type: NSEvent.EventType, _ at: NSPoint) {
         let panel = shell.islandPanel
         let event = NSEvent.mouseEvent(with: type, location: at, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,

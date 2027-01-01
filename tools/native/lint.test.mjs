@@ -113,7 +113,8 @@ const SPELLINGS = [
   // A transition on a screen, even a named one, would skip Reduce Motion: things come and go through `arrives`.
   ['raw-motion', SCREEN, view('Text("a").transition(.veil)'), view('Text("a").arrives(.rise)')],
   ['raw-control', SCREEN, view('Menu("More") { Button("a") { go() } }'), view('MoreMenu { Toggle("a", isOn: $on) }')],
-  ['raw-control', SCREEN, view('Slider(value: $level)'), view('ChoicePicker("a", selection: $on, choices: choices)')],
+  ['raw-control', SCREEN, view('Slider(value: $level)'), view('Dropdown("a", selection: $on, choices: choices)')],
+  ['raw-control', SCREEN, view('Picker("Theme", selection: $theme) { Text("Dark") }'), view('Dropdown("Theme", selection: $theme, choices: choices)')],
   ['screen-token', SCREEN, view('Text("a").onTapGesture { withAnimation(.easeOut(duration: Motion.quick)) { go() } }'), view('Text("a").onTapGesture { go() }')],
   ['screen-size', SCREEN, view('Text("a").padding(.horizontal, gap)'), view('Text("a").padding(.horizontal, Space.s)')],
   ['screen-size', SCREEN, view('Text("a").padding(Space.s * 2)'), view('Text("a").padding([.top, .bottom], Space.s)')],

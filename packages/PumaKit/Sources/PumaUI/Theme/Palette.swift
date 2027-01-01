@@ -12,6 +12,10 @@ public enum Palette {
     /// Lines and quiet buttons.
     public static let edge = Color(0xEEEBE4, 0x30302F)
     public static let card = Color(0xFFFFFF, 0x202020)
+    /// A list that floats over a page: in dark a step lighter than the page, with an edge that shows, as its shadow
+    /// shows it in light.
+    public static let raised = Color(0xFFFFFF, 0x2B2B2A)
+    public static let raisedEdge = Color(0xEEEBE4, 0x4A4946)
     /// The one button that matters, and the text on it.
     public static let strong = Color(0x1A1A1A, 0xFFFFFF)
     public static let onStrong = Color(0xFFFFFF, 0x1A1A1A)

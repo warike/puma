@@ -246,6 +246,7 @@ extension Walk {
             check("Settings \(page.rawValue) shows whole, with nothing to scroll", showsWhole(.library))
             picture("32-settings-\(page.rawValue)", .library)
         }
+        await dropdowns()
         app.library.settings = .summaries
         app.connections.connect(.chatgpt)
         check("Codex shows its code and waits", await wait(3) { app.connections.step(.chatgpt).isWaiting })

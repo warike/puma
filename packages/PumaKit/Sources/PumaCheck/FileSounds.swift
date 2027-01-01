@@ -5,7 +5,8 @@ import PumaMocks
 
 /// Plays files as the microphone and as the Mac's sound, at the speed of real sound or `speed` times as fast.
 @MainActor final class FileSounds: SoundSources {
-    let microphones: [MicrophoneChoice] = []
+    /// None, unless a step makes some up for Settings to list.
+    var microphones: [MicrophoneChoice] = []
     /// What each side hears next; a side without a file hears silence.
     var files: [Side: URL]
     let speed: Double
