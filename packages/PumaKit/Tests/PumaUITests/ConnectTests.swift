@@ -1,4 +1,6 @@
+#if os(macOS)
 import AppKit
+#endif
 import Foundation
 import PumaCore
 import PumaMocks
@@ -159,6 +161,7 @@ import Testing
         #expect(bench.app.meeting.trouble == nil)
     }
 
+    #if os(macOS)
     @Test func comingBackReadsOnlyWhatWasCopiedWhileItWaited() {
         let board = NSPasteboard(name: .init("puma-tests-\(UUID().uuidString)"))
         defer { board.releaseGlobally() }
@@ -172,6 +175,7 @@ import Testing
         // A code that did not work is not sent again by coming back.
         #expect(Clipboard.copied(since: &seen, on: board) == nil)
     }
+    #endif
 
     /// The model on its own, with a clock the test moves.
     private final class Clock { var now = Date() }

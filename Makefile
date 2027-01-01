@@ -5,7 +5,7 @@ STRICT := -Xswiftc -warnings-as-errors -Xswiftc -Xfrontend -Xswiftc -warn-long-f
 CLT := /Library/Developer/CommandLineTools/Library/Developer
 TESTING := $(if $(shell xcodebuild -version 2>/dev/null),,-Xswiftc -F$(CLT)/Frameworks -Xlinker -rpath -Xlinker $(CLT)/Frameworks -Xlinker -rpath -Xlinker $(CLT)/usr/lib)
 
-.PHONY: help install library build run lint test-lint lint-swift test ios walk pictures bench call check
+.PHONY: help install library build run lint test-lint lint-swift test ios ios-test walk pictures bench call check
 help: ## This list
 	@awk -F ':.*## ' '/^[a-z-]+:.*## / { printf "  %-11s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 
@@ -39,6 +39,9 @@ ios: ## Build PumaKit for the iPhone simulator. Needs rustup and Xcode
 	bash tools/native/test-library.sh
 	cd $(KIT) && xcodebuild -quiet -scheme PumaKit-Package -destination 'generic/platform=iOS Simulator' -derivedDataPath ../../build/ios ARCHS=arm64 build
 
+ios-test: ios ## Run the Swift tests on an iPhone simulator nobody sees
+	bash tools/native/ios-test.sh
+
 walk: ## Walk through the real app, unseen, with spoken voices. Four minutes, on a Mac
 	bash tools/native/app.sh check
 	bash tools/native/walk.sh
@@ -54,4 +57,4 @@ call: ## A long call, unseen: stop to note, to speakers, memory, cpu, live lag. 
 	bash tools/native/app.sh check
 	bash tools/native/call.sh
 
-check: lint test-lint lint-swift test build $(if $(and $(shell command -v rustup),$(shell xcodebuild -version 2>/dev/null)),ios,) ## All that CI checks; the iPhone build where rustup and Xcode are
+check: lint test-lint lint-swift test build $(if $(and $(shell command -v rustup),$(shell xcodebuild -version 2>/dev/null)),ios-test,) ## All that CI checks; the iPhone tests where rustup and Xcode are

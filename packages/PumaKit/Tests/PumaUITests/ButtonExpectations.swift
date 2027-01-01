@@ -1,3 +1,4 @@
+#if os(macOS)
 import PumaCore
 @testable import PumaUI
 
@@ -112,3 +113,4 @@ extension Expected {
         .leaves(or: [.signIn] + more) { $0.preferences.writer == provider.writer || $0.connections.step(provider).isRunning }
     }
 }
+#endif

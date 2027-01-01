@@ -1,6 +1,8 @@
+#if os(macOS)
 import AppKit
 import AVFoundation
 import Carbon.HIToolbox
+#endif
 import Foundation
 @testable import PumaAdapters
 import PumaCore
@@ -40,6 +42,7 @@ import Testing
     }
 }
 
+#if os(macOS)
 @MainActor @Suite struct CursorTyperTests {
     @Test func withoutPermissionTheTextStaysOnTheClipboard() {
         let board = NSPasteboard(name: .init("puma-test-\(UUID().uuidString)"))
@@ -192,7 +195,11 @@ import Testing
         #expect(keys.bind([.pasteLast: [rare], .cancel: [rare]], to: ShortcutActions(down: { _ in }, up: { _ in }, chord: {}, changed: {})) == [rare])
         #expect(keys.bind([:], to: ShortcutActions(down: { _ in }, up: { _ in }, chord: {}, changed: {})).isEmpty)
     }
+}
+#endif
 
+/// The speech library's settings and its sound files, the same on the Mac and the iPhone.
+@Suite struct SpeechFilesTests {
     @Test func aFolderWithoutModelsIsAnError() async {
         let nowhere = URL(fileURLWithPath: "/nowhere")
         await #expect(throws: (any Error).self) { try await SpeechEngine(models: nowhere).load(last: "en") }
@@ -227,6 +234,7 @@ import Testing
     }
 }
 
+#if os(macOS)
 /// The aggregate macOS makes for this test process once its microphone is opened, not started; nil when none showed in 5 s.
 private enum OwnAggregate {
     nonisolated(unsafe) static let engine = AVAudioEngine()
@@ -246,3 +254,4 @@ private enum OwnAggregate {
         return nil
     }()
 }
+#endif

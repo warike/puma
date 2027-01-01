@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import PumaCore
 import PumaMocks
@@ -75,3 +76,4 @@ import Testing
         return menu
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 import PumaAdapters
 import PumaCore
@@ -47,3 +48,4 @@ private let voices: URL? = {
         return Sound.samples(try SoundFile.read(file))
     }
 }
+#endif
