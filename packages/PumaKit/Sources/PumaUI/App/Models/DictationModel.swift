@@ -75,7 +75,7 @@ import PumaCore
         guard !note.isEmpty else { return notices.say("No speech heard") }
         notes.save(note)
         if heard.otherLanguage == nil { preferences.lastLanguage = heard.language }
-        if !typer.type(note.text) { notices.say("Copied. Cmd+V to paste", for: 2.5) }
+        if !typer.type(note.text) { island.show(.question(.paste)) }
         if let other = heard.otherLanguage { island.show(.question(.add(language: other))) }
     }
 }

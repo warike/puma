@@ -7,23 +7,46 @@ public final class CursorTyper: TextTyper {
     private typealias Clipboard = [[(NSPasteboard.PasteboardType, Data)]]
     private struct Loan { let count: Int, old: Clipboard }
 
+    /// The keys it presses, and the ones the person holds.
+    public struct Keys {
+        /// The modifier keys down now.
+        let held: @MainActor () -> CGEventFlags
+        let post: @MainActor (CGEvent) -> Void
+
+        public init(held: @escaping @MainActor () -> CGEventFlags, post: @escaping @MainActor (CGEvent) -> Void) {
+            self.held = held
+            self.post = post
+        }
+
+        public static var mac: Keys { Keys(held: { CGEventSource.flagsState(.hidSystemState) }, post: { $0.post(tap: .cghidEventTap) }) }
+    }
+
     private static let passing = NSPasteboard.PasteboardType("org.nspasteboard.TransientType")
+    /// A key still down from the shortcut, Option of Opt+D say, would join the paste: Opt+Cmd+V is another command.
+    private static let modifiers: CGEventFlags = [.maskShift, .maskControl, .maskAlternate, .maskCommand, .maskSecondaryFn]
+    /// How long it waits for those keys to come up before it pastes anyway.
+    private static let longestWait = 1.0
+    private static let look = 0.02
 
     private let board: NSPasteboard
     private let canType: () -> Bool
+    private let keys: Keys
     /// The clipboard to give back after a paste.
     private var loan: Loan?
     private var giving: Task<Void, Never>?
 
-    public init(board: NSPasteboard = .general, canType: @escaping () -> Bool = AXIsProcessTrusted) {
+    public init(board: NSPasteboard = .general, canType: @escaping () -> Bool = AXIsProcessTrusted, keys: Keys = .mac) {
         self.board = board
         self.canType = canType
+        self.keys = keys
     }
 
     public func type(_ text: String) -> Bool {
         // Right after another paste the clipboard still holds that text: keep the one from before it.
         let old = loan.flatMap { $0.count == board.changeCount ? $0.old : nil } ?? contents()
         loan = nil
+        // A paste still waiting for the keys gives way: the clipboard holds the newer text now, and the loan carries the old one.
+        giving?.cancel()
         let isPasting = canType()
         // Not offered to the person's other devices, and clipboard managers leave alone what is only passing through.
         board.prepareForNewContents(with: .currentHostOnly)
@@ -31,12 +54,23 @@ public final class CursorTyper: TextTyper {
         guard isPasting else { return false }
         board.setData(Data(), forType: Self.passing)
         loan = Loan(count: board.changeCount, old: old)
-        Self.pressPaste()
         giving = Task { [weak self] in
+            await self?.waitForHandsOff()
+            // Copied something else meanwhile: that is not pasted, and it stays.
+            guard !Task.isCancelled, self?.board.changeCount == self?.loan?.count else { return }
+            self?.pressPaste()
             try? await Task.sleep(for: .seconds(0.7))
+            guard !Task.isCancelled else { return }
             self?.giveBack()
         }
         return true
+    }
+
+    private func waitForHandsOff() async {
+        let until = Date().addingTimeInterval(Self.longestWait)
+        while !Task.isCancelled, !keys.held().intersection(Self.modifiers).isEmpty, Date() < until {
+            try? await Task.sleep(for: .seconds(Self.look))
+        }
     }
 
     private func contents() -> Clipboard {
@@ -56,12 +90,13 @@ public final class CursorTyper: TextTyper {
         })
     }
 
-    private static func pressPaste() {
+    /// Cmd+V and only Cmd: the flags are set, not added to what is held.
+    private func pressPaste() {
         let source = CGEventSource(stateID: .privateState)
         for isDown in [true, false] {
-            let key = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: isDown)
-            key?.flags = .maskCommand
-            key?.post(tap: .cghidEventTap)
+            guard let key = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: isDown) else { continue }
+            key.flags = .maskCommand
+            keys.post(key)
         }
     }
 }

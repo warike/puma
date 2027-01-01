@@ -53,6 +53,8 @@ import PumaCore
     public let connections: ConnectionsModel
     let notices: Notices
     let services: Services
+    /// Puma may paste where the cursor is. Otherwise the words stay on the clipboard, and Settings says how to turn it on.
+    public private(set) var canPaste: Bool
 
     @ObservationIgnored private var detector = CallDetector()
     @ObservationIgnored private var newcomers = MicrophoneDetector()
@@ -66,6 +68,7 @@ import PumaCore
 
     public init(services: Services, preferences: Preferences) {
         self.services = services
+        canPaste = services.access.canPaste
         self.preferences = preferences
         let notes = NotesModel(store: services.store), notices = Notices(), windows = WindowsModel(), agenda = AgendaModel(source: services.calendar)
         let recorder = Recorder(speech: services.speech, sorter: services.sorter, sounds: services.sounds, access: services.access, preferences: preferences, notices: notices)
@@ -99,7 +102,10 @@ import PumaCore
     /// Asks for what the app needs, and begins to listen for keys, calls and meetings.
     public func start() {
         bindKeys()
-        services.access.askEarly { [weak self] in self?.bindKeys() }
+        services.access.askEarly { [weak self] in
+            self?.bindKeys()
+            self?.lookAgain()
+        }
         agenda.start()
         connections.refresh()
         watching = [Task { [weak self, calls = services.calls] in
@@ -195,6 +201,8 @@ import PumaCore
             windows.hide(.meeting)
         case (.add(let code), true): if !preferences.languages.contains(code) { preferences.toggle(language: code) }
         case (.add, false): break
+        case (.paste, true): allowPasting()
+        case (.paste, false): break
         }
     }
 
@@ -264,5 +272,12 @@ import PumaCore
     }
 
     public func openAccounts() { services.access.open(.accounts) }
+    public func allowPasting() { services.access.open(.accessibility) }
+
+    /// Reads again what the person allows, when they come back from System Settings.
+    public func lookAgain() {
+        canPaste = services.access.canPaste
+        if canPaste, island.card == .question(.paste) { island.closeCard() }
+    }
     public func open(_ link: URL) { services.access.open(link) }
 }

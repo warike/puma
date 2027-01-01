@@ -18,6 +18,8 @@ public final class SystemAccess: MacAccess {
         }
     }
 
+    public var canPaste: Bool { AXIsProcessTrusted() }
+
     public func askForMicrophone() async -> Bool { await AVCaptureDevice.requestAccess(for: .audio) }
 
     public func askEarly(onTyping: @escaping @MainActor () -> Void) {
@@ -57,6 +59,7 @@ public final class SystemAccess: MacAccess {
         case .calendars: "com.apple.preference.security?Privacy_Calendars"
         case .accounts: "com.apple.Internet-Accounts-Settings.extension"
         case .appleIntelligence: "com.apple.Siri-Settings.extension"
+        case .accessibility: "com.apple.preference.security?Privacy_Accessibility"
         }
         if let url = URL(string: "x-apple.systempreferences:" + address) { open(url) }
     }

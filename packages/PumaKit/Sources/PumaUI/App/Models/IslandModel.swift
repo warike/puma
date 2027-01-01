@@ -45,6 +45,8 @@ import PumaCore
         case keep(UUID)
         /// It sounded like this language, which is not one of the chosen.
         case add(language: String)
+        /// Puma may not paste: the text is on the clipboard. Turn pasting on?
+        case paste
     }
 
     public static let secondsToResume = 7.0

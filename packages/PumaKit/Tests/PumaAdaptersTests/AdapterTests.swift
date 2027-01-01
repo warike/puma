@@ -1,5 +1,6 @@
 import AppKit
 import AVFoundation
+import Carbon.HIToolbox
 import Foundation
 @testable import PumaAdapters
 import PumaCore
@@ -45,6 +46,83 @@ import Testing
         #expect(CursorTyper(board: board, canType: { false }).type("Hello there") == false)
         #expect(board.string(forType: .string) == "Hello there")
     }
+
+    /// Whatever key started the dictation, fn, Option of Opt+D or any other, and is still down: the paste waits for it to
+    /// come up, is Cmd+V with only Cmd, and the clipboard of before comes back. Nothing here reaches the screen.
+    @Test(arguments: [CGEventFlags.maskSecondaryFn, .maskAlternate, [.maskShift, .maskControl], .maskCommand])
+    func thePasteIsCommandVOnlyAndTheClipboardComesBack(held: CGEventFlags) async {
+        let board = NSPasteboard(name: .init("puma-test-\(UUID().uuidString)")), keys = HeldKeys(held)
+        defer { board.releaseGlobally() }
+        board.clearContents()
+        board.setString("What was copied before", forType: .string)
+        let typer = CursorTyper(board: board, canType: { true }, keys: keys.keys)
+        defer { withExtendedLifetime(typer) {} }
+        #expect(typer.type("Hello there"))
+        #expect(board.string(forType: .string) == "Hello there")
+        try? await Task.sleep(for: .seconds(0.2))
+        #expect(keys.posted.isEmpty, "pasted while \(held) was down")
+        keys.held = [.maskAlphaShift]
+        #expect(await settle { board.string(forType: .string) == "What was copied before" })
+        #expect(keys.posted.map(\.flags) == [.maskCommand, .maskCommand])
+        #expect(keys.posted.map { $0.getIntegerValueField(.keyboardEventKeycode) } == [Int64(kVK_ANSI_V), Int64(kVK_ANSI_V)])
+        #expect(keys.posted.map { $0.type } == [.keyDown, .keyUp])
+    }
+
+    /// A key that stays down does not stop the paste: after a second it goes anyway, still with only Cmd.
+    @Test func aKeyThatStaysDownDelaysThePasteOnlyAMoment() async {
+        let board = NSPasteboard(name: .init("puma-test-\(UUID().uuidString)")), keys = HeldKeys(.maskAlternate)
+        defer { board.releaseGlobally() }
+        let typer = CursorTyper(board: board, canType: { true }, keys: keys.keys)
+        defer { withExtendedLifetime(typer) {} }
+        #expect(typer.type("Hello there"))
+        #expect(await settle { keys.posted.count == 2 })
+        #expect(keys.posted.map(\.flags) == [.maskCommand, .maskCommand])
+    }
+
+    /// A second dictation while the first still waits for the keys: one paste, of the newer text, then the clipboard of before.
+    @Test func aSecondDictationWhileTheFirstWaitsPastesOnce() async {
+        let board = NSPasteboard(name: .init("puma-test-\(UUID().uuidString)")), keys = HeldKeys(.maskAlternate)
+        defer { board.releaseGlobally() }
+        board.clearContents()
+        board.setString("What was copied before", forType: .string)
+        let typer = CursorTyper(board: board, canType: { true }, keys: keys.keys)
+        defer { withExtendedLifetime(typer) {} }
+        #expect(typer.type("First words"))
+        #expect(typer.type("Second words"))
+        keys.held = []
+        #expect(await settle { board.string(forType: .string) == "What was copied before" })
+        try? await Task.sleep(for: .seconds(0.3))
+        #expect(keys.posted.count == 2)
+        #expect(board.string(forType: .string) == "What was copied before")
+    }
+
+    /// Something copied while the paste waits for the keys is not pasted, and stays on the clipboard.
+    @Test func whatIsCopiedWhileThePasteWaitsIsNotPasted() async {
+        let board = NSPasteboard(name: .init("puma-test-\(UUID().uuidString)")), keys = HeldKeys(.maskCommand)
+        defer { board.releaseGlobally() }
+        let typer = CursorTyper(board: board, canType: { true }, keys: keys.keys)
+        defer { withExtendedLifetime(typer) {} }
+        #expect(typer.type("Hello there"))
+        board.clearContents()
+        board.setString("Copied meanwhile", forType: .string)
+        keys.held = []
+        try? await Task.sleep(for: .seconds(1))
+        #expect(keys.posted.isEmpty)
+        #expect(board.string(forType: .string) == "Copied meanwhile")
+    }
+
+    private func settle(_ isDone: () -> Bool) async -> Bool {
+        for _ in 0..<60 where !isDone() { try? await Task.sleep(for: .seconds(0.05)) }
+        return isDone()
+    }
+}
+
+/// Keys the person holds, and the ones posted, which go nowhere.
+@MainActor private final class HeldKeys {
+    var held: CGEventFlags
+    private(set) var posted: [CGEvent] = []
+    init(_ held: CGEventFlags) { self.held = held }
+    var keys: CursorTyper.Keys { CursorTyper.Keys(held: { [unowned self] in held }, post: { [unowned self] in posted.append($0) }) }
 }
 
 @Suite struct ClaudeTests {

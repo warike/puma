@@ -24,7 +24,7 @@ import PumaMocks
         _ = Self.typefaces
         store = MemoryNotes(notes)
         typer = PaperTyper(canType: canType)
-        access = OpenAccess(microphone: microphone)
+        access = OpenAccess(microphone: microphone, canPaste: canType)
         self.writing = writing
         self.signIn = signIn
         self.voices = ScriptedVoices(voices, gate: voicesWait)
