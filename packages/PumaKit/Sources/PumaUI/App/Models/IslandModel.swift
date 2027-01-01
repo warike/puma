@@ -5,6 +5,23 @@ import PumaCore
 /// What floats over every app: the pill at the side, or the black around the camera. It holds the cards and the pointer; the rest it reads from the models
 /// that own it.
 @MainActor @Observable public final class IslandModel {
+    /// Where the pointer is: away from the pill, or on it, holding the time of the toast that showed when it came.
+    public enum Pointer: Equatable, Sendable {
+        case away, on(holdsToast: Bool)
+
+        enum Move: Equatable, Sendable { case come(hasToast: Bool), leave }
+
+        /// Where `move` takes the pointer; nil: it is refused and nothing changes. It comes only when away and leaves
+        /// only when on.
+        func after(_ move: Move) -> Self? {
+            switch (self, move) {
+            case (.away, .come(let hasToast)): .on(holdsToast: hasToast)
+            case (.on, .leave): .away
+            default: nil
+            }
+        }
+    }
+
     /// What stands beside the camera.
     public enum Wings: Equatable, Sendable { case none, rest, dictating, working, noting }
 
@@ -57,7 +74,7 @@ import PumaCore
 
     /// Moves the pill by what the pointer moved. The shell knows how.
     @ObservationIgnored var onDrag: (_ by: CGSize, _ isDropped: Bool) -> Void = { _, _ in }
-    public private(set) var isPointed = false
+    public private(set) var pointer = Pointer.away
     /// The icon of the open row that the pointer is on, or was on last.
     public private(set) var pointed = 0
     public private(set) var card: Card?
@@ -65,8 +82,6 @@ import PumaCore
     @ObservationIgnored var secondsToAnswer = 15.0
     @ObservationIgnored private var leaving: Task<Void, Never>?
     @ObservationIgnored private var expiring: Task<Void, Never>?
-    /// The pointer on the pill holds the time of its toast; only its leaving lets it go.
-    @ObservationIgnored private var holdsToast = false
 
     private let recorder: Recorder
     private let meeting: MeetingModel
@@ -121,6 +136,8 @@ import PumaCore
 
     // MARK: The pointer
 
+    public var isPointed: Bool { pointer != .away }
+
     public func point(at choice: Int) { if choice != pointed { pointed = choice } }
 
     /// Leaves a moment to come back, and time to read a card while the pointer is on it.
@@ -128,19 +145,23 @@ import PumaCore
         leaving?.cancel()
         guard isInside != isPointed else { return }
         guard !isInside else {
-            isPointed = true
+            move(.come(hasToast: toast != nil))
             expiring?.cancel()
-            holdsToast = toast != nil
-            if holdsToast { toasts.hold(true) }
+            // The pointer on the pill holds the time of its toast; only its leaving lets it go.
+            if pointer == .on(holdsToast: true) { toasts.hold(true) }
             return
         }
         leaving = later(.seconds(Self.secondsToLeave)) { [weak self] in
-            self?.isPointed = false
-            self?.expire()
-            if self?.holdsToast == true { self?.toasts.hold(false) }
-            self?.holdsToast = false
+            guard let self else { return }
+            let heldToast = pointer == .on(holdsToast: true)
+            move(.leave)
+            expire()
+            if heldToast { toasts.hold(false) }
         }
     }
+
+    /// The one place the pointer moves.
+    private func move(_ move: Pointer.Move) { if let next = pointer.after(move) { pointer = next } }
 
     // MARK: Cards
 
