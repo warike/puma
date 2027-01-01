@@ -255,6 +255,7 @@ test('a test never sleeps a fixed time; it drives time or settles', () => {
   }
   assert.deepEqual(waits(suite('#expect(await bench.settle { bench.app.island.card == nil })')), []);
   assert.deepEqual(waits(suite('// not Task.sleep(for: .seconds(1))\n        print("Task.sleep(")')), []);
+  assert.deepEqual(waits(suite('print("\\(try? await Task.sleep(for: .seconds(1)))")')), ['test-fixed-wait:4'], 'code in a string is code');
 });
 
 test('a wait named in WAITS stays, and an entry that names no wait is found', () => {
@@ -265,6 +266,44 @@ test('a wait named in WAITS stays, and an entry that names no wait is found', ()
   assert.deepEqual(waits(suite('#expect(true)'), named), ['test-fixed-wait:1']);
   const two = `@Suite struct PageTests {\n    @Test func prior() async {\n        try? await Task.sleep(for: .seconds(1))\n    }\n    @Test(.timeLimit(.minutes(1))) @MainActor func next() async {\n        try? await Task.sleep(for: .seconds(1))\n    }\n}`;
   assert.deepEqual(waits(two, [{ path: TEST, in: 'PageTests.prior', why: 'a bench' }]), ['test-fixed-wait:6']);
+});
+
+test('a test never opens the real microphone nor asks for it', () => {
+  const mic = (body) => tests.microphoneUse([{ path: TEST, source: suite(body) }]).map(({ rule, line }) => `${rule}:${line}`);
+  for (const opens of ['_ = AVAudioEngine().inputNode.outputFormat(forBus: 0)', 'AVAudioApplication.requestRecordPermission { _ in }',
+    'await AVCaptureDevice.requestAccess(for: .audio)', 'try session.setCategory(.playAndRecord)', 'try session.setCategory(.record)',
+    'let recorder = try AVAudioRecorder(url: file, settings: [:])', 'let input = try AVCaptureDeviceInput(device: device)',
+    'print("\\(AVAudioEngine().inputNode.outputFormat(forBus: 0))")', 'try Microphone(nil).start(onSound: { _, _ in }, onLost: {})', 'try MacSound().source(for: .room, microphone: nil).start(onSound: { _, _ in }, onLost: {})',
+    '_ = await SystemAccess().askForMicrophone()', 'SystemAccess().askEarly(onTyping: {})', 'let room = try sound.source(for: .room, microphone: nil)',
+    'room = try sound.source(for: .room, microphone: nil)', 'try sound.source(for: .room, microphone: nil)\n            .start(onSound: { _, _ in }, onLost: {})']) {
+    assert.deepEqual(mic(opens), ['test-no-mic:4'], opens);
+  }
+  assert.deepEqual(mic('let played = PlayedSound([0.3])\n        #expect(MicrophoneChoice.pickable([], app: 1).isEmpty)'), []);
+  assert.deepEqual(mic('#expect(MacSound().source(for: .room, microphone: nil) is Microphone)\n        let card = NewMicrophone(phones, before: "desk")'), []);
+  assert.deepEqual(mic('// not engine.inputNode\n        print(".playAndRecord")'), []);
+  assert.deepEqual(mic('let room = sound.source(\n            for: .room, microphone: nil)\n        try room.start(onSound: { _, _ in }, onLost: {})'), ['test-no-mic:4'], 'a call split over lines is one call');
+  assert.deepEqual(mic('let input = AVAudioEngine()\n            .inputNode'), ['test-no-mic:5'], 'a chain split over lines is found on the line that opens the input');
+  assert.deepEqual(mic('let room = sound.source( // the room\n            for: .room, microphone: nil)'), ['test-no-mic:4'], 'a comment at the end of a line hides nothing');
+  assert.deepEqual(mic('let room = sound.source(/* the room */ for: .room, microphone: nil)'), ['test-no-mic:4'], 'a comment inside a call hides nothing');
+  assert.deepEqual(mic('let note = "/* .inputNode */" // .inputNode'), [], 'a comment or a string that names the input opens nothing');
+  assert.deepEqual(mic('/* See https://example.com/audio */\n        _ = engine.inputNode\n        /* later */'), ['test-no-mic:5'], 'a web address in a comment ends nothing');
+  assert.deepEqual(mic('/* a // b */ _ = engine.inputNode'), ['test-no-mic:4'], 'a // inside a block comment ends nothing');
+  assert.deepEqual(mic('/* a /* nested */ still a comment */ _ = engine.inputNode'), ['test-no-mic:4'], 'comments nest as in Swift');
+  assert.deepEqual(mic('let s = #"a " .inputNode "#\n        let t = \"\"\"\n        .inputNode\n        \"\"\"'), [], 'raw and multi-line strings are words');
+  assert.deepEqual(mic('let s = "at \\(engine.inputNode)"'), ['test-no-mic:4'], 'code interpolated in a string is code');
+  assert.deepEqual(mic('let mic: Microphone = .init(nil)'), ['test-no-mic:4'], 'the type named, however it is built');
+  assert.deepEqual(mic('let mic = Microphone.init(nil)'), ['test-no-mic:4'], 'built by init');
+  assert.deepEqual(mic('let mics: [Microphone] = []'), ['test-no-mic:4'], 'a list of them');
+  assert.deepEqual(mic('#expect(source is Microphone)\n        let kind = MicrophoneChoice.room\n        let fake = NewMicrophone()'), [], 'asking the kind, and other types that start with the word');
+  assert.deepEqual(mic('let ask = access.askForMicrophone\n        _ = await ask()'), ['test-no-mic:4'], 'the ask kept for later');
+  assert.deepEqual(mic('let early = access.askEarly\n        early({})'), ['test-no-mic:4'], 'the early ask kept for later');
+  assert.deepEqual(mic('let side = Side.room\n        let room = sound.source(for: side, microphone: nil)'), ['test-no-mic:5'], 'a room source without the word room');
+  assert.deepEqual(mic('let make = sound.source\n        let room = make(.room, nil)'), ['test-no-mic:4'], 'the source kept for later');
+  assert.deepEqual(mic('let call = sound.source(for: .call, microphone: nil)\n        #expect(fake.askedForMicrophone == 0)'), [], 'the call source and the fake count are safe');
+  assert.deepEqual(mic('let room = sound.source(for: .call == side ? .room : .call, microphone: nil)'), ['test-no-mic:4'], 'only the whole argument .call is the call');
+  assert.deepEqual(mic('let room = sound.source(for: .call.other, microphone: nil)'), ['test-no-mic:4'], 'a side reached from .call');
+  assert.deepEqual(mic('AudioQueueNewInput(&format, callback, nil, nil, nil, 0, &queue)\n        AudioDeviceStart(device, proc)'), ['test-no-mic:4', 'test-no-mic:5'], 'Core Audio input');
+  assert.deepEqual(mic('#expect(bench.access.askedForMicrophone == 1)'), [], 'counting a double\'s questions asks nothing');
 });
 
 test('every wait left in WAITS says why', () => {
