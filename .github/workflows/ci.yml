@@ -52,4 +52,4 @@ jobs:
           path: build/ios
           key: ios-build-${{ runner.os }}-${{ hashFiles('packages/PumaKit/Package.resolved') }}-${{ github.sha }}
           restore-keys: ios-build-${{ runner.os }}-${{ hashFiles('packages/PumaKit/Package.resolved') }}-
-      - run: make ios
+      - run: make ios-test

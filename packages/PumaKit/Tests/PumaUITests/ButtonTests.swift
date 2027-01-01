@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import PumaCore
 import PumaMocks
@@ -490,3 +491,4 @@ struct Button: Hashable {
         return unsafeBitCast(method_getImplementation(method), to: Ask.self)(node, selector)
     }
 }
+#endif

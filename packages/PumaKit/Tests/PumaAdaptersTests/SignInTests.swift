@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 @testable import PumaAdapters
 import PumaCore
@@ -112,3 +113,4 @@ import Testing
         #expect(await signIn.status(of: .claude) == .signedOut)
     }
 }
+#endif

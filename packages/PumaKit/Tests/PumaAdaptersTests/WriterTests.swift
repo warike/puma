@@ -4,6 +4,7 @@ import PumaCore
 import PumaMocks
 import Testing
 
+#if os(macOS)
 /// Stand-ins for `claude` and `codex`: they keep what they were given and answer as the file `mode` says.
 struct FakeTools {
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent("puma-tools-\(UUID().uuidString)")
@@ -225,6 +226,7 @@ struct FakeTools {
         } catch { #expect(error.localizedDescription.contains("Claude Code is not on this Mac")) }
     }
 }
+#endif
 
 @Suite struct AppleWriterTests {
     @Test func aLongMeetingIsCutBetweenLines() {
@@ -268,13 +270,17 @@ struct FakeTools {
         #expect(boiled == 0)
     }
 
+    #if os(macOS)
     @Test func aTroubleWithoutWordsSaysItStopped() {
         #expect(Trouble.said(.claude, " ").errorDescription == Trouble.stopped(.claude).errorDescription)
     }
+    #endif
 
     @Test func whatCannotBeBoiledDownIsSaid() async {
         await #expect(throws: WritingError.self) { try await AppleWriter.shortened(Material.Parts(said: String(repeating: "word ", count: 3_000))) { $0 } }
     }
 
+    #if os(macOS)
     @Test func thisMacAnswersForItself() { #expect(MacWriting().isReady(.mac) == AppleWriter.isReady) }
+    #endif
 }

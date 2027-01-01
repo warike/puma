@@ -1,4 +1,6 @@
+#if os(macOS)
 import AppKit
+#endif
 import Foundation
 import PumaCore
 import PumaMocks
@@ -150,6 +152,7 @@ import Testing
         #expect(bench.typer.typed.isEmpty && bench.app.notices.text == "No dictation yet")
     }
 
+    #if os(macOS)
     /// A key of Puma's own menus taken everywhere would stop working in Puma.
     @Test func everyKeyOfTheMenusIsRefused() async {
         let bench = await Bench()
@@ -161,6 +164,7 @@ import Testing
             #expect(Shortcut.isReserved(name: key, modifiers: modifiers), "\(item.title) \(key)")
         }
     }
+    #endif
 
     private static var dictation: Note {
         var note = Note(kind: .dictation)

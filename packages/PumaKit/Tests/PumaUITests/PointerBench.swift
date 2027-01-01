@@ -1,3 +1,4 @@
+#if os(macOS)
 import Darwin
 import Foundation
 import Observation
@@ -149,3 +150,4 @@ enum Allocations {
         return count
     }
 }
+#endif
