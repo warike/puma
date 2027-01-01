@@ -76,6 +76,8 @@ const SPELLINGS = [
   ['raw-look', SCREEN, view('Text("a").overlay(Surface.card.fill)'), view('Text("a").overlay(Hairline().padding(Space.s), alignment: .bottom)')],
   ['raw-look', SCREEN, view('Toggle("a", isOn: $on).toggleStyle(.switch)'), view('Button("a") { go() }.buttonStyle(.filled())')],
   ['raw-look', SCREEN, view('Text("a").mask { Text("b") }'), view('Text("a").zIndex(1)')],
+  ['raw-look', `${KIT}/PumaUI/App/Shell/KeyboardHost.swift`, 'final class KeyboardHost {\n  func viewDidLoad() {\n    view.backgroundColor = .clear\n    view.layer.cornerRadius = 8\n  }\n}',
+    'final class KeyboardHost: ClearHost<KeyboardShell> {\n  func open() { opener.action?(link) }\n}'],
   ['raw-color', COMPONENT, view('Text("a").foregroundStyle(SwiftUI.Color.red)'), view('Text("a").foregroundStyle(Palette.ink)')],
   ['raw-color', COMPONENT, view('Text("a").foregroundStyle(Color.init(white: 0.5))'), view('Text("a").foregroundStyle(Palette.soft)')],
   ['raw-color', SCREEN, view('Bars(look: .white)'), view('Bars(look: .dictating)')],
@@ -335,8 +337,9 @@ for (const [path, rule, bad, good] of PHONE_PLACES) {
 test('an entry point finds each kind of look, and a test of the walk is no entry point', async () => {
   const found = async (source, path = 'apps/ios/Keyboard/KeyboardController.swift') => (await ui.lintFile(source, path)).map((finding) => finding.rule);
   for (const look of ['let tint = Color.red', 'let type = UIFont.systemFont(ofSize: 12)', 'struct Look: ViewModifier {}', 'let a = b.textFieldStyle(.roundedBorder)',
-    'let a = b.padding()', 'shown.view.layer.cornerRadius = 8']) assert.ok((await found(look)).includes('app-entry'), look);
+    'let a = b.padding()', 'shown.view.layer.cornerRadius = 8', 'let shown = UIHostingController(rootView: Text("a"))', 'view.addSubview(UILabel())']) assert.ok((await found(look)).includes('app-entry'), look);
   assert.ok((await found('let a = b.padding()', 'apps/ios/Host/HostApp.swift')).includes('app-entry'), 'the walk\'s host app is an entry point too');
+  assert.deepEqual(await found('WindowGroup { TextField("Message", text: $text).focused($isTyping) }', 'apps/ios/Host/HostApp.swift'), [], 'its one field stands in for another app');
   assert.deepEqual(await found('let a = app.buttons["Dictate"].frame', 'apps/ios/Tests/PhoneWalkTests.swift'), []);
   assert.ok((await found('// lint:allow app-entry the keyboard needs it\nlet a = b.padding()')).includes('unwaivable'));
 });

@@ -21,6 +21,8 @@ actor EngineDesk: SoundDesk {
     private let observer: any NSObjectProtocol
     /// The input is tapped: only then is `inputNode` asked for again, to remove the tap.
     private var isListening = false
+    /// The audio session was turned on, also by an open that failed after it: a close turns it off.
+    private var sessionIsOn = false
 
     /// `onChange`: the engine's configuration changed, as a new headset does, and it stopped itself.
     init(onChange: @escaping @MainActor @Sendable () -> Void) {
@@ -39,6 +41,7 @@ actor EngineDesk: SoundDesk {
         let session = AVAudioSession.sharedInstance()
         try session.setCategory(.playAndRecord, mode: .measurement, options: [.mixWithOthers, .defaultToSpeaker, .allowBluetoothHFP])
         try session.setActive(true)
+        sessionIsOn = true
         let input = engine.inputNode, format = input.outputFormat(forBus: 0)
         guard let resample = Resampler(from: format) else { throw PhoneSoundError(errorDescription: "No microphone found") }
         input.removeTap(onBus: 0)
@@ -53,6 +56,7 @@ actor EngineDesk: SoundDesk {
         guard !engine.isRunning else { return }
         try AVAudioSession.sharedInstance().setCategory(.playback, options: [.mixWithOthers])
         try AVAudioSession.sharedInstance().setActive(true)
+        sessionIsOn = true
         let player = AVAudioPlayerNode(), format = AVAudioFormat(standardFormatWithSampleRate: Double(Sound.rate), channels: 1)
         guard let format, let silence = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(Sound.rate)) else { return }
         silence.frameLength = silence.frameCapacity
@@ -67,8 +71,9 @@ actor EngineDesk: SoundDesk {
     func close() {
         if isListening { engine.inputNode.removeTap(onBus: 0) }
         isListening = false
-        guard engine.isRunning else { return }
-        engine.stop()
+        if engine.isRunning { engine.stop() }
+        guard sessionIsOn else { return }
+        sessionIsOn = false
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 

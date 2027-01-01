@@ -83,7 +83,10 @@ import PumaCore
     /// The notes, a day at a time, the newest first.
     public var days: [NoteDay] { NoteDay.group(app.notes.saved) }
 
-    /// The input first, so that the beat can already say Puma is ready.
+    /// The microphone's input moved: the keyboard hears at once that Puma is ready, or no longer is, not at the next beat.
+    public func inputMoved() { keyboard.beat() }
+
+    /// The input first: it opens off the main thread, and says when it is on through `inputMoved()`.
     private func beat() {
         if keyboard.readyUntil != keptOn {
             keptOn = keyboard.readyUntil

@@ -49,6 +49,18 @@ import Testing
         #expect(bench.access.askedForMicrophone == 1)
     }
 
+    /// The input opens off the main thread: the keyboard hears that Puma is ready as soon as it is on, not a beat later.
+    @Test func theKeyboardHearsReadyAsSoonAsTheInputIsOn() async {
+        let bench = await Bench()
+        var input = PhoneInput.opening
+        let line = HandKeyboard(), phone = PhoneApp(app: bench.app, line: line, input: { input })
+        phone.wake()
+        #expect(!line.answers.contains { if case .ready = $0 { true } else { false } })
+        input = .on
+        phone.inputMoved()
+        guard case .ready = line.answers.last else { Issue.record("not ready: \(line.answers)"); return }
+    }
+
     @Test func withoutTheModelNoWriterIsChosen() async {
         let bench = await Bench(writing: ScriptedWriting(ready: []))
         PhoneApp(app: bench.app, line: HandKeyboard()).start()

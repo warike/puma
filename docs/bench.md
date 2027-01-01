@@ -55,7 +55,7 @@ The iPhone and iPad app and the Puma keyboard mark five intervals with `OSSignpo
 | --- | --- | --- | --- |
 | keyboard load to first appear | the keyboard's model is made | its view first appears | `KeyboardModel.init`, `KeyboardShell` |
 | key press to insertText | a key of the host's own (space, delete, return, globe) is pressed | the key's text is in the field | `KeyboardModel.press` |
-| mic tap to listening | the round mic is tapped | the app says it listens to that ask; after a tap that opens Puma, this includes opening it | `KeyboardModel.tapMic`, `KeyboardModel.read` |
+| mic tap to listening | the round mic is tapped while Puma is ready, and the keyboard asks | the app says it listens to that ask. A tap that opens Puma starts no interval | `KeyboardModel.tapMic`, `KeyboardModel.read` |
 | finish to text inserted | ✓ is tapped | the text is in the field | `KeyboardModel.finish`, `KeyboardModel.read` |
 | app launch to first page | the app's model is made at launch | the notes first appear | `PhoneApp.init`, `PhoneShell` |
 

@@ -22,7 +22,7 @@
 | `PumaUI/Features/` | SwiftUI, Observation, Foundation, PumaCore |
 | `PumaUI/App/Models/` | Observation, Foundation, PumaCore |
 | `PumaUI/App/Models/Signposts.swift` | Observation, Foundation, PumaCore, os: the signposts the bench reads (`docs/bench.md`), in one file, so no model reaches for the system log by itself |
-| `PumaUI/App/Shell/` | SwiftUI, Observation, Foundation, PumaCore, AppKit, UIKit: the Mac's windows are hosted in AppKit, the phone's keyboard in UIKit (`KeyboardHost`) |
+| `PumaUI/App/Shell/` | SwiftUI, Observation, Foundation, PumaCore, AppKit |
 | `PumaStartup/` | Foundation, PumaCore, PumaUI, PumaAdapters, PumaLink |
 | `PumaCheck/` | Foundation, PumaCore, AppKit, PumaUI, PumaAdapters, PumaMocks, PumaStartup |
 | `apps/` | AppKit, SwiftUI, PumaUI, PumaStartup |
@@ -73,7 +73,7 @@ An entry point, a Swift file in `apps/ios` (the app, its keyboard and the walk's
 
 | Rule | What it asks |
 | --- | --- |
-| `app-entry` | No view, modifier, shape or style of its own, and no look: no colour, font, frame, padding, offset, glass or material, in SwiftUI or UIKit (`backgroundColor`, `layer.cornerRadius`). The look is in `PumaUI`; the keyboard's view is hosted by `KeyboardHost` in `App/Shell`. It cannot be waived |
+| `app-entry` | No view, modifier, shape or style of its own, and no look: no colour, font, frame, padding, offset, glass or material, in SwiftUI or UIKit (`backgroundColor`, `layer.cornerRadius`). No view is made there either: no text, picture, stack, shape or control of SwiftUI or UIKit, but the host app's one field. The look is in `PumaUI`; the keyboard's view is hosted by `KeyboardHost` in `App/Shell`, clear through `ClearHost` in `Components`. It cannot be waived |
 
 ## One place for each thing
 

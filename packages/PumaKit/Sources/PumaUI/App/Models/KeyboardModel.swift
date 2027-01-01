@@ -63,9 +63,9 @@ import PumaCore
 
     /// The round mic: opens the app when it does not listen, else starts a dictation.
     public func tapMic() {
-        Signposts.begin(.micToListening)
         guard state != .closed else { return link.open() }
         guard asking == nil else { return }
+        Signposts.begin(.micToListening)
         let id = UUID()
         asking = id
         say(.start, id)

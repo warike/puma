@@ -42,8 +42,7 @@ export const LAYERS = [
   { path: `${KIT}/PumaUI/App/Models/`, allow: ['Observation', ...PURE] },
   // The signposts the bench reads (docs/bench.md): the one file of the models that may import os.
   { path: `${KIT}/PumaUI/App/Models/Signposts.swift`, allow: ['Observation', ...PURE, 'os'] },
-  // The keyboard's view is hosted in UIKit on the phone, as the Mac's windows are in AppKit.
-  { path: `${KIT}/PumaUI/App/Shell/`, allow: [...SCREEN, 'AppKit', 'UIKit'] },
+  { path: `${KIT}/PumaUI/App/Shell/`, allow: [...SCREEN, 'AppKit'] },
   { path: `${KIT}/PumaStartup/`, allow: [...PURE, 'PumaUI', 'PumaAdapters', 'PumaLink'] },
   { path: `${KIT}/PumaCheck/`, allow: [...PURE, 'AppKit', 'PumaUI', 'PumaAdapters', 'PumaMocks', 'PumaStartup'] },
   { path: 'apps/', allow: ['AppKit', 'SwiftUI', 'PumaUI', 'PumaStartup'] },

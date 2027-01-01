@@ -100,6 +100,12 @@ const ENTRY_LOOK = new Set([...LOOK, 'frame', 'padding', 'safeAreaPadding', 'off
   'cornerRadius', 'borderColor', 'borderWidth', 'shadowColor', 'alpha']);
 const ENTRY_TYPES = new Set(['Color', 'UIColor', 'NSColor', 'CGColor', 'Font', 'UIFont', 'NSFont', 'Material', 'Glass', 'UIBlurEffect', 'UIVisualEffectView',
   'LinearGradient', 'RadialGradient', 'AngularGradient', 'Gradient']);
+/** What makes a view of its own in an entry point. The walk's host app keeps its one `TextField`: it stands in for another app. */
+const ENTRY_DRAWN = new Set(['Text', 'Image', 'Label', 'Button', 'VStack', 'HStack', 'ZStack', 'LazyVStack', 'LazyHStack', 'Grid', 'Spacer', 'Divider',
+  'Rectangle', 'RoundedRectangle', 'Circle', 'Capsule', 'Ellipse', 'Path', 'Canvas', 'UILabel', 'UIImageView', 'UIButton', 'UIStackView', 'UIView']);
+/** What gives a UIKit view a look, set as a property: a screen, and the shell, set none of it. */
+const UIKIT_LOOK = new Set(['backgroundColor', 'tintColor', 'textColor', 'cornerRadius', 'borderColor', 'borderWidth', 'shadowColor', 'shadowOpacity',
+  'shadowRadius', 'alpha']);
 const ENTRY_VIEWS = /^(View|ViewModifier|Shape|UIViewRepresentable|NSViewRepresentable|UIViewControllerRepresentable|NSViewControllerRepresentable)$|Style$/;
 
 /** An entry point (`apps/ios`, `apps/macos/Sources`) declares no view and gives nothing a look: it hosts the shell. */
@@ -111,7 +117,7 @@ function checkEntry(node, report) {
   }
   if (node.type === 'call_expression') {
     const { name, node: at } = callee(node);
-    if (ENTRY_LOOK.has(name) || SYSTEM_STYLE.test(name)) report(at, 'app-entry', name);
+    if (ENTRY_LOOK.has(name) || SYSTEM_STYLE.test(name) || ENTRY_DRAWN.has(name)) report(at, 'app-entry', name);
   }
   if (node.type === 'navigation_suffix' && ENTRY_LOOK.has(node.namedChildren.at(-1)?.text)) report(node, 'app-entry', node.text.slice(1));
   if (isName(node) && ENTRY_TYPES.has(node.text)) report(node, 'app-entry', node.text);
@@ -276,6 +282,7 @@ function checkNode(node, report, place, source) {
   if (isName(node) && node.text === 'NSPasteboard' && place.isScreen) report(node, 'raw-copy');
   if (node.type === 'line_string_literal' && place.isScreen && /^"ellipsis(?:\.[\w.]*)?"$/.test(node.text)) report(node, 'raw-more-menu');
   if (node.type === 'line_string_literal' && place.isScreen && /\*\*|__|~~|`[^`]+`/.test(node.text)) report(node, 'raw-markdown', 'markdown in a string');
+  if (node.type === 'navigation_suffix' && place.isScreen && UIKIT_LOOK.has(node.namedChildren.at(-1)?.text)) report(node, 'raw-look', node.text.slice(1));
   if (node.type === 'line_str_text' && place.isUI && /[a-z]\.\.\.$/i.test(node.text)) report(node, 'copy-style');
   if (node.type === 'navigation_expression') {
     const text = node.text.replace(/\s+/g, '').replace(/^SwiftUI\./, '');

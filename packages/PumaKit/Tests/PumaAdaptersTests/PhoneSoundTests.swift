@@ -126,17 +126,20 @@ import Testing
         desk.answer()
         #expect(await settle { desk.closes == 1 })
         #expect(sound.input == .failed(.noAnswer))
-        // A second try fails too, and a third runs when the second answers late: the engine is left to the third.
+        // A second try fails too, and a third comes while the second still waits: the desk takes one call at a time.
         _ = try sound.source(for: .room, microphone: nil)
         #expect(await settle { desk.opens == 2 })
         time.pass(PhoneInput.patience)
         #expect(await settle { sound.input == .failed(.noAnswer) })
         _ = try sound.source(for: .room, microphone: nil)
-        #expect(await settle { desk.opens == 3 })
+        #expect(sound.input == .opening)
+        // The second answers late: its engine is closed first, then the third opens it again, and is on.
         desk.answer()
+        #expect(await settle { desk.opens == 3 })
+        #expect(desk.closes == 2)
         desk.answer()
         #expect(await settle { sound.input == .on })
-        #expect(desk.closes == 1)
+        #expect(desk.closes == 2)
     }
 
     @Test func aFailedInputOpensAgain() async throws {
@@ -181,6 +184,14 @@ import Testing
     }
 
     /// The real desk: an engine is made, its input never asked for.
+    @Test func eachMoveIsTold() async {
+        let sound = sound()
+        var told: [PhoneInput] = []
+        sound.onMove = { told.append($0) }
+        await opened(sound)
+        #expect(told == [.opening, .on])
+    }
+
     @Test func theRealDeskRunsOffTheMainThread() async {
         let desk = EngineDesk {}
         #expect(await desk.isOffTheMainThread())

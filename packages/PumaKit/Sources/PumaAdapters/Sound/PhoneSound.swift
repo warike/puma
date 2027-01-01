@@ -7,9 +7,10 @@ import PumaCore
 /// dictation from any app. Between dictations the sound is dropped, never kept.
 ///
 /// The engine lives in a `SoundDesk`, off the main thread: a sound system that does not answer, or a microphone a call
-/// holds, keeps only the desk waiting. `input` says where the input stands, and only `move(to:)` changes it.
+/// holds, keeps only the desk waiting. `input` says where the input stands; `InputMachine` moves it, and `send(_:)` is
+/// the one way in.
 public final class PhoneSound: SoundSources {
-    public private(set) var input = PhoneInput.off
+    private var machine = InputMachine()
     private let listener = Listener()
     private let time: Time
     private let mayListen: @MainActor () -> Bool
@@ -17,11 +18,12 @@ public final class PhoneSound: SoundSources {
     private lazy var desk = makeDesk { [weak self] in self?.engineChanged() }
     /// Turns the input off at the end of the ready time, or when the recording that outlasted it ends.
     private lazy var hold = MicrophoneHold(time: time) { [weak self] in self?.turnOff() }
-    /// Each open counts, so that a late answer knows whether a newer open runs.
-    private var attempt = 0
-    private var opening: Task<Void, Never>?
+    /// The desk's calls, one after another: each waits for the last, so a close reaches the engine before the next open.
+    private var deskWork: Task<Void, Never>?
+    /// Waits `PhoneInput.patience` for the open under way.
     private var patience: Task<Void, Never>?
-    private var closing: Task<Void, Never>?
+    /// Told each time the input moves: the keyboard hears at once that Puma is ready.
+    public var onMove: @MainActor (PhoneInput) -> Void = { _ in }
     private let center: NotificationCenter
     private var observer: (any NSObjectProtocol)?
     #if DEBUG
@@ -74,10 +76,10 @@ public final class PhoneSound: SoundSources {
         if let file { return try RecordedMicrophone(file, lostAfter: lostAfter) }
         #endif
         guard mayListen() else {
-            if !input.isOpening { move(to: .failed(.notAllowed)) }
+            send(.notAllowed)
             throw PhoneSoundError(errorDescription: "The microphone is not allowed")
         }
-        open()
+        send(.open)
         return recording()
     }
 
@@ -90,9 +92,12 @@ public final class PhoneSound: SoundSources {
     /// person has allowed the microphone, nothing opens: iOS would ask at once, before they pressed anything.
     public func keepOn(until end: Date) {
         guard mayListen() else { return }
-        open()
+        send(.open)
         hold.keep(until: end)
     }
+
+    /// Where the input stands.
+    public var input: PhoneInput { machine.input }
 
     /// The input is on, or the silence that keeps the app awake while a file stands in for it.
     public var isOn: Bool { input == .on }
@@ -100,90 +105,64 @@ public final class PhoneSound: SoundSources {
     /// Waits for the end of the ready time; tests await it.
     var holding: Task<Void, Never>? { hold.waiting }
 
-    /// The one place that moves `input`.
-    private func move(to next: PhoneInput) { input = next }
+    /// What happened, to the machine; then what it says to do.
+    private func send(_ event: InputMachine.Event) {
+        let before = machine.input
+        for effect in machine.take(event) {
+            switch effect {
+            case .open(let attempt): open(attempt)
+            case .close: onDesk { await $0.close() }
+            case .lose: listener.lose()
+            }
+        }
+        if machine.input != .opening { patience?.cancel() }
+        if machine.input != before { onMove(machine.input) }
+    }
 
-    /// Off or failed → opening; opening or on stays.
-    private func open() {
-        guard !input.isOpening else { return }
-        attempt += 1
-        move(to: .opening)
-        let id = attempt, desk = desk, listener = listener
+    private func open(_ attempt: Int) {
+        let listener = listener
         #if DEBUG
         let hearsFile = file != nil
         #else
         let hearsFile = false
         #endif
-        opening = Task { [weak self] in
+        onDesk { [weak self] desk in
             do {
                 if hearsFile { try await desk.silence() } else { try await desk.open(listener) }
                 guard let self else { return await desk.close() }
-                self.opened(id)
+                send(.opened(attempt: attempt))
             } catch {
-                self?.failed(id, .refused)
+                self?.send(.failed(attempt: attempt, .refused))
             }
         }
         patience?.cancel()
         patience = Task { [weak self, time] in
             await time.pause(PhoneInput.patience)
             guard !Task.isCancelled else { return }
-            self?.failed(id, .noAnswer)
+            self?.send(.failed(attempt: attempt, .noAnswer))
         }
     }
 
-    /// The desk opened. A late answer, to an open that failed or was turned off, closes the engine again, unless a
-    /// newer open runs: that one uses the same engine.
-    private func opened(_ id: Int) {
-        guard id == attempt, input == .opening else {
-            if !input.isOpening { close() }
-            return
+    /// After the desk's last call: the desk takes them in the order they were made.
+    private func onDesk(_ work: @escaping @MainActor (any SoundDesk) async -> Void) {
+        let desk = desk, previous = deskWork
+        deskWork = Task {
+            await previous?.value
+            await work(desk)
         }
-        patience?.cancel()
-        move(to: .on)
     }
 
-    /// Opening → failed; whoever listens loses the recording.
-    private func failed(_ id: Int, _ trouble: PhoneInput.Trouble) {
-        guard id == attempt, input == .opening else { return }
-        patience?.cancel()
-        move(to: .failed(trouble))
-        listener.lose()
-    }
-
-    /// A recording starts or ends. One that starts on an input that failed is lost at once.
     private func recordingChanged(_ isOn: Bool) {
         hold.recording(isOn)
-        guard isOn else { return }
-        if case .failed = input { listener.lose() }
+        if isOn { send(.recordingStarts) }
     }
 
-    /// The hold is over: the input goes off, and the engine stops.
-    private func turnOff() {
-        guard input != .off else { return }
-        move(to: .off)
-        patience?.cancel()
-        close()
-    }
+    private func turnOff() { send(.end) }
 
-    private func interrupted() {
-        listener.lose()
-        turnOff()
-    }
+    private func interrupted() { send(.interrupted) }
 
     /// Headphones in or out: the engine stops itself. Off, and open again while a recording listens.
-    private func engineChanged() {
-        guard input == .on else { return }
-        move(to: .off)
-        close()
-        if listener.isOn { open() }
-    }
-
-    /// Tasks start in the order they are made, and the desk takes its calls in that order: a close and an open
-    /// right after it reach the engine in turn.
-    private func close() {
-        let desk = desk
-        closing = Task { await desk.close() }
-    }
+    private func engineChanged() { send(.changed(isListening: listener.isOn)) }
 
     /// The person allowed the microphone, on a phone: the simulator's is the Mac's own.
     static func microphoneIsAllowed() -> Bool { mayAskTheMicrophone && AVAudioApplication.shared.recordPermission == .granted }
