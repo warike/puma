@@ -28,7 +28,8 @@ Feature: Notetaker
     When it ends
     Then its note shows its words within five seconds
     And the accurate pass read the call while it recorded, fifteen seconds behind the live words
-    And a change of language heard later is read again from where it began
+    And a change of language heard later is read again from where it began, as far back as the last five minutes
+    And a call of two hours keeps only the last five minutes of its sound while it records
 
   Scenario: The call ends
     When the app of the call is silent for ten seconds, or the person clicks the red square

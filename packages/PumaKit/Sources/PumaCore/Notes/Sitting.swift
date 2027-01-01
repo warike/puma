@@ -1,32 +1,26 @@
 import Foundation
 
 /// What was recorded of the last meeting. Kept a while, so that Resume can go on with it and the voices can be told
-/// apart over all of it.
+/// apart over all of it. It holds no sound: the ears keep what the models found in it.
 public struct Sitting: Sendable {
     public struct Part: Sendable {
         public var words: [Word]
-        public var sound: [Int16]
-        /// What heard the voices while it recorded; nil when there is more sound than it heard.
-        public let voices: (any VoiceEar)?
+        /// What heard the voices while each part of it recorded.
+        public let voices: [HeardVoices]
 
-        public init(words: [Word] = [], sound: [Int16] = [], voices: (any VoiceEar)? = nil) {
+        public init(words: [Word] = [], voices: [HeardVoices] = []) {
             self.words = words
-            self.sound = sound
             self.voices = voices
         }
 
-        /// Sound without words tells nothing about who spoke.
+        /// Voices without words tell nothing about who spoke.
         public init(_ heard: Heard?, voices: (any VoiceEar)? = nil) {
             words = heard?.words ?? []
-            sound = words.isEmpty ? [] : heard?.sound ?? []
-            self.voices = voices
+            self.voices = words.isEmpty ? [] : voices.map { [HeardVoices(ear: $0, at: 0)] } ?? []
         }
 
         fileprivate func followed(by next: Part, after seconds: Double) -> Part {
-            let length = Sound.count(seconds)
-            let silence = [Int16](repeating: 0, count: max(0, length - sound.count))
-            return Part(words: words + next.words.map { $0.later(by: seconds) },
-                        sound: sound.isEmpty && next.sound.isEmpty ? [] : Array(sound.prefix(length)) + silence + next.sound)
+            Part(words: words + next.words.map { $0.later(by: seconds) }, voices: voices + next.voices.map { $0.later(by: seconds) })
         }
     }
 

@@ -71,14 +71,36 @@ func said(_ text: String, from start: Double = 0, by speaker: String? = nil) -> 
     }
 }
 
+/// Hears nothing: the voices of a part, without the sound.
+private struct Ear: VoiceEar { func hear(_ sound: [Int16]) {} }
+
 @Suite struct SittingTests {
     @Test func resumingMovesTheNewWordsBehindTheOld() {
-        let part = { (text: String, seconds: Double) in Sitting.Part(words: said(text), sound: [Int16](repeating: 1, count: Sound.count(seconds))) }
-        let first = Sitting(id: .init(), room: part("One.", 2), call: .init(), seconds: 3)
-        let all = first.followed(by: Sitting(id: first.id, room: part("Two.", 2), call: .init(), seconds: 2))
+        let part = { (text: String) in Sitting.Part(words: said(text), voices: [HeardVoices(ear: Ear(), at: 0)]) }
+        let first = Sitting(id: .init(), room: part("One."), call: .init(), seconds: 3)
+        let all = first.followed(by: Sitting(id: first.id, room: part("Two."), call: .init(), seconds: 2))
         #expect(all.room.words.map(\.start) == [0, 3])
-        #expect(all.room.sound.count == Sound.count(5))
+        #expect(all.room.voices.map(\.at) == [0, 3], "what each ear heard is joined where its part began")
+        #expect(all.call.voices.isEmpty)
         #expect(all.seconds == 5)
+    }
+
+    /// The sound of the first part is long gone (`SoundTape` keeps five minutes), but its ear kept what the models found
+    /// in all of it: the windows of both parts are joined, the second where the first ended, and told apart as one, so
+    /// a voice from the first minute keeps its name after Resume.
+    @Test func aResumedCallTellsApartTheVoicesOfSoundNoLongerKept() {
+        let first = 4 * Sound.seconds(SoundTape.kept)
+        let call = { (words: [Word]) in Sitting.Part(words: words, voices: [HeardVoices(ear: Ear(), at: 0)]) }
+        let before = Sitting(id: .init(), room: .init(), call: call(said("I think that is a good plan.", from: 10) + said("I am not so sure about it.", from: 600)),
+                             seconds: first)
+        let all = before.followed(by: Sitting(id: before.id, room: .init(), call: call(said("We agreed on it at the start.", from: 5)), seconds: 60))
+        #expect(all.call.voices.map(\.at) == [0, first], "the ear of the first part heard all of it, from its start")
+        let labelled = all.labelled(room: [], call: [VoiceStretch(id: "a", start: 10, end: 14), VoiceStretch(id: "b", start: 600, end: 604),
+                                                     VoiceStretch(id: "a", start: first + 5, end: first + 9)])
+        let who = { (at: Double) in labelled.call.words.first { $0.start >= at }?.speaker }
+        #expect(who(10) == "Speaker 1")
+        #expect(who(600) == "Speaker 2")
+        #expect(who(first) == "Speaker 1", "the voice of the first minute, heard again after Resume")
     }
 
     @Test func aNoteIsInTheLanguageSpokenLongest() {

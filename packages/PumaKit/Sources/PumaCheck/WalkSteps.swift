@@ -90,7 +90,9 @@ extension Walk {
         await pause(8)
         keys.actions?.dictateUp()
         await pause(0.1)
-        check("letting go of the key finishes it", app.recorder.mode == .finishing)
+        // A short dictation can be read and saved within that tenth of a second.
+        let finished = app.recorder.mode == .idle && app.notes.saved.count == 1
+        check("letting go of the key finishes it", app.recorder.mode == .finishing || finished)
         picture("05-working")
         check("the dictation is written", await wait(10) { app.recorder.mode == .idle && app.notes.saved.count == 1 })
         let text = app.notes.saved.first?.text ?? ""
