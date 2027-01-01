@@ -27,21 +27,16 @@ import UIKit
         #expect(fit(RoundButton("arrow.down", "Jump to bottom") {}) == CGSize(width: Metrics.largeControl, height: Metrics.largeControl))
     }
     #else
-    /// Each face in each tone once, at the smallest size, and each size once: the fit depends on the size alone, so the
-    /// whole grid would only hold the main actor longer. Between two buttons the main actor is given back.
-    @Test func everyRoundButtonOnThePhoneIsBigEnoughForAFinger() async {
-        let smallest = Metrics.Dot.keyWide
-        let cases = faces.flatMap { face in [RoundButton.Tone.plain, .main, .dark].map { (face, $0, smallest) } }
-            + [Metrics.Dot.keyWide, .key, .keyPad, .record].map { (faces[0], RoundButton.Tone.plain, $0) }
-        for (face, tone, size) in cases {
-            let fit = fit(RoundButton(face, "A", tone: tone, size: size) {})
-            #expect(fit.width >= Metrics.touch && fit.height >= Metrics.touch, "\(face) \(tone) at \(size.circle): \(fit)")
-            await Task.yield()
+    /// The room of every round button on the phone, at the normal text size and the largest it grows to: never less than a
+    /// finger, and a button larger than a finger keeps its own size. Read from the one rule the button lays itself out by,
+    /// so no test hosts a view on the main actor.
+    @Test func everyRoundButtonOnThePhoneIsBigEnoughForAFinger() {
+        for size: Metrics.Dot in [.keyWide, .key, .keyPad, .record] {
+            for scale: CGFloat in [1, 1.3] {
+                #expect(RoundButton.side(size, scale: scale) >= Metrics.touch, "\(size.circle) at \(scale)")
+            }
         }
-    }
-
-    @Test func aRoundButtonLargerThanAFingerKeepsItsOwnSize() {
-        #expect(fit(RoundButton(.record, "Record", tone: .dark, size: .record) {}) == CGSize(width: Metrics.Dot.record.circle, height: Metrics.Dot.record.circle))
+        #expect(RoundButton.side(.record, scale: 1) == Metrics.Dot.record.circle)
     }
 
     @Test func theOneThatMattersIsStrongTheRecordButtonDarkTheRestClear() {
