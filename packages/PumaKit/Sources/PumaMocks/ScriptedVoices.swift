@@ -1,13 +1,14 @@
 import Foundation
 import PumaCore
 
-/// Finds the stretches it is given. Its ears tell them after `gate` opens, and keep what they heard. `lock` guards it.
+/// Finds the stretches it is given; what its ears heard is joined after `gate` opens. `lock` guards it.
 public final class ScriptedVoices: VoiceSorter, @unchecked Sendable {
     private let stretches: [VoiceStretch]
     private let gate: Gate?
     private let lock = NSLock()
     private var ears: [Ear] = []
     private var sorts = 0
+    private var joined: [[Double]] = []
 
     public init(_ stretches: [VoiceStretch] = [], gate: Gate? = nil) { (self.stretches, self.gate) = (stretches, gate) }
     public func stretches(in sound: [Int16]) async throws -> [VoiceStretch] {
@@ -18,8 +19,17 @@ public final class ScriptedVoices: VoiceSorter, @unchecked Sendable {
     /// How many times a whole recording was told apart, rather than joined from what an ear heard.
     public var wholeSorts: Int { lock.withLock { sorts } }
 
+    /// Where each ear began, of each time what ears heard was joined.
+    public var joins: [[Double]] { lock.withLock { joined } }
+
+    public func stretches(heard: [HeardVoices]) async throws -> [VoiceStretch] {
+        lock.withLock { joined.append(heard.map(\.at)) }
+        await gate?.passed()
+        return stretches
+    }
+
     public func ear() -> any VoiceEar {
-        let ear = Ear(stretches: stretches, gate: gate)
+        let ear = Ear()
         lock.withLock { ears.append(ear) }
         return ear
     }
@@ -29,18 +39,11 @@ public final class ScriptedVoices: VoiceSorter, @unchecked Sendable {
 
     /// `lock` guards what it heard.
     private final class Ear: VoiceEar, @unchecked Sendable {
-        private let stretches: [VoiceStretch]
-        private let gate: Gate?
         private let lock = NSLock()
         private var heard = 0
-        init(stretches: [VoiceStretch], gate: Gate?) { (self.stretches, self.gate) = (stretches, gate) }
 
         var count: Int { lock.withLock { heard } }
         func hear(_ sound: [Int16]) { lock.withLock { heard += sound.count } }
-        func stretches(in sound: [Int16]) async throws -> [VoiceStretch] {
-            await gate?.passed()
-            return stretches
-        }
     }
 }
 

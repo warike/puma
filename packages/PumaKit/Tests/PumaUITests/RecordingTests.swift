@@ -114,13 +114,14 @@ import Testing
         #expect(bench.voices.wholeSorts == 0, "at the end it only joined what the ears heard")
     }
 
-    @Test func aResumedMeetingIsToldApartAgainAsAWhole() async {
+    @Test func aResumedMeetingJoinsWhatItsEarsHeard() async {
         let bench = await Bench(voices: [VoiceStretch(id: "A", start: 0, end: 60)])
         _ = await bench.meet()
         bench.app.notetaker.resume()
         bench.app.notetaker.stop()
         #expect(await bench.settle { bench.app.meeting.phase == .done && bench.app.meeting.step == nil })
-        #expect(bench.voices.wholeSorts == 2)
+        #expect(bench.voices.wholeSorts == 0, "no sound is kept to tell apart again")
+        #expect(bench.voices.joins.last?.count == 2, "the ears of both parts, one after the other")
     }
 
     @Test func onlyTheRoomWhenCallsAreNotHeard() async {

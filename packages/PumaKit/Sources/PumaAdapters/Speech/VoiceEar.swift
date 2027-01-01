@@ -24,19 +24,20 @@ final class WindowEar: VoiceEar {
 
     func hear(_ sound: [Int16]) { sounds.yield(sound) }
 
-    func stretches(in sound: [Int16]) async throws -> [VoiceStretch] {
+    /// All it heard: once asked, it hears no more.
+    func windows() async throws -> Windows {
         sounds.finish()
-        let windows = try await reading.value
-        guard windows.heard == sound.count else { return try await sorting.stretches(in: sound) }
-        return try await sorting.join(windows, of: sound)
+        return try await reading.value
     }
 }
 
-/// What the models found in each window of one side.
+/// What the models found in each window of one side, unpacked as each comes, so that the end only joins them. The
+/// weights of the frames are shared (`SharedFrames`).
 struct Windows: Sendable {
     private(set) var features: [DiarizationFeatures] = []
     private(set) var starts: [TimeInterval] = []
     private(set) var heard = 0
+    private var frames = SharedFrames()
 
     static func read(_ stream: AsyncStream<[Int16]>, with sorting: VoiceSorting) async throws -> Windows {
         let window = VoiceSorting.config.samplesPerWindow, step = VoiceSorting.config.samplesPerStep
@@ -61,7 +62,7 @@ struct Windows: Sendable {
     }
 
     private mutating func add(_ sound: ArraySlice<Int16>, at start: Int, _ sorting: VoiceSorting) async throws {
-        features.append(try await sorting.features(of: sound))
+        features.append(try frames.unpack(await sorting.features(of: sound)))
         starts.append(Sound.seconds(start))
     }
 }

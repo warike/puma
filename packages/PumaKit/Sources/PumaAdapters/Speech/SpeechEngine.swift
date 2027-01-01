@@ -99,14 +99,13 @@ extension SpeechLibrary: AccurateReading {
         (try? model(for: code)).flatMap { tinyasr_file_new($0, code, 0, nil, 0) }.map(FileReading.init)
     }
 
-    func hole(_ sound: ArraySlice<Int16>, not code: String, among chosen: [String]) -> [Word] {
+    func hole(_ sound: [Int16], at start: Int, not code: String, among chosen: [String]) -> [Word] {
         guard let heard = detect(Sound.floats(sound), among: chosen), heard.code != code, let reader = stretch(in: heard.code) else { return [] }
-        let offset = Sound.seconds(sound.startIndex)
         var words: [Word] = []
-        for start in stride(from: sound.startIndex, to: sound.endIndex, by: AccuratePass.piece) {
-            words += reader.push(sound[start..<min(start + AccuratePass.piece, sound.endIndex)])
+        for from in stride(from: 0, to: sound.count, by: AccuratePass.piece) {
+            words += reader.push(Array(sound[from..<min(from + AccuratePass.piece, sound.count)]))
         }
-        return (words + reader.finish()).map { $0.later(by: offset) }
+        return (words + reader.finish()).map { $0.later(by: Sound.seconds(start)) }
     }
 }
 
@@ -117,7 +116,7 @@ final class FileReading: StretchReader {
     init(_ pointer: OpaquePointer) { self.pointer = pointer }
     deinit { tinyasr_file_free(pointer) }
 
-    func push(_ sound: ArraySlice<Int16>) -> [Word] {
+    func push(_ sound: [Int16]) -> [Word] {
         let part = Sound.floats(sound)
         tinyasr_file_push(pointer, part, part.count)
         return drained()

@@ -7,7 +7,7 @@ public struct ScriptedSpeech: SpeechService {
 
     public init(_ text: String, seconds: Double = 5, language: String = "en", otherLanguage: String? = nil) {
         let words = text.split(separator: " ").enumerated().map { Word(String($1), start: Double($0) * 0.3, end: Double($0) * 0.3 + 0.25) }
-        heard = Heard(words: words, sound: [Int16](repeating: 0, count: Sound.count(seconds)), language: language, otherLanguage: otherLanguage)
+        heard = Heard(words: words, seconds: seconds, language: language, otherLanguage: otherLanguage)
     }
 
     public func load(last: String) async throws {}
