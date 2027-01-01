@@ -14,8 +14,9 @@ import PumaCore
         /// The key that finishes a dictation.
         case hint(key: String)
         case words(String)
-        case notice(String)
         case card(Card)
+        /// The newest toast, while no window of Puma is in front: one card where the offers appear.
+        case toast(Toast)
     }
 
     public enum Card: Equatable, Sendable {
@@ -45,8 +46,6 @@ import PumaCore
         case keep(UUID)
         /// It sounded like this language, which is not one of the chosen.
         case add(language: String)
-        /// Puma may not paste: the text is on the clipboard. Turn pasting on?
-        case paste
     }
 
     public static let secondsToResume = 7.0
@@ -66,27 +65,33 @@ import PumaCore
     @ObservationIgnored var secondsToAnswer = 15.0
     @ObservationIgnored private var leaving: Task<Void, Never>?
     @ObservationIgnored private var expiring: Task<Void, Never>?
+    /// The pointer on the pill holds the time of its toast; only its leaving lets it go.
+    @ObservationIgnored private var holdsToast = false
 
     private let recorder: Recorder
     private let meeting: MeetingModel
-    private let notices: Notices
+    private let toasts: Toasts
     private let windows: WindowsModel
     private let preferences: Preferences
     private let keyboard: ShortcutsModel
 
-    init(recorder: Recorder, meeting: MeetingModel, notices: Notices, windows: WindowsModel, preferences: Preferences, keyboard: ShortcutsModel) {
+    init(recorder: Recorder, meeting: MeetingModel, toasts: Toasts, windows: WindowsModel, preferences: Preferences, keyboard: ShortcutsModel) {
         self.recorder = recorder
         self.meeting = meeting
-        self.notices = notices
+        self.toasts = toasts
         self.windows = windows
         self.preferences = preferences
         self.keyboard = keyboard
     }
 
+    /// In a window in front it stands in its corner; else here. An offer or a question stands over it.
+    private var toast: Toast? { windows.isFront ? nil : toasts.front }
+
+    /// A card or a toast stands in the place of the pill at rest; while it records, the pill stays and a toast stands with it.
     public var wings: Wings {
-        if card != nil, notices.text == nil { return .none }
+        if card != nil || (toast != nil && recorder.mode == .idle) { return .none }
         switch recorder.mode {
-        case .idle: return isPointed || notices.text != nil ? .none : .rest
+        case .idle: return isPointed ? .none : .rest
         case .dictating: return .dictating
         case .noting: return .noting
         case .finishing: return .working
@@ -94,8 +99,8 @@ import PumaCore
     }
 
     public var panel: Panel {
-        if let text = notices.text { return .notice(text) }
         if let card { return .card(card) }
+        if let toast { return .toast(toast) }
         switch recorder.mode {
         case .idle: return isPointed ? .choices : .none
         // The moving bars already say it listens: words only once there are some.
@@ -125,18 +130,21 @@ import PumaCore
         guard !isInside else {
             isPointed = true
             expiring?.cancel()
+            holdsToast = toast != nil
+            if holdsToast { toasts.hold(true) }
             return
         }
         leaving = later(.seconds(Self.secondsToLeave)) { [weak self] in
             self?.isPointed = false
             self?.expire()
+            if self?.holdsToast == true { self?.toasts.hold(false) }
+            self?.holdsToast = false
         }
     }
 
     // MARK: Cards
 
     public func show(_ card: Card) {
-        notices.clear()
         self.card = card
         expire()
     }

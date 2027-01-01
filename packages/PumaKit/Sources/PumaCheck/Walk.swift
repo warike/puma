@@ -62,10 +62,13 @@ import PumaUI
         await side()
         await liveWords()
         await dictation()
+        // The dictations could not paste; the person has read it.
+        clearToasts()
         await meeting()
         await twoVoices()
         await library()
         await shortcuts()
+        await toasts()
         await loudspeaker()
         await somethingToRead()
         guard failed == 0 else { fail("\(failed) checks") }

@@ -6,6 +6,8 @@ import Observation
     public enum Window: Sendable { case meeting, library }
 
     public private(set) var shown: Set<Window> = []
+    /// The window the person types in, while Puma is the app in front.
+    public private(set) var key: Window?
     /// The window the person was in last.
     @ObservationIgnored private var last: Window?
     /// `focus`: the person clicked for it, so it may take the keyboard.
@@ -15,6 +17,8 @@ import Observation
     public init() {}
 
     public func isShown(_ window: Window) -> Bool { shown.contains(window) }
+    /// A window of Puma is in front: its toasts stand in its corner.
+    public var isFront: Bool { key != nil }
 
     public func show(_ window: Window, focus: Bool = false) {
         shown.insert(window)
@@ -29,10 +33,14 @@ import Observation
     var front: Window? { if let last, isShown(last) { last } else { shown.first } }
 
     /// The person clicked into it, or brought it back from the Dock.
-    func didBecomeKey(_ window: Window) {
+    public func didBecomeKey(_ window: Window) {
         shown.insert(window)
         last = window
+        key = window
     }
+
+    /// Another window or another app took the keyboard.
+    func didResignKey(_ window: Window) { if key == window { key = nil } }
 
     public func hide(_ window: Window) {
         didHide(window)
@@ -40,5 +48,8 @@ import Observation
     }
 
     /// The person closed it.
-    func didHide(_ window: Window) { shown.remove(window) }
+    func didHide(_ window: Window) {
+        shown.remove(window)
+        didResignKey(window)
+    }
 }

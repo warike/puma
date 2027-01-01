@@ -54,8 +54,9 @@ struct IslandView: View {
         case .none, .choices: EmptyView()
         case .talk: IslandTalk(app: app).arrives(.veil)
         case .hint(let key): Text.finishHint(key: key).textStyle(.detail, .island).padding(.top, Space.s).arrives(.veil)
-        case .words(let text), .notice(let text): line(text).arrives(.veil)
+        case .words(let text): line(text).arrives(.veil)
         case .card(let card): IslandCard(app: app, card: card).padding(.top, Space.s).arrives(.veil)
+        case .toast(let toast): ToastStack([toast], in: .island, act: app.toasts.act, dismiss: app.toasts.dismiss).padding(.top, Space.s).arrives(.veil)
         }
     }
 

@@ -36,7 +36,7 @@ public struct AskBar: View {
             RoundButton("arrow.up", "Ask", isMain: true, act: send).disabled(Self.question(text, canAsk: canAsk) == nil)
         }
         .padding(.leading, Space.l).padding(.trailing, Space.s).frame(height: Metrics.bar).surface(look, radius: Metrics.bar / 2)
-        .animation(Motion.fade(isStill: isStill), value: look).onPoint { isPointed = $0 }
+        .animation(Motion.fade(isStill: isStill), value: look).onPoint { isPointed = $0 }.standsUnderToasts()
     }
 
     private func send() {
@@ -78,7 +78,7 @@ public struct AnswerCard<Choice: View>: View {
             else if isBusy { Text("Reading…").textStyle(.row, .soft).shimmer() }
             else { choice }
         }
-        .padding(Space.l).surface(.floating, radius: Metrics.pageRadius)
+        .padding(Space.l).surface(.floating, radius: Metrics.pageRadius).standsUnderToasts()
     }
 }
 
