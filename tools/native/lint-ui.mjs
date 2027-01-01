@@ -24,6 +24,7 @@ export const RULES = {
   'raw-markdown': 'Markdown is read in MarkdownText only',
   'raw-shimmer': 'Endless motion goes through EndlessView, which holds still when the person asked for less motion',
   'raw-timer': 'Repeated work goes through every(_:_:) and later(_:_:), which can be cancelled',
+  'raw-alert': 'Puma has one kind of alert: toasts.show(Toast(...)), drawn by ToastStack',
   'no-italic': 'Italics are hard to read for dyslexic readers',
   'copy-style': 'Text for the person uses an ellipsis character, never three dots',
   'foreach-indices': 'ForEach over indices loses its place when items move',
@@ -46,7 +47,7 @@ export const RULES = {
 
 /** The design system's rules: no comment silences them. */
 const UNWAIVABLE = new Set(['raw-look', 'raw-button', 'raw-divider', 'raw-hover', 'raw-color', 'raw-copy', 'raw-text-field', 'raw-more-menu',
-  'raw-markdown', 'raw-shimmer', 'unwrapped-binding', ...Object.keys(SCREEN_RULES)]);
+  'raw-markdown', 'raw-shimmer', 'raw-alert', 'unwrapped-binding', ...Object.keys(SCREEN_RULES)]);
 /** On a screen the values cannot be waived either: a screen has no value of its own to explain. */
 const UNWAIVABLE_ON_SCREEN = new Set(['fixed-size', 'font-token', 'spacing-token', 'edge-token', 'radius-token', 'opacity-token', 'effect-token', 'motion-token',
   'geometry-reader', 'no-italic']);
@@ -83,6 +84,9 @@ const SHAPED = new Set(['background', 'clipShape', 'surface', 'hoverHighlight'])
 /** `Space.edge`, and the room smaller than it. */
 const EDGE = 8;
 const NARROW = new Set(['Space.xxs', 'Space.xs']);
+/** Other ways to tell the person something: the old line and note of the app, and the alerts of the system. */
+const ALERT_TYPES = new Set(['Notices', 'DoneNote', 'NSAlert', 'UNUserNotificationCenter', 'UNMutableNotificationContent']);
+const ALERT_CALLS = new Set(['alert', 'confirmationDialog']);
 
 /** Where a file stands, and so which rules it follows. */
 function placeOf(path) {
@@ -248,6 +252,8 @@ const STREAM_NODES = new Set(['call_expression', 'constructor_expression', 'comp
 function checkNode(node, report, place, source) {
   if (STREAM_NODES.has(node.type) && STREAM.test(node.text) && !/^[^{]*bufferingPolicy/.test(node.text)) report(node, 'stream-buffer');
   if (isName(node) && node.text === 'Timer') report(node, 'raw-timer');
+  if (place.isPackage && isName(node) && ALERT_TYPES.has(node.text)) report(node, 'raw-alert', node.text);
+  if (place.isPackage && node.type === 'call_expression' && ALERT_CALLS.has(callee(node).name)) report(callee(node).node, 'raw-alert', callee(node).name);
   if (isName(node) && node.text === 'NSPasteboard' && place.isScreen) report(node, 'raw-copy');
   if (node.type === 'line_string_literal' && place.isScreen && /^"ellipsis(?:\.[\w.]*)?"$/.test(node.text)) report(node, 'raw-more-menu');
   if (node.type === 'line_string_literal' && place.isScreen && /\*\*|__|~~|`[^`]+`/.test(node.text)) report(node, 'raw-markdown', 'markdown in a string');

@@ -48,21 +48,3 @@ public struct ShortcutField: View {
         .overlay(RoundedRectangle(cornerRadius: Metrics.fieldRadius).strokeBorder(isListening ? Palette.focus : Palette.edge, lineWidth: isListening ? Metrics.focusLine : Metrics.hairline))
     }
 }
-
-/// A line that says, for a moment, that something was done, with a green tick.
-public struct DoneNote: View {
-    private let text: String
-
-    public init(_ text: String) { self.text = text }
-
-    public var body: some View {
-        HStack(spacing: Space.s) {
-            Image(systemName: "checkmark").font(Typeface.symbol(13)).edgeIcon("The tick of a note").foregroundStyle(Palette.hearing)
-            Text(text).textStyle(.bodyStrong, .onGreen)
-        }
-        .padding(.horizontal, Space.l).frame(height: Metrics.bar)
-        .background(Palette.tip, in: .rect(cornerRadius: Metrics.cardRadius))
-        .overlay(RoundedRectangle(cornerRadius: Metrics.cardRadius).strokeBorder(Palette.tipEdge))
-        .accessibilityElement(children: .combine)
-    }
-}

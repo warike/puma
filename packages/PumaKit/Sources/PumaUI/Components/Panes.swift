@@ -17,7 +17,8 @@ public struct SheetLayer<Sheet: View>: View {
         ZStack {
             if isShown {
                 Scrim(close: close).arrives(.fade)
-                sheet.arrives(.rise)
+                // What is under the dim takes no click: a test that looks for what a toast covers looks only at what the sheet holds.
+                sheet.accessibilityIdentifier("sheet").arrives(.rise)
             }
         }
     }

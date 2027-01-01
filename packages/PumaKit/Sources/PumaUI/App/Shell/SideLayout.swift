@@ -1,4 +1,5 @@
 import Foundation
+import PumaCore
 
 /// How large the parts at the side are, and where they take a click. Points are measured from the edge of the window that
 /// is at the side of the screen, and from its middle, down.
@@ -12,11 +13,18 @@ enum SideLayout {
         }
     }
 
+    static func size(of toast: Toast) -> CGSize { toast.line == nil ? Metrics.Side.callCard : Metrics.Side.toastCard }
+
     /// The pill, or the card in its place, and what is being said beside it. Labels let a click through.
     static func areas(wings: IslandModel.Wings, panel: IslandModel.Panel) -> [CGRect] {
         if case .card(let card) = panel { return [area(size(of: card), from: Metrics.Side.margin)] }
+        if case .toast(let toast) = panel, wings == .none { return [area(size(of: toast), from: Metrics.Side.margin)] }
         let pill = area(pill(wings: wings, panel: panel), from: Metrics.Side.margin)
-        return panel == .talk ? [pill, area(Metrics.Side.talk, from: pill.maxX + Metrics.Side.gap)] : [pill]
+        switch panel {
+        case .talk: return [pill, area(Metrics.Side.talk, from: pill.maxX + Metrics.Side.gap)]
+        case .toast(let toast): return [pill, area(size(of: toast), from: pill.maxX + Metrics.Side.gap)]
+        default: return [pill]
+        }
     }
 
     private static func pill(wings: IslandModel.Wings, panel: IslandModel.Panel) -> CGSize {

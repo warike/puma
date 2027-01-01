@@ -20,6 +20,7 @@ struct AssignSheet: View {
             }
             .padding(.leading, Space.xxl).padding(.trailing, Space.l).padding(.top, Space.page).padding(.bottom, Space.m).zIndex(1)
             speakers
+            ToastSlot()
             Hairline()
             SpreadRow(spacing: Space.s) {
             } trailing: {

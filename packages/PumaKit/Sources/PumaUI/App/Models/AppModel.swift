@@ -52,7 +52,7 @@ import PumaCore
     public let libraryTalk: TalkModel
     public let connections: ConnectionsModel
     public let keyboard: ShortcutsModel
-    let notices: Notices
+    public let toasts: Toasts
     let services: Services
     /// Puma may paste where the cursor is. Otherwise the words stay on the clipboard, and Settings says how to turn it on.
     public private(set) var canPaste: Bool
@@ -71,15 +71,15 @@ import PumaCore
         self.services = services
         canPaste = services.access.canPaste
         self.preferences = preferences
-        let notes = NotesModel(store: services.store), notices = Notices(), windows = WindowsModel(), agenda = AgendaModel(source: services.calendar)
-        let recorder = Recorder(speech: services.speech, sorter: services.sorter, sounds: services.sounds, access: services.access, preferences: preferences, notices: notices)
-        let keyboard = ShortcutsModel(preferences: preferences, keys: services.keys)
+        let notes = NotesModel(store: services.store), toasts = Toasts(), windows = WindowsModel(), agenda = AgendaModel(source: services.calendar)
+        let recorder = Recorder(speech: services.speech, sorter: services.sorter, sounds: services.sounds, access: services.access, preferences: preferences, toasts: toasts)
+        let keyboard = ShortcutsModel(preferences: preferences, keys: services.keys, toasts: toasts)
         let after = AfterCallModel(notes: notes, preferences: preferences, sorter: services.sorter, service: services.writing)
         let meeting = MeetingModel(notes: notes, preferences: preferences, recorder: recorder, after: after)
-        let island = IslandModel(recorder: recorder, meeting: meeting, notices: notices, windows: windows, preferences: preferences, keyboard: keyboard)
+        let island = IslandModel(recorder: recorder, meeting: meeting, toasts: toasts, windows: windows, preferences: preferences, keyboard: keyboard)
         self.notes = notes
         self.keyboard = keyboard
-        self.notices = notices
+        self.toasts = toasts
         self.windows = windows
         self.agenda = agenda
         self.recorder = recorder
@@ -87,9 +87,10 @@ import PumaCore
         self.after = after
         self.meeting = meeting
         library = LibraryModel(notes: notes)
-        dictation = DictationModel(recorder: recorder, notes: notes, island: island, notices: notices, preferences: preferences, typer: services.typer, keys: services.keys)
+        dictation = DictationModel(recorder: recorder, notes: notes, island: island, toasts: toasts, access: services.access, preferences: preferences,
+                                   typer: services.typer, keys: services.keys)
         notetaker = NotetakerModel(recorder: recorder, notes: notes, meeting: meeting, after: after, agenda: agenda, island: island, windows: windows,
-                                   notices: notices, preferences: preferences, calls: services.calls)
+                                   toasts: toasts, access: services.access, preferences: preferences, calls: services.calls)
         meetingTalk = TalkModel(service: services.writing, preferences: preferences, readable: { meeting.hasSomethingToRead }) { _ in meeting.material }
         let everything = MeetingsMaterial(notes: notes, meaning: services.meaning)
         libraryTalk = TalkModel(service: services.writing, preferences: preferences, readable: { everything.hasSomethingToRead }) { await everything($0) }
@@ -217,18 +218,14 @@ import PumaCore
             windows.hide(.meeting)
         case (.add(let code), true): if !preferences.languages.contains(code) { preferences.toggle(language: code) }
         case (.add, false): break
-        case (.paste, true): allowPasting()
-        case (.paste, false): break
         }
     }
 
     // MARK: Notes
 
     public func open(_ note: Note, summarize: Bool = false) {
-        if let draft = notes.draft {
-            if note.id != draft.id { notices.say("Notetaker is running") }
-            return windows.show(.meeting, focus: true)
-        }
+        // While one is recorded, the window opens on it: the pill says it records.
+        if notes.draft != nil { return windows.show(.meeting, focus: true) }
         if note.id != meeting.id { meetingTalk.close() }
         meeting.show(note.id, tab: summarize || note.summary != nil ? .summary : .transcript)
         windows.show(.meeting, focus: true)
@@ -241,7 +238,8 @@ import PumaCore
     public func startOrShowNotetaker() { if recorder.mode == .noting { openMeeting() } else { notetaker.begin() } }
 
     public func delete(_ id: UUID) {
-        guard notes.draft?.id != id else { return notices.say("Stop the notetaker first", for: 2) }
+        // Move to Trash is greyed out for the note being recorded.
+        guard notes.draft?.id != id else { return }
         notetaker.forget(id)
         notes.delete(id)
         if meeting.id == id { windows.hide(.meeting) }
@@ -293,7 +291,7 @@ import PumaCore
     /// Reads again what the person allows, when they come back from System Settings.
     public func lookAgain() {
         canPaste = services.access.canPaste
-        if canPaste, island.card == .question(.paste) { island.closeCard() }
+        if canPaste { toasts.dismiss(titled: Toast.cantPasteTitle) }
     }
     public func open(_ link: URL) { services.access.open(link) }
 }

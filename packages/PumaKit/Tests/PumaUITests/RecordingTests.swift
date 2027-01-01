@@ -26,15 +26,16 @@ import Testing
         #expect(bench.sounds.sources[.room]?.isOn == false)
     }
 
-    @Test func whereItCannotPasteItOffersToTurnPastingOn() async {
+    @Test func whereItCannotPasteAWarningTurnsPastingOn() async {
         let bench = await Bench(canType: false)
         bench.app.dictation.begin()
         bench.app.dictation.finish()
-        #expect(await bench.settle { bench.app.island.card == .question(.paste) })
-        #expect(bench.app.notices.text == nil)
-        #expect(!bench.app.canPaste)
-        bench.app.answer(.paste, isYes: true)
-        #expect(bench.access.panes == [.accessibility])
+        #expect(await bench.settle { bench.app.toasts.front != nil })
+        let toast = bench.app.toasts.front
+        #expect(toast?.tone == .warning && toast?.title == "Puma can't paste yet" && toast?.line == "Your words are on the clipboard.")
+        #expect(toast?.action?.name == "Turn on" && toast?.isSticky == true && bench.app.island.card == nil && !bench.app.canPaste)
+        if let toast { bench.app.toasts.act(on: toast) }
+        #expect(bench.access.panes == [.accessibility] && bench.app.toasts.all.isEmpty)
     }
 
     @Test func whereItPastesItSaysNothing() async {
@@ -42,16 +43,16 @@ import Testing
         bench.app.dictation.begin()
         bench.app.dictation.finish()
         #expect(await bench.settle { bench.typer.typed.count == 1 })
-        #expect(bench.app.notices.text == nil && bench.app.island.card == nil)
+        #expect(bench.app.toasts.all.isEmpty && bench.app.island.card == nil)
     }
 
-    /// Turned on in System Settings: seen when the person comes back, and the question goes.
+    /// Turned on in System Settings: seen when the person comes back, and the warning goes.
     @Test func pastingTurnedOnIsSeenOnComingBack() async {
         let bench = await Bench(canType: false)
-        bench.app.island.show(.question(.paste))
+        bench.app.dictation.askToPaste()
         bench.access.canPaste = true
         bench.app.lookAgain()
-        #expect(bench.app.canPaste && bench.app.island.card == nil)
+        #expect(bench.app.canPaste && bench.app.toasts.all.isEmpty)
     }
 
     @Test func aLanguageThatIsNotChosenIsOffered() async {
@@ -75,11 +76,15 @@ import Testing
         #expect(bench.app.recorder.mode == .finishing)
     }
 
-    @Test func aMicrophoneThatIsOffOpensSettings() async {
+    /// Settings opens only when the person presses Turn on, never by itself.
+    @Test func aMicrophoneThatIsOffIsTurnedOnWhenThePersonAsks() async {
         let bench = await Bench(microphone: .denied)
         bench.app.dictation.begin()
-        #expect(bench.app.recorder.mode == .idle)
-        #expect(bench.access.panes == [.microphone])
+        let toast = bench.app.toasts.front
+        #expect(bench.app.recorder.mode == .idle && bench.access.panes.isEmpty)
+        #expect(toast?.tone == .warning && toast?.title == "Puma can't use the microphone" && toast?.action?.name == "Turn on" && toast?.isSticky == true)
+        if let toast { bench.app.toasts.act(on: toast) }
+        #expect(bench.access.panes == [.microphone] && bench.app.toasts.all.isEmpty)
     }
 }
 
@@ -136,7 +141,7 @@ import Testing
         bench.app.notetaker.begin()
         bench.app.dictation.begin()
         #expect(bench.app.recorder.mode == .noting)
-        #expect(bench.app.notices.text == "Notetaker is running")
+        #expect(bench.app.toasts.all.isEmpty, "the pill already says it records")
     }
 
     @Test func resumeGoesOnWithTheSameNote() async {
@@ -165,7 +170,7 @@ import Testing
     @Test func silenceLeavesNoNote() async {
         let bench = await Bench(speech: ScriptedSpeech(""))
         #expect(await bench.meet() == nil)
-        #expect(bench.app.notices.text == "No speech heard")
+        #expect(bench.app.toasts.front?.title == "No speech heard" && bench.app.toasts.front?.line == "Nothing was saved.")
     }
 
     @Test func aLostMicrophoneKeepsWhatWasSaid() async {

@@ -16,6 +16,7 @@ import Testing
         case noPaste, summaries, claudeWaiting, wrongCode, chatgptWaiting, toolMissing, noNetwork, connected
         case opening, tookTooLong, codeExpired, refused, signedOut, notChosen, macOff, macOffNote
         case shortcuts, shortcutListening, shortcutConflict, shortcutSaved
+        case toastWindow, toastStack, notchToast, assigning, answer, homeSettings
     }
 
     /// Found, never pressed, and why.
@@ -55,6 +56,23 @@ import Testing
         #expect(!here.isEmpty)
         if place == .macOffNote { #expect(here.contains { $0.name.hasPrefix("This Mac, Private. Needs Apple Intelligence") }) }
         if place == .pointedNote { #expect(here.isSuperset(of: ["Open", "Copy transcript", "Move to Trash", "Write the summary"].map { Button(name: $0, number: 0) })) }
+    }
+
+    /// A toast never covers a button: in every place with a window, one with a button stands in the corner of the window
+    /// in front, above the bar to ask anything where the page has one.
+    @Test(arguments: Place.allCases) func aToastCoversNoButton(in place: Place) async {
+        let stage = await Stage(place)
+        defer { stage.leave() }
+        guard let window = stage.frontWindow else { return }
+        stage.app.windows.didBecomeKey(window)
+        // Two behind it, which peek out above it.
+        for toast in [Toast.copied, .noSpeech, .deafToCall {}] { stage.app.toasts.show(toast) }
+        await stage.redraw()
+        let (front, buttons) = stage.underToast(in: window)
+        #expect(front != nil, "\(place.rawValue): no toast in the \(window) window; its buttons: \(buttons.map(\.0))")
+        guard let front else { return }
+        let toast = front.insetBy(dx: 0, dy: -Metrics.toastPeek).offsetBy(dx: 0, dy: Metrics.toastPeek)
+        for (name, frame) in buttons where frame.intersects(toast) { Issue.record("\(place.rawValue): the toast covers \(name)") }
     }
 
     /// Write it again is there only while someone may write.
@@ -263,7 +281,27 @@ struct Button: Hashable {
         case .stopped: app.island.show(.stopped)
         case .keep: app.island.show(.question(.keep(app.notes.saved[0].id)))
         case .language: app.island.show(.question(.add(language: "it")))
-        case .paste: app.island.show(.question(.paste))
+        case .paste: app.dictation.askToPaste()
+        case .notchToast:
+            app.preferences.place = .notch
+            app.toasts.show(.modelFailed { [recorder = app.recorder] in Task { await recorder.load() } })
+        case .answer:
+            if let note = app.notes.saved.first(where: { $0.kind == .notetaker }) { app.open(note) }
+            app.choose(.mac)
+            app.meetingTalk.ask("What did I miss?")
+            _ = await bench.settle(within: .seconds(5)) { !app.meetingTalk.answer.isEmpty }
+        case .homeSettings: app.openLibrary(page: .home, settings: .general)
+        case .assigning:
+            if let note = app.notes.saved.first(where: { $0.kind == .notetaker }) { app.open(note) }
+            app.meeting.isAssigning = true
+        case .toastWindow:
+            app.openLibrary(page: .notetaker)
+            app.windows.didBecomeKey(.library)
+            app.toasts.show(.deafToCall { [access = bench.access] in access.open(.systemAudio) })
+        case .toastStack:
+            app.openLibrary(page: .home)
+            app.windows.didBecomeKey(.library)
+            for toast in [Toast.microphoneLost, .noSpeech, .copied] { app.toasts.show(toast) }
         case .noPaste: app.openLibrary(settings: .general)
         case .settings: app.openLibrary(settings: .general)
         case .longMicrophone:
@@ -321,6 +359,8 @@ struct Button: Hashable {
         case .shortcutListening: keyboard.listen(for: .init(.pushToTalk, .fn))
         case .shortcutConflict, .shortcutSaved:
             keyboard.listen(for: .init(.pasteLast, nil))
+            // Keys are pressed in the window: it is in front, and the toast stands over the sheet.
+            if place == .shortcutSaved { app.windows.didBecomeKey(.library) }
             bench.keys.press(place == .shortcutConflict ? .code(Shortcut.m, "M", [.option]) : .code(35, "P", [.control, .option]))
         default: break
         }
@@ -443,7 +483,7 @@ struct Button: Hashable {
                 .note: "\(bench.store.all()) \(bench.store.trash)",
                 .clipboard: "\(Clipboard.board.changeCount)",
                 .setting: Mirror(reflecting: app.preferences).children.filter { $0.label != "_$observationRegistrar" }.map { "\($0.value)" }.joined(separator: " "),
-                .notice: app.notices.text ?? "",
+                .toast: app.toasts.all.map(\.title).joined(separator: " | "),
                 .opened: "\(access.panes.count) \(access.links.count)",
                 .signIn: "\(signIn.started) \(signIn.codes) \(signIn.cancelled)",
                 .writing: "\(bench.writing.tasks.count)",
@@ -454,6 +494,34 @@ struct Button: Hashable {
     func buttons() -> [Button] { nodes().keys.sorted { ($0.name, $0.number) < ($1.name, $1.number) } }
 
     func leave() { for window in windows { window.orderOut(nil) } }
+
+    func redraw() async { await draw() }
+
+    /// The window the person was in, of those that show.
+    var frontWindow: WindowsModel.Window? { bench.app.windows.front }
+
+    /// Where the toast stands in a window, and the buttons of the window outside it that take a click: those of a sheet,
+    /// where one shows, as far as they show in the scroll views they are in. On the screen, up is more.
+    func underToast(in window: WindowsModel.Window) -> (toast: CGRect?, buttons: [(String, CGRect)]) {
+        var toast: CGRect?, buttons: [(name: String, frame: CGRect, isInSheet: Bool)] = []
+        func frame(_ node: NSObject) -> CGRect? {
+            node.responds(to: NSSelectorFromString("accessibilityFrame")) ? (node.value(forKey: "accessibilityFrame") as? NSValue)?.rectValue : nil
+        }
+        func look(in node: NSObject, clip: CGRect) {
+            let identifier = Self.read(node, "accessibilityIdentifier") as? String, role = Self.read(node, "accessibilityRole") as? String
+            if identifier == "toast" { return toast = frame(node) }
+            // A row scrolled out of sight still has its frame, where the foot of the sheet is.
+            let inside = role == "AXScrollArea" ? clip.intersection(frame(node) ?? clip) : clip
+            if let role, ["AXButton", "AXRadioButton", "AXCheckBox"].contains(role), let box = frame(node)?.intersection(inside), !box.isEmpty {
+                let name = [Self.read(node, "accessibilityLabel"), Self.read(node, "accessibilityTitle")].compactMap { $0 as? String }.first { !$0.isEmpty } ?? role
+                buttons.append((name, box, identifier == "sheet"))
+            }
+            for child in Self.read(node, "accessibilityChildren") as? [NSObject] ?? [] { look(in: child, clip: inside) }
+        }
+        if let view = shell.window(window)?.contentView { look(in: view, clip: .infinite) }
+        let isSheetShown = buttons.contains(where: \.isInSheet)
+        return (toast, buttons.filter { $0.isInSheet || !isSheetShown }.map { ($0.name, $0.frame) })
+    }
 
     private var windows: [NSWindow] { [shell.islandPanel, shell.window(.library), shell.window(.meeting)].compactMap(\.self).filter(\.isVisible) }
 

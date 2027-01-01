@@ -73,15 +73,22 @@ import SwiftUI
     }
 
     private func make(_ window: WindowsModel.Window) -> PageWindow {
-        let onClose = { [app] in app.windows.didHide(window) }, onKey = { [app] in app.windows.didBecomeKey(window) }
+        let onClose = { [app] in app.windows.didHide(window) }
+        // Left, the window's toasts go to the pill, and a pointer that was on them holds their time no more.
+        let onKey = { [app] (isKey: Bool) in
+            if isKey { app.windows.didBecomeKey(window) } else {
+                app.windows.didResignKey(window)
+                app.toasts.hold(false)
+            }
+        }
         switch window {
         case .library:
-            let content = LibraryPage(app: app).dropdownLayer(dropdowns[window] ?? Dropdowns()).environment(\.laysMenusOpen, laysMenusOpen).environment(\.edgeProbe, rooms[window])
+            let content = LibraryPage(app: app).dropdownLayer(dropdowns[window] ?? Dropdowns()).toastLayer { WindowToasts(app: app, window: window) }.environment(\.laysMenusOpen, laysMenusOpen).environment(\.edgeProbe, rooms[window])
             let page = PageWindow(size: Metrics.library, isUnseen: isUnseen, content: content, onClose: onClose, onKey: onKey)
             page.center()
             return page
         case .meeting:
-            let content = MeetingPage(app: app).dropdownLayer(dropdowns[window] ?? Dropdowns()).environment(\.laysMenusOpen, laysMenusOpen).environment(\.edgeProbe, rooms[window])
+            let content = MeetingPage(app: app).dropdownLayer(dropdowns[window] ?? Dropdowns()).toastLayer { WindowToasts(app: app, window: window) }.environment(\.laysMenusOpen, laysMenusOpen).environment(\.edgeProbe, rooms[window])
             let page = PageWindow(size: Metrics.meeting, isUnseen: isUnseen, content: content, onClose: onClose, onKey: onKey)
             // At the side, so it leaves room for the call.
             let screen = NSScreen.main?.visibleFrame ?? .zero

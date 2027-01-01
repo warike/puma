@@ -27,7 +27,7 @@ struct MeetingRow: View {
                 MoreMenu {
                     MenuItem(.open) { app.open(note) }
                     MenuItem(.copyTranscript) { Clipboard.copy(note.text) }
-                    Section { MenuItem(.moveToTrash) { app.delete(note.id) } }
+                    Section { MenuItem(.moveToTrash) { app.delete(note.id) }.disabled(app.notes.draft?.id == note.id) }
                 }
             }
         }

@@ -27,6 +27,8 @@ public enum Opacity {
     public static let resting = 0.68
     public static let scrim = 0.4
     public static let shine = 0.2
+    /// How much smaller each toast behind the front one stands.
+    public static let toastShrink = 0.05
     public static let spinner = 0.3
     /// A day of the grid with a note, and with two or three.
     public static let someNotes = 0.3
@@ -79,4 +81,5 @@ public struct Shadow: Sendable {
     public static let list = Shadow(opacity: 0.12, radius: 8, drop: 4)
     public static let card = Shadow(opacity: 0.1, radius: 12, drop: 4)
     public static let sheet = Shadow(opacity: 0.28, radius: 22, drop: 9)
+    public static let toast = Shadow(opacity: 0.14, radius: 16, drop: 6)
 }

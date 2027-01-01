@@ -15,12 +15,13 @@ enum IslandLayout {
             return LiquidOutline(width: max(form.width, notch + island.choicesPast), depth: form.depth, softness: form.softness, content: form.content,
                                  bump: island.choicesBump, bumpAt: LiquidRow.place(of: pointed, in: IslandModel.choices))
         case .hint: return outline(island.hint, past: notch)
-        case .notice(let text), .words(let text): return outline(island.words, deeper: island.lineDepth * lines(text))
+        case .words(let text): return outline(island.words, deeper: island.lineDepth * lines(text))
         case .talk: return outline(island.talk)
         case .card(.call): return outline(island.callCard)
         case .card(.stopped): return outline(island.stoppedCard)
         case .card(.question): return outline(island.questionCard)
         case .card(.microphone): return outline(island.microphoneCard)
+        case .toast: return outline(island.toastCard)
         }
     }
 
