@@ -1,7 +1,7 @@
 import PumaCore
 import SwiftUI
 
-/// The summary: being made, written, or waiting for someone to write it.
+/// The summary: being made, written, or waiting for someone to write it, grey until enough was said to write it from.
 struct SummaryPane: View {
     let app: AppModel
     let meeting: MeetingModel
@@ -27,16 +27,15 @@ struct SummaryPane: View {
             MarkdownText(summary)
             HStack(spacing: Space.xs) {
                 CopyButton("Copy summary", edge: .leading) { summary }
-                if app.preferences.writer != nil { IconButton("arrow.clockwise", "Write it again", edge: .leading) { app.after.summarize(meeting.note.id) } }
+                if app.preferences.writer != nil { IconButton("arrow.clockwise", "Write it again", edge: .leading) { app.after.summarize(meeting.note.id) }.disabled(!meeting.hasSomethingToRead) }
             }
         } else if meeting.step == nil { missing }
     }
 
     @ViewBuilder private var missing: some View {
         if let trouble = meeting.trouble { Text(trouble).textStyle(.body, .alarm) }
-        if meeting.turns.isEmpty { Text("Nothing was said").textStyle(.body, .soft) }
-        else if app.preferences.writer == nil { WriterChoice(isReady: app.isReady) { app.choose($0) }.padding(Space.xl).surface(.quiet) }
-        else { Button("Write the summary") { app.after.summarize(meeting.note.id) }.buttonStyle(.filled()) }
+        if app.preferences.writer == nil { WriterChoice(isReady: app.isReady) { app.choose($0) }.padding(Space.xl).surface(.quiet) }
+        else { Button("Write the summary") { app.after.summarize(meeting.note.id) }.buttonStyle(.filled()).disabled(!meeting.hasSomethingToRead) }
     }
 
     private func title(of step: AfterCallModel.Step) -> String {

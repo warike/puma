@@ -18,6 +18,7 @@ struct MeetingRow: View {
                     Text("\(note.date.time) • \(note.seconds.clock)").textStyle(.detail, .soft)
                     if isPointed, note.summary == nil {
                         Button("Write the summary") { app.open(note, summarize: true) }.buttonStyle(.words(isUnderlined: true)).textStyle(.detail)
+                            .disabled(!note.hasSomethingToRead)
                     }
                 }
             }

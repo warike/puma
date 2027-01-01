@@ -87,7 +87,7 @@ import Testing
     }
 
     @Test func aQuestionGoesToTheSameWriterOnTheSamePath() async {
-        let bench = await Bench(signIn: ScriptedSignIn(logins: [.chatgpt: .signedIn(Account(isOwnLogin: true))]))
+        let bench = await Bench(notes: [NothingToReadTests.note(NothingToReadTests.enough, title: "Studio")], signIn: ScriptedSignIn(logins: [.chatgpt: .signedIn(Account(isOwnLogin: true))]))
         bench.app.connections.connect(.chatgpt)
         #expect(await bench.settle { bench.app.preferences.writer == .chatgpt })
         bench.app.libraryTalk.ask("What did I promise?")

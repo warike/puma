@@ -17,7 +17,7 @@ import PumaMocks
     let signIn: ScriptedSignIn
     let voices: ScriptedVoices
 
-    init(speech: ScriptedSpeech = ScriptedSpeech("Move the design review to Thursday at three and tell Anna."), voices: [VoiceStretch] = [], notes: [Note] = [],
+    init(speech: ScriptedSpeech = ScriptedSpeech(Bench.said), voices: [VoiceStretch] = [], notes: [Note] = [],
          canType: Bool = true, microphone: Permission = .granted, calls: [AppSound] = [], writing: ScriptedWriting = ScriptedWriting(),
          voicesWait: Gate? = nil, signIn: ScriptedSignIn = ScriptedSignIn(logins: [.claude: .signedIn(Account(plan: "Claude Pro", isOwnLogin: true))]),
          meaning: ScriptedMeaning = ScriptedMeaning()) async {
@@ -36,6 +36,9 @@ import PumaMocks
         app.start()
         await app.recorder.load()
     }
+
+    /// What the default speech hears: enough words for a summary.
+    static let said = "Move the design review to Thursday at three, tell Anna the pricing page is ready, and send the notes out by Friday."
 
     static let headphones = MicrophoneChoice(id: "phones", name: "Studio headphones", link: .bluetooth)
     /// A name longer than a dropdown is wide.

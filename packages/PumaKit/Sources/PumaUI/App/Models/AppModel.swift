@@ -90,9 +90,9 @@ import PumaCore
         dictation = DictationModel(recorder: recorder, notes: notes, island: island, notices: notices, preferences: preferences, typer: services.typer, keys: services.keys)
         notetaker = NotetakerModel(recorder: recorder, notes: notes, meeting: meeting, after: after, agenda: agenda, island: island, windows: windows,
                                    notices: notices, preferences: preferences, calls: services.calls)
-        meetingTalk = TalkModel(service: services.writing, preferences: preferences) { _ in meeting.material }
+        meetingTalk = TalkModel(service: services.writing, preferences: preferences, readable: { meeting.hasSomethingToRead }) { _ in meeting.material }
         let everything = MeetingsMaterial(notes: notes, meaning: services.meaning)
-        libraryTalk = TalkModel(service: services.writing, preferences: preferences) { await everything($0) }
+        libraryTalk = TalkModel(service: services.writing, preferences: preferences, readable: { everything.hasSomethingToRead }) { await everything($0) }
         connections = ConnectionsModel(tool: services.signIn, preferences: preferences, access: services.access)
         connections.onConnect = { [weak self] in self?.connected($0) }
         connections.onDisconnect = { [weak self] in if self?.preferences.writer == $0.writer { self?.choose(nil) } }

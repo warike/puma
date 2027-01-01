@@ -101,7 +101,7 @@ import PumaCore
         // The moving bars already say it listens: words only once there are some.
         case .dictating where preferences.liveText && !words.isEmpty: return .words(words)
         case .dictating: return isPointed ? .hint(key: keyboard.names.dictate) : .none
-        case .noting: return isPointed && !windows.isShown(.meeting) && !meeting.turns.isEmpty ? .talk : .none
+        case .noting: return isPointed && !windows.isShown(.meeting) && meeting.hasSomethingToRead ? .talk : .none
         case .finishing: return .none
         }
     }

@@ -27,7 +27,7 @@ Feature: After the call
 
   Scenario: What a provider gets
     Given Claude or ChatGPT was chosen
-    Then each new meeting is summarised when it ends
+    Then each new meeting is summarised when it ends, if there is something to read
     And its words, title, guests and typed notes go to Anthropic through Claude Code, or to OpenAI through Codex
     And a question about all meetings sends what Ask about all meetings says, and nothing more
 
@@ -36,19 +36,23 @@ Feature: After the call
     Then the writer is stopped, the note says why, and offers to write it again
     And the note itself is kept
 
+  Scenario: Something to read
+    Then a writer reads a note only when at least 20 words were said in it, or typed under My thoughts
+    And that one rule holds for the summary written when a meeting ends, Write the summary, Write it again, and every question
+    And under it no writer is called: no summary starts by itself, and no step, shimmer or message shows
+    And Write the summary and Write it again stand there grey, and a press does nothing, until enough was said
+    And a note that has a summary already keeps it
+
   Scenario: Ask about the meeting
     Given a writer was chosen
     When the person asks a question below the note
     Then the answer comes from that meeting
 
-  Scenario: The suggestion in the ask bar
-    Then the bar offers one suggestion in a few whole words, never cut off: the hint gives way
-    And while the meeting records it offers "What did I miss?"
-    And a meeting with other people in it, invited or heard, offers "Follow-up email", which asks for a follow-up email
-    And a note where only the person speaks offers "Sum up my points"
-    And Notetaker offers "What did I promise?" about all meetings
-    And under the pointer the bar lifts a little and the suggestion lights; clicked into, it shows a ring
-    And typing swaps the suggestion for the send button
+  Scenario: The ask bar
+    Then the bar is a field and one round arrow that sends what is typed
+    And the arrow is grey, and Return sends nothing, until something other than spaces is typed and there is something to read
+    And a grey arrow is turned off: VoiceOver says it is dimmed, and it does not light under the pointer
+    And under the pointer the bar lifts a little; clicked into, it shows a ring
     And with Reduce Motion the bar changes at once
 
   Scenario: Copy and search

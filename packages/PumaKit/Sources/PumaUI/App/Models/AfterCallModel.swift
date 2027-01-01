@@ -44,7 +44,11 @@ import PumaCore
         }
     }
 
-    public func summarize(_ id: UUID) { begin(id, .summary) { [self] in await writeSummary(id) } }
+    /// Under the fewest words to read nothing starts: no step, and no writer is called.
+    public func summarize(_ id: UUID) {
+        guard notes.note(id)?.hasSomethingToRead == true else { return }
+        begin(id, .summary) { [self] in await writeSummary(id) }
+    }
 
     func cancel(_ id: UUID) {
         jobs[id]?.cancel()
@@ -82,7 +86,7 @@ import PumaCore
     }
 
     private func writeSummary(_ id: UUID) async {
-        guard !Task.isCancelled, let writer = preferences.writer, let note = notes.note(id), !note.text.isEmpty else { return }
+        guard !Task.isCancelled, let writer = preferences.writer, let note = notes.note(id), note.hasSomethingToRead else { return }
         work[id] = Work(step: .summary)
         limits[id]?.cancel()
         limits[id] = later(patience) { [weak self] in self?.tookTooLong(id, writer) }
