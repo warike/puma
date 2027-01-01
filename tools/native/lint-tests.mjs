@@ -29,22 +29,42 @@ const SLEEP = /\b(?:Task\.sleep|Thread\.sleep|usleep)\s*\(/;
 const MODIFIER = String.raw`(?:private|fileprivate|public|internal|static|final|nonisolated(?:\(unsafe\))?|mutating|override)\s+`;
 const DECLARATION = new RegExp(String.raw`^(\s*)(?:${MODIFIER})*(?:func|var|let|enum|struct|class|actor|extension)\s+(\w+)`);
 
-/** A line of Swift with the words of its strings left out, but not the code interpolated in them: of `"at \(a.b())"` it keeps `a.b()`. */
-export function codeOf(line) {
-  let out = '', inString = false, depth = 0;
-  for (let at = 0; at < line.length; at += 1) {
-    const char = line[at];
-    if (inString && depth === 0) {
-      if (char === '\\' && line[at + 1] === '(') { depth = 1; at += 1; }
-      else if (char === '\\') at += 1;
-      else if (char === '"') { inString = false; out += char; }
-      continue;
+// Swift with its comments and the words of its strings turned to spaces, in one pass, so each is read as Swift reads it:
+// a `//` inside a block comment or a string, nested block comments, raw `#"…"#` and `"""` strings. Line breaks stay, so a
+// match keeps its line, and the code interpolated in a string stays: of `"at \(a.b())"` it keeps `a.b()`.
+export function codeOf(source) {
+  const stack = [];
+  const blank = (text) => text.replace(/[^\n]/g, ' ');
+  let out = '';
+  for (let at = 0; at < source.length;) {
+    const mode = stack[stack.length - 1];
+    if (mode?.kind === 'line') {
+      if (source[at] === '\n') stack.pop();
+      out += blank(source[at]); at += 1; continue;
     }
-    if (!inString && char === '/' && line[at + 1] === '/') break;
-    if (char === '"' && depth === 0) inString = true;
-    else if (inString && char === '(') depth += 1;
-    else if (inString && char === ')') depth -= 1;
-    out += char;
+    if (mode?.kind === 'block') {
+      if (source.startsWith('/*', at)) { mode.depth += 1; out += '  '; at += 2; continue; }
+      if (source.startsWith('*/', at)) { mode.depth -= 1; if (!mode.depth) stack.pop(); out += '  '; at += 2; continue; }
+      out += blank(source[at]); at += 1; continue;
+    }
+    if (mode?.kind === 'string') {
+      const close = (mode.multi ? '"""' : '"') + mode.hashes, escape = `\\${mode.hashes}`;
+      if (source.startsWith(close, at)) { stack.pop(); out += blank(close); at += close.length; continue; }
+      if (source.startsWith(`${escape}(`, at)) { stack.push({ kind: 'code', depth: 1 }); out += blank(`${escape}(`); at += escape.length + 1; continue; }
+      if (source.startsWith(escape, at)) { out += blank(source.slice(at, at + escape.length + 1)); at += escape.length + 1; continue; }
+      if (source[at] === '\n' && !mode.multi) stack.pop();
+      out += blank(source[at]); at += 1; continue;
+    }
+    if (source.startsWith('//', at)) { stack.push({ kind: 'line' }); continue; }
+    if (source.startsWith('/*', at)) { stack.push({ kind: 'block', depth: 1 }); out += '  '; at += 2; continue; }
+    const opening = /^(#*)("""|")/.exec(source.slice(at, at + 12));
+    if (opening) { stack.push({ kind: 'string', hashes: opening[1], multi: opening[2] === '"""' }); out += blank(opening[0]); at += opening[0].length; continue; }
+    if (mode?.kind === 'code' && source[at] === '(') mode.depth += 1;
+    if (mode?.kind === 'code' && source[at] === ')') {
+      mode.depth -= 1;
+      if (!mode.depth) { stack.pop(); out += ' '; at += 1; continue; }
+    }
+    out += source[at]; at += 1;
   }
   return out;
 }
@@ -113,10 +133,11 @@ export function microphoneUse(files) {
   const everywhere = new RegExp(MICROPHONE.source, 'g');
   return files.flatMap(({ path, source }) => {
     // The whole file at once, without comments and strings: a call split over lines is still one call.
-    const lines = source.split('\n').map((text) => (text.trim().startsWith('//') || KIND_ONLY.test(text) ? '' : codeOf(text)));
+    const raw = source.split('\n');
+    const lines = codeOf(source).split('\n').map((text, index) => (KIND_ONLY.test(raw[index]) ? '' : text));
     const starts = lines.reduce((all, text, index) => [...all, index ? all[index - 1] + lines[index - 1].length + 1 : 0], []);
     const found = new Map();
-    const code = lines.join('\n').replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' '));
+    const code = lines.join('\n');
     for (const match of code.matchAll(everywhere)) {
       const line = starts.findLastIndex((start) => start <= match.index) + 1;
       if (!found.has(line)) found.set(line, match[0].replace(/\s+/g, ' '));

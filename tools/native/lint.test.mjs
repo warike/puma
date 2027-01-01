@@ -285,6 +285,11 @@ test('a test never opens the real microphone nor asks for it', () => {
   assert.deepEqual(mic('let room = sound.source( // the room\n            for: .room, microphone: nil)'), ['test-no-mic:4'], 'a comment at the end of a line hides nothing');
   assert.deepEqual(mic('let room = sound.source(/* the room */ for: .room, microphone: nil)'), ['test-no-mic:4'], 'a comment inside a call hides nothing');
   assert.deepEqual(mic('let note = "/* .inputNode */" // .inputNode'), [], 'a comment or a string that names the input opens nothing');
+  assert.deepEqual(mic('/* See https://example.com/audio */\n        _ = engine.inputNode\n        /* later */'), ['test-no-mic:5'], 'a web address in a comment ends nothing');
+  assert.deepEqual(mic('/* a // b */ _ = engine.inputNode'), ['test-no-mic:4'], 'a // inside a block comment ends nothing');
+  assert.deepEqual(mic('/* a /* nested */ still a comment */ _ = engine.inputNode'), ['test-no-mic:4'], 'comments nest as in Swift');
+  assert.deepEqual(mic('let s = #"a " .inputNode "#\n        let t = \"\"\"\n        .inputNode\n        \"\"\"'), [], 'raw and multi-line strings are words');
+  assert.deepEqual(mic('let s = "at \\(engine.inputNode)"'), ['test-no-mic:4'], 'code interpolated in a string is code');
   assert.deepEqual(mic('#expect(bench.access.askedForMicrophone == 1)'), [], 'counting a double\'s questions asks nothing');
 });
 
