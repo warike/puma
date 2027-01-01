@@ -3,7 +3,7 @@ import PumaCore
 
 /// Writes down a meeting: starts, keeps the note up to date, stops, and goes on with it when asked.
 @MainActor public final class NotetakerModel {
-    /// An hour of sound is 230 MB, so it is not kept for long.
+    /// How long Resume goes on with the last meeting's words and voices; its sound was never kept.
     private static let timeToResume = Duration.seconds(600)
     private static let secondsUntilDeaf = 8
 
@@ -17,6 +17,8 @@ import PumaCore
     private var resumesNext = false
     private var isQuitting = false
     private var deafSeconds = 0
+    /// The live turns, made again from the last settled place only.
+    private var live = LiveTurns()
     private var ticks = 0
     private var loops: [Task<Void, Never>] = []
 
@@ -74,6 +76,7 @@ import PumaCore
         forgetting?.cancel()
         deafSeconds = 0
         ticks = 0
+        live = LiveTurns()
         meeting.live = before
         notes.begin(note)
         meeting.show(note.id, tab: .transcript)
@@ -91,7 +94,7 @@ import PumaCore
     private func refresh() {
         guard let id = notes.draft?.id else { return }
         notes.edit(id) { $0.seconds = secondsBefore + recorder.elapsed }
-        let live = recorder.live, turns = Transcript.join(before, Transcript.turns(room: live[.room] ?? [], call: live[.call] ?? []))
+        let heard = recorder.live, turns = Transcript.join(before, live.turns(room: heard[.room] ?? [], call: heard[.call] ?? []))
         if turns != meeting.live { meeting.live = turns }
     }
 

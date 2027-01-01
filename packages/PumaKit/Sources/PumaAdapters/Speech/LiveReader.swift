@@ -13,7 +13,7 @@ final class LiveReader: SpeechReader, @unchecked Sendable {
 
     private var code: String
     private var session: SpeechSession?
-    private var sound: [Int16] = []
+    private var sound = SoundTape()
     private var clock: Sound.Clock
     private var committed: [Word] = []
     private var partial: [Word] = []
@@ -71,7 +71,7 @@ final class LiveReader: SpeechReader, @unchecked Sendable {
 
     private func read(_ chunk: [Float]) {
         let samples = Sound.samples(chunk)
-        sound += samples
+        sound.append(samples)
         ear?.hear(samples)
         if chunk.contains(where: { abs($0) > 0.02 }) { sounded += chunk.count }
         // After a change, the new session hears it from where the language began.
@@ -116,6 +116,8 @@ final class LiveReader: SpeechReader, @unchecked Sendable {
     /// Back from here, pause by pause, for as long as it was already this language.
     private func start(of heard: String, _ library: SpeechLibrary) -> Int {
         let rate = Sound.rate
+        // No further back than the sound that is kept.
+        let begin = max(begin, sound.start)
         var from = sound.count - begin < 4 * rate ? begin : quietest(max(begin, sound.count - 7 * rate)..<sound.count - 2 * rate)
         while from > begin {
             let pause = from - begin < 2 * rate ? begin : quietest(max(begin, from - 5 * rate)..<from - rate)
@@ -135,7 +137,7 @@ final class LiveReader: SpeechReader, @unchecked Sendable {
     }
 
     private func placed(_ words: [Word]) -> [Word] { words.map { $0.later(by: Sound.seconds(begin)) } }
-    private func floats(_ range: Range<Int>) -> [Float] { Sound.floats(sound[range]) }
+    private func floats(_ range: Range<Int>) -> [Float] { Sound.floats(sound[sound.kept(range)]) }
 
     /// The middle of the quietest 0.3 s in `range`: a place to cut between words.
     private func quietest(_ range: Range<Int>) -> Int {
@@ -148,11 +150,12 @@ final class LiveReader: SpeechReader, @unchecked Sendable {
     // MARK: When it ends
 
     private func reread() -> Heard {
-        guard let library = engine.library else { return Heard(words: [], sound: sound, language: code) }
+        guard let library = engine.library else { return Heard(words: [], seconds: Sound.seconds(sound.count), language: code) }
         let (plan, other) = plan(library)
         spoken = plan.spoken
         let words = accurate.finish(sound, plan: plan, using: library)
-        return Heard(words: words, sound: sound, language: LanguageChange.longest(of: spoken, in: sound.count) ?? code, otherLanguage: other)
+        return Heard(words: words, seconds: Sound.seconds(sound.count), language: LanguageChange.longest(of: spoken, in: sound.count) ?? code,
+                     otherLanguage: other)
     }
 
     /// How the accurate pass reads it, and a language outside the chosen it clearly is. In one language as far as it

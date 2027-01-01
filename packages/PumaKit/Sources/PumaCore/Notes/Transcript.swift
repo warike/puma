@@ -20,11 +20,19 @@ public struct Turn: Codable, Hashable, Sendable {
 
 /// Puts the microphone and the call into one conversation, in the order things were said.
 public enum Transcript {
-    private struct Sentence {
+    struct Sentence {
         let side: Side
         var words: [Word]
         let start: Double
         var end: Double
+        /// Where its side's words go on after it.
+        var next = 0
+        /// Of the microphone: the call, heard back through the loudspeaker.
+        var isEcho = false
+        /// It ends in a full stop, a question or an exclamation, so no word after it joins it.
+        var isClosed: Bool { words.last.map(Self.closes) ?? false }
+
+        static func closes(_ word: Word) -> Bool { word.text.last.map { ".?!".contains($0) } == true && !word.text.hasSuffix("...") }
         /// The one who says most of it.
         var speaker: String? {
             words.compactMap(\.speaker).reduce(into: [:]) { $0[$1, default: 0] += 1 }.max { $0.value < $1.value }?.key
@@ -41,9 +49,26 @@ public enum Transcript {
     public static func ownWords(room: [Word], call: [Word]) -> [Word] { own(room, call).flatMap(\.words) }
 
     public static func turns(room: [Word], call: [Word]) -> [Turn] {
-        let theirs = sentences(call, .call)
+        turns(of: ordered(room[...], call[...], echoes: call), theirs: hasTheirs(call))
+    }
+
+    /// There is someone on the other side: then the microphone is You.
+    static func hasTheirs(_ call: [Word]) -> Bool { call.contains { !$0.isBreak } }
+
+    /// The sentences of both sides in the order they were said, the ones the microphone heard back from the call
+    /// marked. `echoes`: all the call's words, of which `call` may be the last.
+    static func ordered(_ room: ArraySlice<Word>, _ call: ArraySlice<Word>, echoes: [Word]) -> [Sentence] {
+        let own = sentences(room, .room).map { sentence in
+            var marked = sentence
+            marked.isEcho = !echoes.isEmpty && isEcho(sentence, of: echoes)
+            return marked
+        }
+        return (own + sentences(call, .call)).sorted { $0.start < $1.start || $0.start == $1.start && $0.side == .room && $1.side == .call }
+    }
+
+    static func turns(of ordered: some Sequence<Sentence>, theirs: Bool) -> [Turn] {
         var lines: [Sentence] = []
-        for sentence in (own(room, call) + theirs).sorted(by: { $0.start < $1.start }) {
+        for sentence in ordered where !sentence.isEcho {
             if let last = lines.last, sentence.continues(last) {
                 lines[lines.count - 1].words += sentence.words
                 lines[lines.count - 1].end = sentence.end
@@ -52,7 +77,7 @@ public enum Transcript {
             }
         }
         return lines.reduce(into: []) { out, line in
-            let who = line.speaker ?? (theirs.isEmpty ? "" : line.side.rawValue)
+            let who = line.speaker ?? (theirs ? line.side.rawValue : "")
             if out.last?.who != who { out.append(Turn(who: who, sentences: [])) }
             let text = Word.join(line.words), sure = Word.join(line.words.prefix { !$0.isUnsure })
             out[out.count - 1].sentences.append(text)
@@ -83,29 +108,30 @@ public enum Transcript {
     }
 
     private static func own(_ room: [Word], _ call: [Word]) -> [Sentence] {
-        sentences(room, .room).filter { call.isEmpty || !isEcho($0, of: call) }
+        sentences(room[...], .room).filter { call.isEmpty || !isEcho($0, of: call) }
     }
 
     /// Cuts where a sentence ends. A pause to think is not an end; a long silence is.
-    private static func sentences(_ words: [Word], _ side: Side) -> [Sentence] {
-        var out: [Sentence] = [], open: [Word] = []
+    private static func sentences(_ words: ArraySlice<Word>, _ side: Side) -> [Sentence] {
+        var out: [Sentence] = [], open: [Word] = [], next = words.startIndex
         func close() {
             if let first = open.first, let last = open.last {
-                out.append(Sentence(side: side, words: open, start: first.start, end: last.end))
+                out.append(Sentence(side: side, words: open, start: first.start, end: last.end, next: next))
             }
             open = []
         }
-        for word in words where !word.isBreak {
+        for (index, word) in zip(words.indices, words) where !word.isBreak {
             if let last = open.last, word.start - last.end > 4 { close() }
             open.append(word)
-            if let end = word.text.last, ".?!".contains(end), !word.text.hasSuffix("...") { close() }
+            next = index + 1
+            if Sentence.closes(word) { close() }
         }
         close()
         return out
     }
 
     /// Without headphones the microphone hears the call from the speakers: the same words at the same time.
-    private static func isEcho(_ sentence: Sentence, of call: [Word]) -> Bool {
+    static func isEcho(_ sentence: Sentence, of call: [Word]) -> Bool {
         // Words come in order of time, so jump to the ones near this sentence.
         var low = 0, high = call.count
         while low < high {

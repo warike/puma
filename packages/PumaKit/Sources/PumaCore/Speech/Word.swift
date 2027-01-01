@@ -49,19 +49,17 @@ public struct Word: Sendable, Equatable {
     }
 }
 
-/// A finished recording, read as well as it can be.
+/// A finished recording, read as well as it can be. Its sound is not kept.
 public struct Heard: Sendable {
     public let words: [Word]
-    public let sound: [Int16]
+    public let seconds: Double
     public let language: String
     /// It sounded like this language, which is not one of the chosen.
     public let otherLanguage: String?
 
-    public var seconds: Double { Sound.seconds(sound.count) }
-
-    public init(words: [Word], sound: [Int16], language: String, otherLanguage: String? = nil) {
+    public init(words: [Word], seconds: Double, language: String, otherLanguage: String? = nil) {
         self.words = words
-        self.sound = sound
+        self.seconds = seconds
         self.language = language
         self.otherLanguage = otherLanguage
     }
