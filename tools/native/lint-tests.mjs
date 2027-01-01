@@ -101,16 +101,16 @@ const MICROPHONE = new RegExp([
   String.raw`\.inputNode\b`, String.raw`\brequestRecordPermission\b`, String.raw`\brequestAccess\s*\(\s*for:\s*\.audio\b`,
   String.raw`\bAVCaptureDevice\.requestAccess\b`, String.raw`\.playAndRecord\b`, String.raw`\bsetCategory\s*\(\s*\.record\b`,
   String.raw`\bAVAudioRecorder\b`, String.raw`\bAVCaptureDeviceInput\b`, String.raw`\bMicrophone\s*\(`,
-  String.raw`\.source\s*\(\s*for:\s*\.room\b.*\.start\s*\(`,
-  // The app's own ways of asking, and a room source kept to start on a later line.
-  String.raw`\baskForMicrophone\s*\(`, String.raw`\baskEarly\s*\(`,
-  String.raw`\b(let|var)\s+\w+\s*(:[^=]+)?=.*\.source\s*\(\s*for:\s*\.room\b`,
+  // The app's own ways of asking, and any source of the room: however it is kept, it can be started later.
+  String.raw`\baskForMicrophone\s*\(`, String.raw`\baskEarly\s*\(`, String.raw`\.source\s*\(\s*for:\s*\.room\b`,
 ].join('|'));
+/** The one way a test may name the room's source: asking what kind it is, which builds it and never starts it. */
+const KIND_ONLY = /^\s*#expect\(\s*[\w.()]*\.source\s*\(\s*for:\s*\.room\b[^)]*\)\s+is\s+\w+\s*\)\s*$/;
 
 /** Tests that open the real microphone or ask for it. No list and no waiver: a test feeds sound or a list of devices. */
 export function microphoneUse(files) {
   return files.flatMap(({ path, source }) => source.split('\n').flatMap((text, index) => {
-    const code = text.trim().startsWith('//') ? '' : codeOf(text);
+    const code = text.trim().startsWith('//') || KIND_ONLY.test(text) ? '' : codeOf(text);
     const found = code.match(MICROPHONE)?.[0];
     return found ? [{ path, line: index + 1, rule: 'test-no-mic', message: `${RULES['test-no-mic']}: ${found}` }] : [];
   }));
