@@ -72,39 +72,42 @@ struct Step<State: Equatable & Sendable, Move: Sendable>: Sendable, CustomTestSt
 }
 
 /// The note on screen and how it is looked at: every move it allows, and every move it refuses.
-@Suite struct MeetingShownTests {
-    typealias Shown = MeetingModel.Shown
+@Suite struct MeetingScreenTests {
+    typealias Screen = MeetingModel.Screen
     static let one = UUID(), two = UUID()
+    static let fresh = MeetingModel.Look()
     /// Looked at already: the hint closed, a search with its third hit.
     static let used = look()
-    static func look(showsHint: Bool = false, search: String? = "pricing", hitIndex: Int = 2) -> Shown.Look {
-        Shown.Look(showsHint: showsHint, search: search, hitIndex: hitIndex)
+    static func look(showsHint: Bool = false, search: String? = "pricing", hitIndex: Int = 2) -> MeetingModel.Look {
+        MeetingModel.Look(showsHint: showsHint, search: search, hitIndex: hitIndex)
     }
+    static func note(_ id: UUID, _ look: MeetingModel.Look = used) -> Screen { Screen(shown: .note(id), look: look) }
+    static func assigning(_ id: UUID, _ look: MeetingModel.Look = used) -> Screen { Screen(shown: .assigning(id), look: look) }
 
-    static let allowed: [Step<Shown, Shown.Move>] = [
-        Step(.nothing, .show(one), .note(one, Shown.Look())),
-        Step(.note(one, used), .show(one), .note(one, used)),
-        Step(.note(one, used), .show(two), .note(two, Shown.Look())),
-        Step(.assigning(one, used), .show(one), .assigning(one, used)),
-        Step(.assigning(one, used), .show(two), .note(two, Shown.Look())),
-        Step(.note(one, used), .assign(true), .assigning(one, used)),
-        Step(.assigning(one, used), .assign(false), .note(one, used)),
-        Step(.note(one, used), .hint(true), .note(one, look(showsHint: true))),
-        Step(.assigning(one, used), .hint(true), .assigning(one, look(showsHint: true))),
-        Step(.note(one, used), .search("price"), .note(one, look(search: "price", hitIndex: 0))),
-        Step(.note(one, used), .search("pricing"), .note(one, used)),
-        Step(.note(one, used), .search(nil), .note(one, look(search: nil, hitIndex: 0))),
-        Step(.assigning(one, used), .search(nil), .assigning(one, look(search: nil, hitIndex: 0))),
-        Step(.note(one, used), .nextHit, .note(one, look(hitIndex: 3))),
-        Step(.assigning(one, used), .nextHit, .assigning(one, look(hitIndex: 3))),
+    static let allowed: [Step<Screen, Screen.Move>] = [
+        Step(Screen(), .show(one), note(one, fresh)),
+        Step(note(one), .show(one), note(one)),
+        Step(note(one), .show(two), note(two, fresh)),
+        Step(assigning(one), .show(one), assigning(one)),
+        Step(assigning(one), .show(two), note(two, fresh)),
+        Step(note(one), .assign(true), assigning(one)),
+        Step(assigning(one), .assign(false), note(one)),
+        Step(note(one), .hint(true), note(one, look(showsHint: true))),
+        Step(assigning(one), .hint(true), assigning(one, look(showsHint: true))),
+        Step(note(one), .search("price"), note(one, look(search: "price", hitIndex: 0))),
+        Step(note(one), .search("pricing"), note(one)),
+        Step(note(one), .search(nil), note(one, look(search: nil, hitIndex: 0))),
+        Step(assigning(one), .search(nil), assigning(one, look(search: nil, hitIndex: 0))),
+        Step(note(one), .nextHit, note(one, look(hitIndex: 3))),
+        Step(assigning(one), .nextHit, assigning(one, look(hitIndex: 3))),
     ]
 
     /// With no note on screen only showing one moves; Assign speakers opens only when closed and closes only when open.
-    static let refused: [Step<Shown, Shown.Move>] = [Shown.Move.hint(false), .assign(true), .assign(false), .search("pricing"), .nextHit].map { Step(.nothing, $0, nil) }
-        + [Step(.assigning(one, used), .assign(true), nil), Step(.note(one, used), .assign(false), nil)]
+    static let refused: [Step<Screen, Screen.Move>] = [Screen.Move.hint(false), .assign(true), .assign(false), .search("pricing"), .nextHit].map { Step(Screen(), $0, nil) }
+        + [Step(assigning(one), .assign(true), nil), Step(note(one), .assign(false), nil)]
 
-    @Test(arguments: allowed) func anAllowedMoveLands(_ step: Step<Shown, Shown.Move>) { #expect(step.from.after(step.move) == step.to) }
-    @Test(arguments: refused) func aRefusedMoveChangesNothing(_ step: Step<Shown, Shown.Move>) { #expect(step.from.after(step.move) == nil) }
+    @Test(arguments: allowed) func anAllowedMoveLands(_ step: Step<Screen, Screen.Move>) { #expect(step.from.after(step.move) == step.to) }
+    @Test(arguments: refused) func aRefusedMoveChangesNothing(_ step: Step<Screen, Screen.Move>) { #expect(step.from.after(step.move) == nil) }
 }
 
 /// Who writes summaries: every choice lands, none goes back to not chosen, and what earlier versions kept reads the same.
