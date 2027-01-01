@@ -38,3 +38,8 @@ Feature: The notch
 
   Scenario: A Mac without a notch
     Then the island hangs from the top edge of the screen in the same shape
+
+  Scenario: What is said
+    Given the notetaker runs and its note is not open
+    When the pointer goes onto the island
+    Then what is said hangs under the camera, once something is

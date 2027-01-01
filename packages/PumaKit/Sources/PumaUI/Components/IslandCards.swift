@@ -113,22 +113,13 @@ public struct MicrophoneCard: View {
     }
 }
 
-/// What is being said, light on the black: "Listening…" until the first words.
+/// What is being said, light on the black. The island shows it only once there are words.
 public struct IslandTalkPane<Talk: View>: View {
-    private let isListening: Bool
-    private let talk: () -> Talk
+    private let talk: Talk
 
-    /// `talk` is made only once there are words.
-    public init(isListening: Bool, @ViewBuilder talk: @escaping () -> Talk) {
-        self.isListening = isListening
-        self.talk = talk
-    }
+    public init(@ViewBuilder talk: () -> Talk) { self.talk = talk() }
 
     public var body: some View {
-        Group {
-            if isListening { Text("Listening…").textStyle(.live, .islandSoft).frame(maxHeight: .infinity) }
-            else { talk().padding(.leading, Space.l) }
-        }
-        .environment(\.colorScheme, .dark)
+        talk.padding(.leading, Space.l).environment(\.colorScheme, .dark)
     }
 }
