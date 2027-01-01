@@ -109,6 +109,16 @@ A screen is a file in `PumaUI/Features`. It puts components together and calls m
 | `stream-buffer` | An `AsyncStream` says how much it buffers |
 | `unchecked-sendable-doc` | `@unchecked Sendable` names the queue or lock that guards it |
 
+## No implicit state machines
+
+A flow is one enum, with its data in its cases and one place that moves it. Bools and optionals that can say two things at once are not: `isBusy` with `trouble: String?`, or `hasChosenWriter` with `writer: Writer?`. No state is guessed from a timer or from which view shows.
+
+| Rule | What it asks |
+| --- | --- |
+| `state-bools` | In each type in `PumaUI/App/Models`, and each `@Observable` class in `PumaUI`: no two stored `var`s of type `Bool`, written or inferred from `true`, `false` or `Bool(…)`; and no stored `Bool` that a function sets together with a stored optional. A computed `Bool`, a `let` and a `static` are let through, as is an optional `Task`, the handle that cancels work. So is a setting of `Preferences`, the one owner of the person's choices, at the top of `App/Models/Preferences.swift`: a stored value whose `didSet` is one call and nothing else, handing the value to `store.set` on its `UserDefaults`, or to a function of `Preferences` whose one statement hands one of its parameters to `store.set`, the value standing in that parameter's place. A setting is the person's own choice, read back at the next start, and describes no step of a flow. A flow kept in the store, in any other model, is still a flow |
+
+The machines older than the rule are named in `DEBT` in `tools/native/lint-state.mjs`, each by its model and its fields, with why, to be made one enum in their own PR. A machine that changes is found again, and an entry that matches nothing any more is found too, so the list only shrinks. New code gets no entry, and no waiver in the code covers this rule.
+
 ## Tests
 
 A slow Mac must not turn a test red, nor a fast one hide a fault.
