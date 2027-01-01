@@ -91,6 +91,7 @@ final class ToolRun: @unchecked Sendable {
     private let process = Process()
     private let input = Pipe(), output = Pipe()
     private let ending = Ending()
+    private let writer = DispatchQueue(label: "Puma.ToolRun.write")
 
     /// `errorsToo`: what it writes to standard error comes with its lines.
     init(_ path: String, _ arguments: [String], environment: [String: String], errorsToo: Bool = false) {
@@ -148,10 +149,12 @@ final class ToolRun: @unchecked Sendable {
         }
     }
 
-    /// Writes beside the reading, so a long text cannot block it. `end`: nothing more comes.
+    /// Writes beside the reading, so a long text cannot block it. `end`: nothing more comes. On a queue of its own, which
+    /// gets a thread even when every one of the shared pool is taken (AppKit parks them all while it animates), so what the
+    /// command line is given never waits for the pool; and one after another, in the order they were asked.
     func write(_ text: String, end: Bool) {
         let data = Data(text.utf8), writing = input.fileHandleForWriting
-        DispatchQueue.global().async {
+        writer.async {
             try? writing.write(contentsOf: data)
             if end { try? writing.close() }
         }
@@ -167,7 +170,8 @@ final class ToolRun: @unchecked Sendable {
         let run = ToolRun(path, arguments, environment: environment, errorsToo: true)
         guard (try? run.start()) != nil else { return (-1, "") }
         run.write("", end: true)
-        DispatchQueue.global().asyncAfter(deadline: .now() + patience) { run.stop() }
+        // Like the writing, on a queue of its own: patience that waits for a free thread of the shared pool has no end.
+        DispatchQueue(label: "Puma.ToolRun.patience").asyncAfter(deadline: .now() + patience) { run.stop() }
         return await withTaskCancellationHandler {
             var text = ""
             do { for try await line in run.lines { text += line + "\n" } } catch { return (-1, text) }

@@ -234,6 +234,61 @@ struct FakeTools {
         } catch { #expect(error.localizedDescription.contains("Claude Code is not on this Mac")) }
     }
 }
+
+/// Every thread the shared pool of the Mac gives (`kern.wq_max_constrained_threads`), each held until `release`.
+final class FullPool: @unchecked Sendable {
+    private let taken = DispatchSemaphore(value: 0), lock = NSLock()
+    /// As many as this Mac allows; none when it cannot say, and then the pool is never full.
+    private let threads: Int = {
+        var limit: Int32 = 0, size = MemoryLayout<Int32>.size
+        return sysctlbyname("kern.wq_max_constrained_threads", &limit, &size, nil, 0) == 0 ? Int(limit) : 0
+    }()
+    private var started = 0
+
+    init() {
+        for _ in 0..<threads {
+            DispatchQueue.global().async { [self] in
+                lock.withLock { started += 1 }
+                taken.wait()
+            }
+        }
+    }
+
+    /// Each block holds its thread. False: they did not in 30 s, a limit only to fail by.
+    func isFull() async -> Bool { await settle { lock.withLock { threads > 0 && started == threads } } }
+
+    func release() { for _ in 0..<threads { taken.signal() } }
+}
+
+/// One at a time: two full pools would share its threads, and neither would fill.
+@MainActor @Suite(.serialized) struct SharedPoolTests {
+    /// Every thread of the shared pool is taken, as while AppKit animates: the summary still gets its words and comes back.
+    @Test func aSummaryComesBackWhileTheSharedPoolIsFull() async throws {
+        final class Written { var text: String? }
+        let fake = try FakeTools(signedIn: ["claude"]), pool = FullPool(), written = Written()
+        defer {
+            pool.release()
+            fake.remove()
+        }
+        #expect(await pool.isFull(), "the shared pool did not fill: kern.wq_max_constrained_threads")
+        let writing = Task { written.text = try await MacWriting(tools: fake.tools).write(.summary(of: Material.Parts(said: "Hi.")), with: .claude) { _ in } }
+        defer { writing.cancel() }
+        #expect(await settle(within: .seconds(10)) { written.text != nil }, "the summary waited for a free thread of the shared pool")
+        #expect(written.text.map { WrittenSummary($0).title } == "Harbour plan")
+    }
+
+    /// A look that does not end is stopped when its patience runs out, even when the shared pool is full.
+    @Test func patienceRunsOutWhileTheSharedPoolIsFull() async {
+        final class Ended { var status: Int32? }
+        let pool = FullPool(), ended = Ended()
+        defer { pool.release() }
+        #expect(await pool.isFull(), "the shared pool did not fill: kern.wq_max_constrained_threads")
+        let looking = Task { ended.status = await ToolRun.output("/bin/sleep", ["600"], [:], patience: 0.1).status }
+        defer { looking.cancel() }
+        #expect(await settle(within: .seconds(10)) { ended.status != nil }, "patience waited for a free thread of the shared pool")
+        #expect(ended.status == -1)
+    }
+}
 #endif
 
 @Suite struct AppleWriterTests {

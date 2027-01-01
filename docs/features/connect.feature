@@ -36,6 +36,7 @@ Feature: Connect Claude or ChatGPT
     Then that one writes the next summary by itself
     And a note that waited for a choice gets its summary at once
     And a question goes to the same writer
+    And a summary, an answer or a look at the sign-in never waits for the Mac to have a thread free: it is given its words and stopped on time even while the app is busy
 
   Scenario: Disconnect, Off, or not chosen
     When the person disconnects, chooses Off, or chooses another writer
