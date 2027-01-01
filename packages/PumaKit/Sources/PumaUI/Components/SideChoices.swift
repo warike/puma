@@ -21,7 +21,6 @@ public struct SideChoice: Identifiable {
 public struct SideChoices: View {
     private let isOpen: Bool
     private let choices: [SideChoice]
-    @Environment(\.showsAllTips) private var showsAll
     @Environment(\.accessibilityReduceMotion) private var isStill
     @State private var pointed: Int?
 
@@ -41,11 +40,28 @@ public struct SideChoices: View {
             }
             // The gaps too, so that the name does not blink on its way to the next button.
             .contentShape(.rect).onHover { if !$0 { pointed = nil } }
-            .background(alignment: .topLeading) { if isOpen { ZStack(alignment: .topLeading) { names } } }
+            .background(alignment: .topLeading) { if isOpen { SideChoiceNames(choices: choices, pointed: pointed) } }
             if !isOpen { SideMark().arrives(.swell) }
         }
         .animation(Motion.slide(isStill: isStill), value: pointed)
         .onChange(of: isOpen) { if !isOpen { pointed = nil } }
+    }
+
+    /// From the top of the first button to the middle of this one.
+    static func middle(of place: Int, heights: [CGFloat]) -> CGFloat {
+        heights.prefix(place).reduce(0, +) + CGFloat(place) * Metrics.Side.gap + heights[place] / 2
+    }
+}
+
+/// The name beside the button under the pointer, or every name for a picture of them all.
+struct SideChoiceNames: View {
+    let choices: [SideChoice]
+    let pointed: Int?
+    @Environment(\.showsAllTips) private var showsAll
+    @Environment(\.accessibilityReduceMotion) private var isStill
+
+    var body: some View {
+        ZStack(alignment: .topLeading) { names }.animation(Motion.slide(isStill: isStill), value: pointed)
     }
 
     @ViewBuilder private var names: some View {
@@ -55,11 +71,7 @@ public struct SideChoices: View {
 
     /// Centred on the middle of its button.
     private func name(_ choice: SideChoice, at place: Int) -> some View {
-        SideName(choice.name).frame(height: 0).offset(y: Self.middle(of: place, heights: choices.map(\.height)))
-    }
-
-    /// From the top of the first button to the middle of this one.
-    static func middle(of place: Int, heights: [CGFloat]) -> CGFloat {
-        heights.prefix(place).reduce(0, +) + CGFloat(place) * Metrics.Side.gap + heights[place] / 2
+        SideName(choice.name).frame(height: 0).offset(y: SideChoices.middle(of: place, heights: choices.map(\.height)))
     }
 }
+
