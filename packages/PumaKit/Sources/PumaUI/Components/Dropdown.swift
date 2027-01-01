@@ -70,7 +70,9 @@ public struct Dropdown<Value: Hashable>: View {
         let values = choices.map(\.id), pick = pick
         let lines = choices.enumerated().map { OpenDropdown.Line(id: $0.offset, name: $0.element.name, isChosen: isChosen($0.element.id)) }
         return OpenDropdown(name: name, frame: frame, lines: lines, isMany: isMany) { place in
-            if values.indices.contains(place) { pick(values[place]) }
+            guard values.indices.contains(place) else { return false }
+            pick(values[place])
+            return true
         }
     }
 }
@@ -96,7 +98,8 @@ struct OpenDropdown {
     let lines: [Line]
     /// Stays open after a pick: a tick more, or one less.
     let isMany: Bool
-    let pick: @MainActor (Int) -> Void
+    /// Picks the line at a place; false when there is none there any more.
+    let pick: @MainActor (Int) -> Bool
 }
 
 struct OpenDropdownKey: PreferenceKey {

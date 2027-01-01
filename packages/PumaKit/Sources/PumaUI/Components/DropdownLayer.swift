@@ -59,6 +59,8 @@ private struct DropdownList: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .onChange(of: lit) { if let lit { proxy.scrollTo(lit) } }
+            // A line that comes or goes, like a microphone, moves the others: the arrows start again.
+            .onChange(of: open.lines.map(\.name)) { lit = nil }
         }
         .frame(height: height)
         .surface(.list, radius: Metrics.fieldRadius)
@@ -96,8 +98,7 @@ private struct DropdownList: View {
     }
 
     private func choose(_ place: Int?) -> KeyPress.Result {
-        guard let place else { return .ignored }
-        open.pick(place)
+        guard let place, open.pick(place) else { return .ignored }
         if !open.isMany { close() }
         return .handled
     }
