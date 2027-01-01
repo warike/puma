@@ -122,8 +122,8 @@ const MICROPHONE = new RegExp([
   String.raw`\.inputNode\b`, String.raw`\brequestRecordPermission\b`, String.raw`\brequestAccess\s*\(\s*for:\s*\.audio\b`,
   String.raw`\bAVCaptureDevice\.requestAccess\b`, String.raw`\.playAndRecord\b`, String.raw`\bsetCategory\s*\(\s*\.record\b`,
   String.raw`\bAVAudioRecorder\b`, String.raw`\bAVCaptureDeviceInput\b`, String.raw`(?<!\bis\s+|\bas[?!]?\s+)\bMicrophone\b`,
-  // The app's own ways of asking, and any source of the room: however it is kept, it can be started later.
-  String.raw`\baskForMicrophone\s*\(`, String.raw`\baskEarly\s*\(`, String.raw`\.source\s*\(\s*for:\s*\.room\b`,
+  // The app's own ways of asking, named or kept, and any source but the call's: only what is known safe is let through.
+  String.raw`\baskForMicrophone\b`, String.raw`\baskEarly\b`, String.raw`\.source\b(?!\s*\(\s*for:\s*\.call\b)`,
 ].join('|'));
 /** The one way a test may name the room's source: asking what kind it is, which builds it and never starts it. */
 const KIND_ONLY = /^\s*#expect\(\s*[\w.()]*\.source\s*\(\s*for:\s*\.room\b[^)]*\)\s+is\s+\w+\s*\)\s*$/;
