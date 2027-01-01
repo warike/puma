@@ -26,7 +26,8 @@ public actor VoiceSorting: VoiceSorter {
     }
 
     /// The windows each ear heard, one ear after another, joined and clustered as the whole pass clusters them.
-    /// Clustering reads no sound, so none is kept. A part's last windows that run into the next are left out.
+    /// Clustering reads no sound, so none is kept. A part's windows that begin where the next part has begun are left
+    /// out; one that begins before it stays, also when it runs into it.
     public func stretches(heard: [HeardVoices]) async throws -> [VoiceStretch] {
         nonisolated(unsafe) let manager = try await loaded()
         var features: [DiarizationFeatures] = [], starts: [TimeInterval] = []
