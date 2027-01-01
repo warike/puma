@@ -46,6 +46,10 @@ public enum KeyboardFit: Sendable, Equatable {
         }
     }
 
+    /// The round buttons of the bar keep their size from this text size on, as the system's keys do, so they stay in
+    /// the bar and off the keys.
+    static let largestBar = DynamicTypeSize.large
+
     /// Between two rows of keys, and two keys of a row.
     var gap: CGFloat { self == .phoneWide ? Space.s : Space.m }
     var letterFont: Font { self == .pad ? Typeface.letterPad : Typeface.letter }
@@ -80,20 +84,23 @@ public struct LetterKeys: View {
     public var body: some View {
         let third = places(2)
         VStack(spacing: 0) {
-            row { ForEach(places(0)) { letter($0.letter) } }
-            row(inset: 0.5) { ForEach(places(1)) { letter($0.letter) } }
+            // A row shorter than ten keys stands in the middle: the nine letters of the second row, not its ten figures.
+            row(inset: KeyRow.inset(keys: 10)) { ForEach(places(0)) { letter($0.letter) } }
+            row(inset: KeyRow.inset(keys: places(1).count)) { ForEach(places(1)) { letter($0.letter) } }
             row {
-                shift.keyUnits(1.5)
+                shift.keyUnits(Metrics.Keys.shift)
                 // The keys between shift and delete share their room, so a row of five figures lines up with seven letters.
-                ForEach(third) { letter($0.letter).keyUnits(7 / Double(third.count)) }
-                LetterKey(symbol: "delete.left", name: "Delete", isSpecial: true) { act(.delete) }.keyUnits(1.5)
+                ForEach(third) { letter($0.letter).keyUnits(KeyRow.between / Double(third.count)) }
+                LetterKey(symbol: "delete.left", name: "Delete", isSpecial: true) { act(.delete) }.keyUnits(Metrics.Keys.shift)
             }
             row {
                 LetterKey(word: plane.isLetters ? "123" : "ABC", name: plane.isLetters ? "Numbers" : "Letters") { plane = plane.after(.flip) }
-                    .keyUnits(showsGlobe ? 1.25 : 2.5)
-                if showsGlobe { LetterKey(symbol: "globe", name: "Next keyboard", isSpecial: true) { act(.nextKeyboard) }.keyUnits(1.25) }
-                LetterKey(word: "Puma", name: "Space", isSpecial: false) { act(.space) }.keyUnits(5)
-                LetterKey(symbol: "return", name: "Return", isSpecial: true) { act(.newLine) }.keyUnits(2.5)
+                    .keyUnits(showsGlobe ? Metrics.Keys.globe : Metrics.Keys.wideKey)
+                if showsGlobe {
+                    LetterKey(symbol: "globe", name: "Next keyboard", isSpecial: true) { act(.nextKeyboard) }.keyUnits(Metrics.Keys.globe)
+                }
+                LetterKey(word: "Puma", name: "Space", isSpecial: false) { act(.space) }.keyUnits(Metrics.Keys.space)
+                LetterKey(symbol: "return", name: "Return", isSpecial: true) { act(.newLine) }.keyUnits(Metrics.Keys.wideKey)
             }
         }
     }
@@ -146,7 +153,7 @@ public struct LetterKey: View {
         Button(action: act) {
             label.foregroundStyle(Palette.ink).frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(isSpecial ? Palette.Keys.special : Palette.Keys.letter, in: .rect(cornerRadius: Metrics.Keys.letterRadius))
-                .shadow(color: Palette.Keys.edge.opacity(Shadow.key.opacity), radius: Shadow.key.radius, y: Shadow.key.drop)
+                .castShadow(.key, color: Palette.Keys.edge)
                 .padding(.horizontal, fit.gap / 2).padding(.vertical, fit.gap / 2).contentShape(.rect)
         }
         .buttonStyle(.plain).accessibilityLabel(name).accessibilityAddTraits(.isKeyboardKey)
@@ -174,6 +181,11 @@ extension View {
 /// draws itself inside it, so the room between two keys still counts as a press.
 struct KeyRow: Layout {
     var inset: Double = 0
+
+    /// How far in a row of `keys` keys starts, so that it stands in the middle.
+    static func inset(keys: Int) -> Double { max(0, Metrics.Keys.row - Double(keys)) / 2 }
+    /// The room between shift and delete, in keys.
+    static let between = Metrics.Keys.row - 2 * Metrics.Keys.shift
 
     /// Where each key starts and how wide its place is, from the left of a row `width` wide.
     static func places(units: [Double], inset: Double, width: CGFloat) -> [(x: CGFloat, width: CGFloat)] {
