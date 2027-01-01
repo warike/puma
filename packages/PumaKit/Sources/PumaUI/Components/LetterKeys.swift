@@ -156,7 +156,7 @@ public struct LetterKey: View {
         switch face {
         case .letter(let letter): Text(verbatim: letter).font(fit.letterFont)
         case .word(let word): Text(verbatim: word).font(Typeface.keyWord)
-        case .symbol(let symbol): Image(systemName: symbol).font(Typeface.symbol(Metrics.Dot.key.glyph)).edgeIcon(name)
+        case .symbol(let symbol): Image(systemName: symbol).font(Typeface.keyGlyph).edgeIcon(name)
         }
     }
 }
