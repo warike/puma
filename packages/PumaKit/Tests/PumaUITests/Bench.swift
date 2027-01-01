@@ -38,6 +38,8 @@ import PumaMocks
     }
 
     static let headphones = MicrophoneChoice(id: "phones", name: "Studio headphones", link: .bluetooth)
+    /// A name longer than a dropdown is wide.
+    static let longMicrophone = MicrophoneChoice(id: "array", name: "Conference room array microphone with echo cancelling")
     static let microphoneCard = IslandModel.Card.microphone(NewMicrophone(headphones, before: "desk"))
 
     /// The app's own typefaces, which the app finds in its bundle. Without them each text asks a weight of a font that is

@@ -30,6 +30,8 @@ public enum Metrics {
     public static let dot: CGFloat = 9
     public static let quoteLine: CGFloat = 2
     public static let settingControl: CGFloat = 190
+    /// The most an open dropdown's list takes: wider than its dropdown for a long name, and about eight lines tall.
+    public static let dropdownList = CGSize(width: 340, height: 300)
     /// The card of who may write: a name, at most one line under it, and the buttons.
     public static let writerCard: CGFloat = 60
     public static let searchField: CGFloat = 220

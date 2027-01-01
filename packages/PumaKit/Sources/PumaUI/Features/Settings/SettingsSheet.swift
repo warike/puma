@@ -81,16 +81,15 @@ struct SettingsSheet: View {
             }
         }
         SettingRow("Microphone", about: "What dictation and the notetaker listen to") {
-            ChoicePicker("Microphone", selection: $preferences.microphone, choices: [(nil, "Same as macOS")] + app.microphones.map { ($0.id, $0.name) })
+            Dropdown("Microphone", selection: $preferences.microphone, choices: [(nil, "Same as macOS")] + app.microphones.map { ($0.id, $0.name) })
         }
         SettingRow("My languages", about: preferences.languages.map(Language.name(of:)).joined(separator: " · ")) {
-            TickMenu("Change", items: Language.all, title: \.name, isOn: { preferences.languages.contains($0.code) }) { preferences.toggle(language: $0.code) }
-                .settingWidth()
+            Dropdown("Languages", choices: Language.all.map { ($0.code, $0.name) }, isOn: { preferences.languages.contains($0) }) { preferences.toggle(language: $0) }
         }
         SettingRow("Controls", about: preferences.place == .side ? "A pill at the side. Drag it to where you want it" : "In the black around the camera") {
-            ChoicePicker("Controls", selection: $preferences.place, choices: [(.side, "Side of the screen"), (.notch, "Notch")])
+            Dropdown("Controls", selection: $preferences.place, choices: [(.side, "Side of the screen"), (.notch, "Notch")])
         }
-        SettingRow("Theme") { ChoicePicker("Theme", selection: $preferences.theme, choices: Preferences.Theme.allCases.map { ($0, $0.rawValue.capitalized) }) }
+        SettingRow("Theme") { Dropdown("Theme", selection: $preferences.theme, choices: Preferences.Theme.allCases.map { ($0, $0.rawValue.capitalized) }) }
         SettingRow("Live text", about: "Shows the words while you dictate") { SettingSwitch("Live text", isOn: $preferences.liveText) }
         SettingRow("Your name", about: "How you are shown in transcripts", isLast: true) {
             NameField(text: preferences.me) { preferences.me = $0 }.settingWidth()

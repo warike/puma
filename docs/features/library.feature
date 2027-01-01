@@ -55,11 +55,21 @@ Feature: The main window
     And where a writer stands is a sign beside its name, whose words come up under the pointer; words show only when the person has something to do
     And the page says once what of a meeting Claude and ChatGPT get
     And there is always at least one language
-    And every select and field is equally wide, and the name of every page stands on one line
+    And every dropdown and field is equally wide, and the name of every page stands on one line
     And the window opens tall enough that every page of Settings shows whole, with nothing to scroll
     And a page that does not fit makes the window taller until it shows whole
     And on a screen too small for that the window fits the screen, and Settings scrolls
     And Settings scrolls too when the person drags the window smaller while it shows
+
+  Scenario: A choice in Settings
+    When the person presses the microphone, the languages, the controls, the theme, or who writes summaries
+    Then it is Puma's own dropdown: it says the choice and has arrows, and a long name is cut, whole under the pointer
+    And its list comes up on a card of its own above the page, the chosen line ticked, so nothing later on the page covers it and no sheet cuts it
+    And it opens upward where there is no room below, and a long list scrolls within itself
+    And a pick closes it; a language is ticked, or loses its tick, and the list stays open
+    And a click anywhere else closes it, and so does Escape, and nothing is chosen
+    And with the keyboard Space or Return opens it, the arrows go from line to line, and Return picks
+    And VoiceOver reads it as a button with its choice, and the chosen lines as selected
 
   Scenario: Opening Settings
     When the person opens Settings, or the sheet to name the voices of a note

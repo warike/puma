@@ -1,0 +1,93 @@
+import SwiftUI
+
+/// At the end of a row in Settings: the choice made, and a list to choose from. The list is Puma's own card, drawn above
+/// the page by `dropdownLayer`, so no later row covers it and no sheet cuts it. One of several, or any of many ticked.
+/// Every dropdown is as wide as the others; a long choice is cut, and the whole of it shows under the pointer.
+public struct Dropdown<Value: Hashable>: View {
+    private struct Choice: Identifiable { let id: Value, name: String }
+    private let name: String
+    private let choices: [Choice]
+    private let isChosen: (Value) -> Bool
+    private let pick: @MainActor (Value) -> Void
+    private let isMany: Bool
+    @Environment(Dropdowns.self) private var dropdowns: Dropdowns?
+    @State private var frame: CGRect = .zero
+
+    /// One of several.
+    public init(_ name: String, selection: Binding<Value>, choices: [(Value, String)]) {
+        let current = selection.wrappedValue
+        self.init(name, choices: choices, isChosen: { $0 == current }, isMany: false) { selection.wrappedValue = $0 }
+    }
+
+    /// Any of many. `isOn`: whether it is ticked. `toggle`: ticks it, or takes the tick away; the list stays open.
+    public init(_ name: String, choices: [(Value, String)], isOn: @escaping (Value) -> Bool, toggle: @escaping @MainActor (Value) -> Void) {
+        self.init(name, choices: choices, isChosen: isOn, isMany: true, pick: toggle)
+    }
+
+    private init(_ name: String, choices: [(Value, String)], isChosen: @escaping (Value) -> Bool, isMany: Bool, pick: @escaping @MainActor (Value) -> Void) {
+        self.name = name
+        self.choices = choices.map { Choice(id: $0.0, name: $0.1) }
+        self.isChosen = isChosen
+        self.isMany = isMany
+        self.pick = pick
+    }
+
+    private var isOpen: Bool { dropdowns?.open == name }
+
+    /// What the button says: the choice, or the ticked ones.
+    private var shown: String {
+        let chosen = choices.filter { isChosen($0.id) }.map(\.name)
+        return chosen.isEmpty ? "None" : chosen.joined(separator: ", ")
+    }
+
+    public var body: some View {
+        Button { dropdowns?.open = isOpen ? nil : name } label: {
+            HStack(spacing: Space.s) {
+                Text(shown).lineLimit(1).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.up.chevron.down").font(Typeface.symbol(10, .semibold)).foregroundStyle(Palette.soft).edgeIcon("The arrows of a dropdown")
+            }
+        }
+        .buttonStyle(.filled()).settingWidth()
+        .help(shown)
+        .accessibilityLabel(name).accessibilityValue(shown)
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Dropdowns.space)) } action: { frame = $0 }
+        .preference(key: OpenDropdownKey.self, value: isOpen ? list : nil)
+    }
+
+    private var list: OpenDropdown {
+        let values = choices.map(\.id), pick = pick
+        let lines = choices.enumerated().map { OpenDropdown.Line(id: $0.offset, name: $0.element.name, isChosen: isChosen($0.element.id)) }
+        return OpenDropdown(name: name, frame: frame, lines: lines, isMany: isMany) { place in
+            if values.indices.contains(place) { pick(values[place]) }
+        }
+    }
+}
+
+/// Which dropdown of a window is open, by its name: one at a time.
+@MainActor @Observable public final class Dropdowns {
+    public var open: String?
+    nonisolated static let space = "dropdowns"
+
+    public init() {}
+}
+
+/// An open list, as its dropdown hands it up to the layer that draws it.
+struct OpenDropdown {
+    /// `id`: its place in the list.
+    struct Line: Identifiable {
+        let id: Int, name: String, isChosen: Bool
+    }
+
+    let name: String
+    /// Where the dropdown is, in the layer.
+    let frame: CGRect
+    let lines: [Line]
+    /// Stays open after a pick: a tick more, or one less.
+    let isMany: Bool
+    let pick: @MainActor (Int) -> Void
+}
+
+struct OpenDropdownKey: PreferenceKey {
+    static var defaultValue: OpenDropdown? { nil }
+    static func reduce(value: inout OpenDropdown?, nextValue: () -> OpenDropdown?) { value = value ?? nextValue() }
+}

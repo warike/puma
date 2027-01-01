@@ -10,6 +10,7 @@ import Testing
     enum Place: String, CaseIterable, Sendable {
         case home, notetaker, insights, emptyInsights, pointedNote, emptyNotetaker, noAccount, writtenNote, noteWithoutSummary, chosenWriter, recording, finishing
         case sideChoices, notchChoices, sideDictating, notchDictating, sideNoting, notchNoting, call, meetingSoon, stopped, keep, language, paste, microphone
+        case settings, longMicrophone
         case noPaste, summaries, claudeWaiting, wrongCode, chatgptWaiting, toolMissing, noNetwork, connected
         case opening, tookTooLong, codeExpired, refused, signedOut, notChosen, macOff, macOffNote
         case shortcuts, shortcutListening, shortcutConflict, shortcutSaved
@@ -101,6 +102,46 @@ import Testing
         #expect(abs(narrow - wide) < 0.5, "\(label) is \(narrow) pt wide in the meeting window, \(wide) pt at its own width")
     }
 
+    /// A choice in Settings is Puma's own dropdown: a button that says the choice, and a list that comes up when it is
+    /// pressed and goes when a line is picked. No control of macOS is behind it.
+    @Test func aDropdownSaysItsChoiceAndPicksFromItsList() async {
+        let stage = await Stage(.settings), theme = Button(name: "Theme", number: 0), dark = Button(name: "Dark", number: 0)
+        defer { stage.leave() }
+        #expect(!stage.hasSystemChoices, "a pop-up or a radio button of macOS is behind a choice in Settings")
+        #expect(stage.value(of: theme) == "System")
+        #expect(!stage.buttons().contains(dark), "the list lies open before its dropdown is pressed")
+        await stage.press(theme)
+        #expect(stage.buttons().contains(dark), "pressing the dropdown opens no list")
+        await stage.press(dark)
+        #expect(stage.app.preferences.theme == .dark)
+        #expect(!stage.buttons().contains(dark), "the list stays open after a pick")
+        #expect(stage.value(of: theme) == "Dark")
+    }
+
+    /// Escape closes an open list, and nothing is chosen.
+    @Test func escapeClosesADropdownWithoutAChange() async {
+        let stage = await Stage(.settings), controls = Button(name: "Controls", number: 0), notch = Button(name: "Notch", number: 0)
+        defer { stage.leave() }
+        let before = stage.app.preferences.place
+        await stage.press(controls)
+        #expect(stage.buttons().contains(notch), "pressing the dropdown opens no list")
+        await stage.escape()
+        #expect(!stage.buttons().contains(notch), "Escape leaves the list open")
+        #expect(stage.app.preferences.place == before)
+    }
+
+    /// A long name is cut: its dropdown stays as wide as the others, and says the whole name to VoiceOver.
+    @Test func aLongChoiceKeepsTheDropdownsWidth() async throws {
+        let stage = await Stage(.longMicrophone), microphone = Button(name: "Microphone", number: 0), long = Bench.longMicrophone.name
+        defer { stage.leave() }
+        let theme = try #require(stage.width(of: Button(name: "Theme", number: 0))), before = try #require(stage.width(of: microphone))
+        await stage.press(microphone)
+        await stage.press(Button(name: long, number: 0))
+        #expect(stage.value(of: microphone) == long)
+        #expect(stage.width(of: microphone) == before)
+        #expect(before == theme, "Microphone is \(before) pt wide, Theme \(theme) pt")
+    }
+
     @Test func aSearchOpensTakesTextAndCloses() async {
         for place in [Place.notetaker, .writtenNote] {
             let stage = await Stage(place)
@@ -181,7 +222,11 @@ struct Button: Hashable {
         case .language: app.island.show(.question(.add(language: "it")))
         case .paste: app.island.show(.question(.paste))
         case .noPaste: app.openLibrary(settings: .general)
-        case .microphone: 
+        case .settings: app.openLibrary(settings: .general)
+        case .longMicrophone:
+            bench.sounds.connect(Bench.longMicrophone, isUsed: false)
+            app.openLibrary(settings: .general)
+        case .microphone:
             bench.sounds.connect(Bench.headphones, isUsed: true)
             _ = await bench.settle { app.island.card != nil }
         case .shortcuts, .shortcutListening, .shortcutConflict, .shortcutSaved: shortcuts()
@@ -294,6 +339,30 @@ struct Button: Hashable {
         shell.window(.meeting)?.setContentSize(CGSize(width: Metrics.meeting.width * 3, height: Metrics.meeting.height))
         await draw()
     }
+
+    /// What VoiceOver says a button holds: the choice of a dropdown.
+    func value(of button: Button) -> String? { nodes()[button].flatMap { Self.read($0, "accessibilityValue") as? String } }
+
+    /// A pop-up, a menu or a radio button of macOS is on a window.
+    var hasSystemChoices: Bool {
+        func look(in node: NSObject) -> Bool {
+            if let role = Self.read(node, "accessibilityRole") as? String, ["AXPopUpButton", "AXMenuButton", "AXRadioButton"].contains(role) { return true }
+            return (Self.read(node, "accessibilityChildren") as? [NSObject] ?? []).contains { look(in: $0) }
+        }
+        return windows.compactMap(\.contentView).contains { look(in: $0) }
+    }
+
+    /// Escape, as the key is pressed in the library.
+    func escape() async {
+        guard let window = shell.window(.library) else { return }
+        let key = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                   windowNumber: window.windowNumber, context: nil, characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}",
+                                   isARepeat: false, keyCode: 53)
+        if let key { window.sendEvent(key) }
+        await draw()
+    }
+
+    var app: AppModel { bench.app }
 
     /// What Share would hand over.
     var shared: String { bench.app.meeting.shared }
