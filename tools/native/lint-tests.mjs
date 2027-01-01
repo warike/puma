@@ -40,6 +40,7 @@ export function codeOf(line) {
       else if (char === '"') { inString = false; out += char; }
       continue;
     }
+    if (!inString && char === '/' && line[at + 1] === '/') break;
     if (char === '"' && depth === 0) inString = true;
     else if (inString && char === '(') depth += 1;
     else if (inString && char === ')') depth -= 1;
@@ -115,7 +116,8 @@ export function microphoneUse(files) {
     const lines = source.split('\n').map((text) => (text.trim().startsWith('//') || KIND_ONLY.test(text) ? '' : codeOf(text)));
     const starts = lines.reduce((all, text, index) => [...all, index ? all[index - 1] + lines[index - 1].length + 1 : 0], []);
     const found = new Map();
-    for (const match of lines.join('\n').matchAll(everywhere)) {
+    const code = lines.join('\n').replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' '));
+    for (const match of code.matchAll(everywhere)) {
       const line = starts.findLastIndex((start) => start <= match.index) + 1;
       if (!found.has(line)) found.set(line, match[0].replace(/\s+/g, ' '));
     }
