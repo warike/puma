@@ -143,7 +143,7 @@ import Testing
         // The line was written a second before the keyboard reads it: the time is the keyboard's, not the line's.
         link.say(.listening(id: id, levels: [0.4], words: "Move the"), beat: began.addingTimeInterval(-1))
         #expect(keyboard.state == .listening(levels: [0.4], words: "Move the", since: began))
-        await clock.time.pause(Link.beat)
+        await clock.time.pause(Double(Link.beat.components.seconds))
         link.say(.listening(id: id, levels: [0.6], words: "Move the design review."), beat: clock.time.now())
         #expect(keyboard.state == .listening(levels: [0.6], words: "Move the design review.", since: began))
     }
