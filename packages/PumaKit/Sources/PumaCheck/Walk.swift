@@ -58,6 +58,7 @@ import PumaUI
         await emptyInsights()
         await notch()
         await side()
+        await liveWords()
         await dictation()
         await meeting()
         await twoVoices()
