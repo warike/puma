@@ -12,8 +12,9 @@ help: ## This list
 install: ## Fetch the tools that the linters need
 	npm ci --no-fund --no-audit
 
-library: ## Compile the speech library
+library: ## Compile the speech library; IOS=1 adds the iPhone and its simulator
 	bash tools/native/vendor.sh library
+	bash tools/native/test-library.sh
 
 build: ## Build Puma.app into build/native/
 	bash tools/native/app.sh build

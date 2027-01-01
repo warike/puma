@@ -56,6 +56,22 @@ PLIST
   fi
   touch "$FRAMEWORK/$TINYASR_BUILT"  # written last: the framework is complete
 fi
+# IOS=1 adds the iPhone and its simulator, for apps/ios; it needs rustup and Xcode. The new framework is made beside the
+# Mac's and takes its place only when it is whole, so a failure here leaves the Mac's as it was.
+if [ "${IOS:-}" = 1 ] && [ ! -f "$FRAMEWORK/$TINYASR_BUILT-ios" ]; then
+  targets=(aarch64-apple-ios aarch64-apple-ios-sim)
+  rustup target add "${targets[@]}" >/dev/null
+  libraries=(-library "$TINYASR/target/release/libtinyasr.a" -headers "$TINYASR/target/headers")
+  for target in "${targets[@]}"; do
+    IPHONEOS_DEPLOYMENT_TARGET=26.0 cargo build -q --release --features c-api --manifest-path "$TINYASR/Cargo.toml" --target "$target"
+    libraries+=(-library "$TINYASR/target/$target/release/libtinyasr.a" -headers "$TINYASR/target/headers")
+  done
+  # Beside the Mac's, on the same disk, so that taking its place is one rename.
+  place="$(mktemp -d "$(dirname "$FRAMEWORK")/.ios.XXXXXX")"
+  xcodebuild -create-xcframework "${libraries[@]}" -output "$place/CTinyASR.xcframework" >/dev/null
+  touch "$place/CTinyASR.xcframework/$TINYASR_BUILT" "$place/CTinyASR.xcframework/$TINYASR_BUILT-ios"
+  rm -rf "$FRAMEWORK" && mv "$place/CTinyASR.xcframework" "$FRAMEWORK" && rmdir "$place"
+fi
 [ "$what" = library ] && exit 0
 
 VOICES_COMMIT=df2625ac79a7ac6b65ad868fee6d80f320da4232  # the one the FluidAudio in Package.swift asks for
