@@ -63,3 +63,19 @@ Feature: The Puma keyboard on the iPhone and the iPad
   Scenario: Text is never lost
     Given the keyboard that asked is gone, or does not say it put the text in within a second
     Then the text is on the clipboard and Puma says "Copied. Paste to add it"
+
+  Scenario: The letters are the system's
+    Given the keyboard shows its letters
+    Then the first letter typed is a capital and the next ones are small
+    And shift, 123 and #+= show the other keys, and ABC brings back the small letters
+    And a press counts in the room between two keys too
+
+  Scenario: Nothing moves while Puma listens
+    When the person taps the round mic
+    Then the bars and the live words take the letters' place, on the same grey glass and at the same height
+    And the words show at most their newest three lines, in larger type
+
+  Scenario: A narrow black bar keeps the time
+    Given the black bar shows the time and the words after it
+    When the bar is too narrow for both
+    Then the words go whole and the time stays, never a word cut short

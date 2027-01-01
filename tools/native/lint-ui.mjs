@@ -23,6 +23,7 @@ export const RULES = {
   'raw-copy': 'Copying goes through Clipboard and CopyButton',
   'raw-markdown': 'Markdown is read in MarkdownText only',
   'raw-shimmer': 'Endless motion goes through EndlessView, which holds still when the person asked for less motion',
+  'glass-place': 'Glass is drawn in one place, Surface.glass, which gives it its fallback for Reduce Transparency; no other glass, no material that stands in for it',
   'raw-timer': 'Repeated work goes through every(_:_:) and later(_:_:), which can be cancelled',
   'raw-alert': 'Puma has one kind of alert: toasts.show(Toast(...)), drawn by ToastStack',
   'no-italic': 'Italics are hard to read for dyslexic readers',
@@ -48,7 +49,7 @@ export const RULES = {
 
 /** The design system's rules: no comment silences them. */
 const UNWAIVABLE = new Set(['app-entry', 'raw-look', 'raw-button', 'raw-divider', 'raw-hover', 'raw-color', 'raw-copy', 'raw-text-field', 'raw-more-menu',
-  'raw-markdown', 'raw-shimmer', 'raw-alert', 'unwrapped-binding', ...Object.keys(SCREEN_RULES)]);
+  'raw-markdown', 'raw-shimmer', 'glass-place', 'raw-alert', 'unwrapped-binding', ...Object.keys(SCREEN_RULES)]);
 /** On a screen the values cannot be waived either: a screen has no value of its own to explain. */
 const UNWAIVABLE_ON_SCREEN = new Set(['fixed-size', 'font-token', 'spacing-token', 'edge-token', 'radius-token', 'opacity-token', 'effect-token', 'motion-token',
   'geometry-reader', 'no-italic']);
@@ -93,7 +94,7 @@ const ALERT_CALLS = new Set(['alert', 'confirmationDialog']);
 function placeOf(path) {
   const isTheme = path.includes('/PumaUI/Theme/'), isComponent = path.includes('/PumaUI/Components/');
   const isUI = path.includes('/PumaUI/');
-  return { isTheme, isComponent, isUI, isScreen: isUI && !isTheme && !isComponent, isFeature: path.includes('/PumaUI/Features/'),
+  return { isTheme, isComponent, isUI, isGlass: path.endsWith('/PumaUI/Components/Surface.swift'), isScreen: isUI && !isTheme && !isComponent, isFeature: path.includes('/PumaUI/Features/'),
     isShell: path.includes('/PumaUI/App/Shell/'), isAdapter: path.includes('/PumaAdapters/'),
     isPackage: path.startsWith('packages/'), isStartup: path.includes('/PumaStartup/') || path.includes('/PumaCheck/'),
     isEntry: (path.startsWith('apps/ios/') && !path.startsWith('apps/ios/Tests/')) || path.startsWith('apps/macos/Sources/') };
@@ -280,7 +281,12 @@ const calls = (node, name) => node !== null && [...descendants(node)].some((inne
 const STREAM = /^AsyncStream\b\s*(?:<[^{(]*>)?(?:\.makeStream)?\s*[({]/;
 const STREAM_NODES = new Set(['call_expression', 'constructor_expression', 'comparison_expression']);
 
+/** The system's glass, and the materials that would stand in for it. */
+const GLASS = new Set(['glassEffect', 'glassBackgroundEffect']);
+const GLASS_KINDS = new Set(['GlassEffectContainer', 'NSVisualEffectView', 'UIVisualEffectView', 'UIBlurEffect', 'UIGlassEffect']);
+
 function checkNode(node, report, place, source) {
+  if (place.isPackage && !place.isGlass) checkGlass(node, report);
   if (STREAM_NODES.has(node.type) && STREAM.test(node.text) && !/^[^{]*bufferingPolicy/.test(node.text)) report(node, 'stream-buffer');
   if (isName(node) && node.text === 'Timer') report(node, 'raw-timer');
   if (place.isPackage && isName(node) && ALERT_TYPES.has(node.text)) report(node, 'raw-alert', node.text);
@@ -298,6 +304,15 @@ function checkNode(node, report, place, source) {
   if (node.type === 'property_declaration' && /@State\b/.test(node.text) && /=\s*\w+(Model|Store|Service|Motion)\(/.test(node.text)) report(node, 'state-init-call');
   if (node.type === 'call_expression' && callee(node).name === 'State' && /(Model|Store|Service|Motion)\(/.test(argumentsOf(node)[0]?.value.text ?? '')) report(node, 'state-init-call');
   if (node.type === 'class_declaration' && /@unchecked\s+Sendable/.test(node.text.split('{')[0]) && !namesGuard(source, lineOf(node))) report(node, 'unchecked-sendable-doc');
+}
+
+function checkGlass(node, report) {
+  if (node.type === 'call_expression' && GLASS.has(callee(node).name)) report(callee(node).node, 'glass-place', callee(node).name);
+  const member = node.type === 'prefix_expression' && node.text.startsWith('.') ? node.namedChildren.at(-1)?.text
+    : node.type === 'navigation_expression' ? node.text.split('.').at(-1) : '';
+  if (/^\w*Material$/.test(member ?? '') && !/^[A-Z]/.test(member)) report(node, 'glass-place', `.${member}`);
+  if (isName(node) && GLASS_KINDS.has(node.text)) report(node, 'glass-place', node.text);
+  if (node.type === 'navigation_expression' && node.text.replace(/\s+/g, '').replace(/^SwiftUI\./, '') === 'Material.bar') report(node, 'glass-place', 'Material.bar');
 }
 
 /** Whether the doc comment above a line names a queue or a lock in backticks. */
