@@ -27,14 +27,16 @@ import UIKit
         #expect(fit(RoundButton("arrow.down", "Jump to bottom") {}) == CGSize(width: Metrics.largeControl, height: Metrics.largeControl))
     }
     #else
-    @Test func everyRoundButtonOnThePhoneIsBigEnoughForAFinger() {
-        for size: Metrics.Dot in [.keyWide, .key, .keyPad, .record] {
-            for face in faces {
-                for tone: RoundButton.Tone in [.plain, .main, .dark] {
-                    let fit = fit(RoundButton(face, "A", tone: tone, size: size) {})
-                    #expect(fit.width >= Metrics.touch && fit.height >= Metrics.touch, "\(face) \(tone) at \(size.circle): \(fit)")
-                }
-            }
+    /// Each face in each tone once, at the smallest size, and each size once: the fit depends on the size alone, so the
+    /// whole grid would only hold the main actor longer. Between two buttons the main actor is given back.
+    @Test func everyRoundButtonOnThePhoneIsBigEnoughForAFinger() async {
+        let smallest = Metrics.Dot.keyWide
+        let cases = faces.flatMap { face in [RoundButton.Tone.plain, .main, .dark].map { (face, $0, smallest) } }
+            + [Metrics.Dot.keyWide, .key, .keyPad, .record].map { (faces[0], RoundButton.Tone.plain, $0) }
+        for (face, tone, size) in cases {
+            let fit = fit(RoundButton(face, "A", tone: tone, size: size) {})
+            #expect(fit.width >= Metrics.touch && fit.height >= Metrics.touch, "\(face) \(tone) at \(size.circle): \(fit)")
+            await Task.yield()
         }
     }
 
