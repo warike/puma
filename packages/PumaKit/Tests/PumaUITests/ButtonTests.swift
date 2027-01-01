@@ -404,6 +404,11 @@ struct Button: Hashable {
         let isThere = await bench.settle(within: .seconds(5)) { place == .opening ? step().isRunning : !step().isRunning || step().isWaiting }
         #expect(isThere, "\(place.rawValue): the sign-in never got to its step")
         if place == .wrongCode { app.connections.paste("old-code-0123456789abc#state-1234", isAsked: true) }
+        // The card's Paste reads this test's own board, which starts empty: put an invented code there, as a person would copy it.
+        if [.claudeWaiting, .wrongCode].contains(place) {
+            Clipboard.board.clearContents()
+            Clipboard.board.setString("pasted-code-0123456789#state-abcd", forType: .string)
+        }
         if place == .notChosen { app.choose(.mac) }
         if place == .signedOut {
             bench.signIn.logins[.claude] = .signedOut
