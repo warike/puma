@@ -23,10 +23,12 @@ public struct SheetLayer<Sheet: View>: View {
     }
 }
 
-/// One place that shows one page at a time: the next comes in with the veil, the last goes at once.
+/// One place that shows one page at a time: the next comes in with the veil, the last goes at once. An open dropdown
+/// closes as the page changes, not when the last page has finished going.
 public struct PageSwitch<Page: Hashable, Content: View>: View {
     private let page: Page
     private let content: Content
+    @Environment(Dropdowns.self) private var dropdowns: Dropdowns?
 
     public init(_ page: Page, @ViewBuilder content: () -> Content) {
         self.page = page
@@ -34,7 +36,7 @@ public struct PageSwitch<Page: Hashable, Content: View>: View {
     }
 
     public var body: some View {
-        ZStack { content.id(page).arrives(.veil) }
+        ZStack { content.id(page).arrives(.veil) }.onChange(of: page) { dropdowns?.open = nil }
     }
 }
 
