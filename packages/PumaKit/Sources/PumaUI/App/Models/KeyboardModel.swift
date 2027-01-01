@@ -1,0 +1,111 @@
+import Foundation
+import Observation
+import PumaCore
+
+/// The Puma keyboard's side (ADR 0005): it asks, shows what the app says, and puts a text in once, only for its own ask.
+@MainActor @Observable public final class KeyboardModel {
+    public enum State: Equatable { case closed, ready(until: Date), listening(levels: [Double], words: String) }
+
+    public private(set) var state = State.closed
+    /// Puts the text into the field the person types in.
+    @ObservationIgnored public var onInsert: (String) -> Void = { _ in }
+
+    @ObservationIgnored private let link: any AppLink
+    /// The ask of this keyboard that waits for its text.
+    @ObservationIgnored private var asking: UUID?
+    /// What this keyboard last said about `asking`: each beat says it again.
+    @ObservationIgnored private var lastAct = DictationKey.Act.start
+    /// The ask the app said it listens for.
+    @ObservationIgnored private var heard: UUID?
+    @ObservationIgnored private var inserted: UUID?
+    @ObservationIgnored private var isShowing = true
+    @ObservationIgnored private let time: Time
+    /// Waits `Link.askPatience` for the app to say it listens; a test awaits it.
+    @ObservationIgnored private(set) var waiting: Task<Void, Never>?
+
+    /// `time`: what it waits by, the system's own by default.
+    public init(link: any AppLink, time: Time = .system) {
+        self.link = link
+        self.time = time
+        listen()
+    }
+
+    isolated deinit { waiting?.cancel() }
+
+    public var isRecording: Bool { if case .listening = state { asking != nil } else { false } }
+
+    /// The round mic: opens the app when it does not listen, else starts a dictation.
+    public func tapMic() {
+        guard state != .closed else { return link.open() }
+        guard asking == nil else { return }
+        let id = UUID()
+        asking = id
+        say(.start, id)
+        waiting?.cancel()
+        waiting = Task { [weak self] in
+            await self?.time.pause(Link.askPatience)
+            guard !Task.isCancelled, let self, self.asking == id, self.heard != id else { return }
+            self.asking = nil
+            self.link.open()
+        }
+    }
+
+    /// ✓: the text goes into the field.
+    public func finish() { if let asking { say(.finish, asking) } }
+
+    /// ✕: thrown away.
+    public func cancel() {
+        guard let asking else { return }
+        say(.cancel, asking)
+        self.asking = nil
+        waiting?.cancel()
+    }
+
+    /// The keyboard went away or came back; the app ends a dictation whose keyboard is gone.
+    public func show(_ isShowing: Bool) {
+        self.isShowing = isShowing
+        if let asking { say(lastAct, asking) }
+        if isShowing { listen() } else { link.stopListening() }
+    }
+
+    /// Every `Link.beat` while a dictation is open, so the app knows this keyboard is still here; and what the app said.
+    public func beat() {
+        if let asking { say(lastAct, asking) }
+        if let line = link.line { read(line) }
+    }
+
+    private func listen() {
+        link.listen { [weak self] in self?.read($0) }
+        if let line = link.line { read(line) }
+    }
+
+    private func say(_ act: DictationKey.Act, _ id: UUID) {
+        if id == asking { lastAct = act }
+        link.ask(KeyboardAsk(id: id, act: act, isShowing: isShowing, beat: Date(), inserted: inserted))
+    }
+
+    private func read(_ line: AppLine) {
+        switch line.shown(at: Date()) {
+        case .text(let id, let text):
+            guard id == asking, id != inserted else { return }
+            inserted = id
+            asking = nil
+            onInsert(text)
+            say(.finish, id)
+        case .ready(let until):
+            // Ready after the app took this ask, or after the tick or the cross: that dictation is over.
+            if asking != nil, heard == asking || lastAct != .start {
+                asking = nil
+                waiting?.cancel()
+            }
+            state = .ready(until: until)
+        case .listening(let id, let levels, let words):
+            if id == asking { heard = id }
+            state = .listening(levels: levels, words: words)
+        case .closed:
+            asking = nil
+            waiting?.cancel()
+            state = .closed
+        }
+    }
+}

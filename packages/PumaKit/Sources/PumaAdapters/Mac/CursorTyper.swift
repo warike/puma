@@ -22,20 +22,6 @@ public final class CursorTyper: TextTyper {
         public static var mac: Keys { Keys(held: { CGEventSource.flagsState(.hidSystemState) }, post: { $0.post(tap: .cghidEventTap) }) }
     }
 
-    /// The time it waits by: the Mac's own, or one a test drives, so a slow Mac cannot end a wait the test holds open.
-    public struct Time {
-        let now: @MainActor () -> Date
-        /// Returns early when the task is cancelled.
-        let pause: @MainActor (_ seconds: Double) async -> Void
-
-        public init(now: @escaping @MainActor () -> Date, pause: @escaping @MainActor (_ seconds: Double) async -> Void) {
-            self.now = now
-            self.pause = pause
-        }
-
-        public static var mac: Time { Time(now: Date.init, pause: { try? await Task.sleep(for: .seconds($0)) }) }
-    }
-
     private static let passing = NSPasteboard.PasteboardType("org.nspasteboard.TransientType")
     /// A key still down from the shortcut, Option of Opt+D say, would join the paste: Opt+Cmd+V is another command.
     private static let modifiers: CGEventFlags = [.maskShift, .maskControl, .maskAlternate, .maskCommand, .maskSecondaryFn]
@@ -54,7 +40,7 @@ public final class CursorTyper: TextTyper {
     /// The paste under way; a test awaits it.
     private(set) var giving: Task<Void, Never>?
 
-    public init(board: NSPasteboard = .general, canType: @escaping () -> Bool = AXIsProcessTrusted, keys: Keys = .mac, time: Time = .mac) {
+    public init(board: NSPasteboard = .general, canType: @escaping () -> Bool = AXIsProcessTrusted, keys: Keys = .mac, time: Time = .system) {
         self.board = board
         self.canType = canType
         self.keys = keys
