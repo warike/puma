@@ -52,7 +52,7 @@ public struct LiveWords: View {
     }
 
     private var spoken: some View {
-        Text(verbatim: words).truncationMode(.head).accessibilityAddTraits(.updatesFrequently)
+        Text(verbatim: words).accessibilityAddTraits(.updatesFrequently)
     }
 
     /// The newest whole lines that fit, three at most: the words run on at the bottom and the oldest go out at the top.
@@ -83,6 +83,9 @@ struct NewestLines: Layout {
         return min(text, lines * line)
     }
 
+    /// Where the text starts: its bottom on the bottom of the room, so what does not fit is the oldest, at the top.
+    static func top(text: CGFloat, in room: CGRect) -> CGFloat { room.maxY - text }
+
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         guard let probe = subviews.first, let text = subviews.last, subviews.count == 2 else { return .zero }
         let line = probe.sizeThatFits(.unspecified).height
@@ -94,7 +97,7 @@ struct NewestLines: Layout {
         guard let probe = subviews.first, let text = subviews.last, subviews.count == 2 else { return }
         probe.place(at: bounds.origin, proposal: .unspecified)
         let whole = text.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
-        // Its bottom on the bottom: what does not fit goes out at the top, and `clipped` hides it.
-        text.place(at: CGPoint(x: bounds.minX, y: bounds.maxY - whole.height), proposal: ProposedViewSize(width: bounds.width, height: whole.height))
+        // What does not fit goes out at the top, and `clipped` hides it.
+        text.place(at: CGPoint(x: bounds.minX, y: Self.top(text: whole.height, in: bounds)), proposal: ProposedViewSize(width: bounds.width, height: whole.height))
     }
 }
