@@ -6,7 +6,7 @@ Every number is from an Apple M2 Pro with only the Command Line Tools, unless it
 
 ## What shipped, before and after
 
-#35 and #36 are open PRs; both were reviewed and the review's findings fixed. How they do together on main is in [#35 and #36 together, on main](#35-and-36-together-on-main).
+#35 and #36 are merged; both were reviewed and the review's findings fixed before they merged. How they do together on main is in [#35 and #36 together, on main](#35-and-36-together-on-main).
 
 ### Key up to typed
 
@@ -14,9 +14,9 @@ Every number is from an Apple M2 Pro with only the Command Line Tools, unless it
 | --- | --- | --- | --- | --- |
 | The first app (before this work) | 0.254 s (0.247–0.263) | 5 runs | 1.7–2.5 | `make bench` |
 | main at 077bcc8 | 0.254 s, pooled | 10 alternating pairs, 60 dictations | 1.7–3.0 | `make bench`, two builds in turn |
-| Open PR #36 (77d068a), a dictation keeps its live words | 0.241 s → **0.155 s**, pooled | 5 alternating pairs, 30 dictations a side | 1.42–2.99 | `IDLE=30 make bench`, two builds in turn |
+| #36 (77d068a), a dictation keeps its live words | 0.241 s → **0.155 s**, pooled | 5 alternating pairs, 30 dictations a side | 1.42–2.99 | `IDLE=30 make bench`, two builds in turn |
 
-The changes that shipped kept the time of a dictation the same. Open PR #36 makes it shorter: when the key is let go, the words heard live stand and only the open sentence is read again. That holds only for a dictation, and only when both language checks agree with the language the words were read in; otherwise, and for every call, the accurate pass reads it all as before, so a call's note still comes from the accurate pass ([ADR 0003](adr/0003-read-the-call-while-it-records.md)). Per clip, main (077bcc8) → #36 (77d068a), 5 alternating pairs, each run in a fresh process behind the bench lock, load 1.42–2.99. To repeat it, build both and run `IDLE=30 make bench` with each in turn, five times, alternating which goes first:
+The changes that shipped kept the time of a dictation the same. #36 makes it shorter: when the key is let go, the words heard live stand and only the open sentence is read again. That holds only for a dictation, and only when both language checks agree with the language the words were read in; otherwise, and for every call, the accurate pass reads it all as before, so a call's note still comes from the accurate pass ([ADR 0003](adr/0003-read-the-call-while-it-records.md)). Per clip, main (077bcc8) → #36 (77d068a), 5 alternating pairs, each run in a fresh process behind the bench lock, load 1.42–2.99. To repeat it, build both and run `IDLE=30 make bench` with each in turn, five times, alternating which goes first:
 
 | Clip | main | #36 | Per-pair difference, 95% interval | Words wrong |
 | --- | --- | --- | --- | --- |
@@ -85,7 +85,7 @@ Small losses of sound under 0.25 s are now summed and paid back in the next paus
 | The side that loses | 12.0 s behind | 0.002 s |
 | Between the two sides | 12.0 s | 0.002 s |
 
-### Long calls: reading while it records (#28), and keeping five minutes of sound (open PR #35)
+### Long calls: reading while it records (#28), and keeping five minutes of sound (#35)
 
 [ADR 0003](adr/0003-read-the-call-while-it-records.md) says how the call is read while it records. Calls run with `make call`, or `PumaCheck call out.json room.wav call.wav 1 x2` for twice as fast as real sound; words are scored with `tools/native/call.py score`. Each run alone behind the bench lock unless marked.
 
@@ -115,13 +115,13 @@ CPU in the 30-minute call, main against #35, 2 runs each, alternating, load 2.3�
 | #35 (a0d17d5) | 1 | 1.5–2.2 | 0.45 s | 5.15 s | 526 MB | 1.31% | 100% |
 | #35 with size classes (7b1d33c) | 1 | 3.1–2.7 | 0.47 s | 5.19 s | **407 MB** | 1.31% | 100% |
 
-#28 made the note come within half a second of the stop, at the price of memory that grew with the call: it kept all the sound and every voice window. Open PR #35 keeps only the last five minutes of sound, shares the voice windows' frame weights, and gives the speech library an allocator that rounds big blocks up to size classes. A full test run overlapped about 20 minutes of the #28 run, so its CPU is not given. The 2-hour calls at 2x are single runs; no repeat was made.
+#28 made the note come within half a second of the stop, at the price of memory that grew with the call: it kept all the sound and every voice window. #35 keeps only the last five minutes of sound, shares the voice windows' frame weights, and gives the speech library an allocator that rounds big blocks up to size classes. A full test run overlapped about 20 minutes of the #28 run, so its CPU is not given. The 2-hour calls at 2x are single runs; no repeat was made.
 
 Size classes, 180 s call at 4x, alternating, load 2.0–5.0, peak while recording: none 502–522 MB (n=7); 1 and 2 classes per power of two: 514–526 MB, no better (n=2 each); 4: 443–459 (n=5); **8, kept: 432–441 (n=4)**; 16: 421–428 (n=2); 32: 469–471 (n=2). 8 is within noise of 16, with at most 12.5% rounding. On dictation the patch costs nothing measurable: the same Swift code with and without it, 5 alternating pairs, key up 0.253 s against 0.247 s.
 
 ### #35 and #36 together, on main
 
-The last check before either merges: main at f8d2715 against the same main with #35 (ca51b13) and #36 (77d068a) merged in, 849cc01. These ran on a busier Mac than the tables above: the load was near 3.5 (3.1–3.9) and Low Power Mode was on. Other tables in this file may come from other conditions, so compare within this section, not across it.
+The last check before they merged: main at f8d2715 against the same main with #35 (ca51b13) and #36 (77d068a) merged in, 849cc01. These ran on a busier Mac than the tables above: the load was near 3.5 (3.1–3.9) and Low Power Mode was on. Other tables in this file may come from other conditions, so compare within this section, not across it.
 
 Key up to typed, 3 alternating pairs, each run one dictation of each clip in a fresh process:
 
@@ -224,4 +224,4 @@ What it says: tinyasr makes the fewest word errors. Where it has the language, S
 - **Drawing the island with plain icons instead of Buttons.** Not tried.
 - **Energy on the GPU and the Neural Engine.** Their counters read about 0 in every run, so the energy figures above are the CPU's alone. Whether 0 is true or a counter that does not see the work is not proven.
 - **The first search question in another language.** It reads every meeting's gist once, about 13 ms a meeting, about 13 s for 1,000. A follow-up answers from words alone until the vectors exist, or makes them ahead of time.
-- **The 500 MB goal for a 2-hour call** is met in one run (n=1), with the size classes of open PR #35.
+- **The 500 MB goal for a 2-hour call** is met in one run (n=1), with the size classes of #35.
