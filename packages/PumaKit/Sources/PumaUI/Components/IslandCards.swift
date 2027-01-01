@@ -58,13 +58,16 @@ public struct QuestionCard: View {
     private let about: String
     private let no: String
     private let yes: String
+    private let tip: String?
     private let answer: (_ isYes: Bool) -> Void
 
-    public init(title: String, about: String, no: String, yes: String, answer: @escaping (_ isYes: Bool) -> Void) {
+    /// `tip`: what yes does, where its name does not say it all.
+    public init(title: String, about: String, no: String, yes: String, tip: String? = nil, answer: @escaping (_ isYes: Bool) -> Void) {
         self.title = title
         self.about = about
         self.no = no
         self.yes = yes
+        self.tip = tip
         self.answer = answer
     }
 
@@ -76,7 +79,7 @@ public struct QuestionCard: View {
             HStack(spacing: Space.s) {
                 Spacer()
                 IslandAction(no) { answer(false) }
-                IslandAction(yes, isMain: true) { answer(true) }
+                IslandAction(yes, isMain: true) { answer(true) }.help(tip ?? "")
             }
         }
         .padding(.horizontal, Space.l).padding(.top, Space.xs).padding(.bottom, Space.l)

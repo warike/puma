@@ -46,11 +46,13 @@ public struct CalendarReading: Sendable, Equatable {
 
 public enum Permission: Sendable { case granted, denied, notAsked }
 
-public enum SettingsPane: Sendable { case microphone, calendars, accounts, appleIntelligence }
+public enum SettingsPane: Sendable { case microphone, calendars, accounts, appleIntelligence, accessibility }
 
 /// What the person allows, and the ways out of the app.
 @MainActor public protocol MacAccess: AnyObject {
     var microphone: Permission { get }
+    /// Puma may paste where the cursor is: Accessibility. Read without asking.
+    var canPaste: Bool { get }
     func askForMicrophone() async -> Bool
     /// Asks for the microphone, the Mac's sound and typing right away, not in the middle of the first meeting.
     func askEarly(onTyping: @escaping @MainActor () -> Void)

@@ -74,6 +74,11 @@ struct SettingsSheet: View {
     @ViewBuilder private var general: some View {
         let keys = app.shortcuts
         SettingRow("Shortcuts", about: "Hold \(keys.dictate) and speak, or tap it to start and again to finish. \(keys.notetaker) starts the notetaker.")
+        if !app.canPaste {
+            SettingRow("Paste where you type", about: "Needs Accessibility, which is off") {
+                Button("Turn on") { app.allowPasting() }.buttonStyle(.filled(isMain: true))
+            }
+        }
         SettingRow("Microphone", about: "What dictation and the notetaker listen to") {
             ChoicePicker("Microphone", selection: $preferences.microphone, choices: [(nil, "Same as macOS")] + app.microphones.map { ($0.id, $0.name) })
         }

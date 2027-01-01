@@ -9,6 +9,7 @@ import SwiftUI
     private let island: IslandWindow
     private var pages: [WindowsModel.Window: PageWindow] = [:]
     private var theme: Task<Void, Never>?
+    private var comingBack: Task<Void, Never>?
     /// The icons of each window and the shapes they sit in, measured only while unseen: none in the app itself.
     public let islandRoom: EdgeProbe?
     private let rooms: [WindowsModel.Window: EdgeProbe]
@@ -29,6 +30,9 @@ import SwiftUI
         app.windows.onHide = { [weak self] in self?.pages[$0]?.orderOut(nil) }
         theme = Task { [app] in
             for await theme in Observations({ app.preferences.theme }) { NSApp.appearance = Self.appearance(theme) }
+        }
+        comingBack = Task { [app] in
+            for await _ in NotificationCenter.default.notifications(named: NSApplication.didBecomeActiveNotification).map({ _ in true }) { app.lookAgain() }
         }
     }
 

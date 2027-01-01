@@ -242,7 +242,11 @@ public final class OpenAccess: MacAccess {
     public private(set) var panes: [SettingsPane] = []
     public private(set) var links: [URL] = []
     public let microphone: Permission
-    public init(microphone: Permission = .granted) { self.microphone = microphone }
+    public var canPaste: Bool
+    public init(microphone: Permission = .granted, canPaste: Bool = true) {
+        self.microphone = microphone
+        self.canPaste = canPaste
+    }
     public func askForMicrophone() async -> Bool { true }
     public func askEarly(onTyping: @escaping @MainActor () -> Void) {}
     public func open(_ pane: SettingsPane) { panes.append(pane) }
