@@ -225,3 +225,21 @@ What it says: tinyasr makes the fewest word errors. Where it has the language, S
 - **Energy on the GPU and the Neural Engine.** Their counters read about 0 in every run, so the energy figures above are the CPU's alone. Whether 0 is true or a counter that does not see the work is not proven.
 - **The first search question in another language.** It reads every meeting's gist once, about 13 ms a meeting, about 13 s for 1,000. A follow-up answers from words alone until the vectors exist, or makes them ahead of time.
 - **The 500 MB goal for a 2-hour call** is met in one run (n=1), with the size classes of #35.
+
+## The phone and its keyboard, on the simulator (R15)
+
+Simulator numbers, as the ground a phone's numbers will be compared with: one Mac with Xcode 26, iOS 26.2 simulator runtime, `n=1`, so no spread. Before is the app of `ios/app` at 4d1ba7f; after is the same app with the microphone opened off the main thread (R15, 5df3e4f). Both are built into a fresh derived-data folder by `tools/native/ios-app.sh build` (Debug, arm64 simulator), with the compiler's cache warm, so the build time is the app's own, not the packages'.
+
+| | Before | After |
+| --- | --- | --- |
+| Build, Debug, fresh derived data, warm cache | 20 s | 18 s |
+| Keyboard binary (`PumaKeyboard`, its stub) | 55,776 bytes | 55,776 bytes |
+| Keyboard code (`PumaKeyboard.debug.dylib`) | 9,127,824 bytes | 9,196,576 bytes (+0.8%) |
+| Keyboard extension, whole | 9,992 KB | 10,060 KB |
+| App, whole, with its models | 142,964 KB | 143,172 KB |
+| Symbols of tinyasr, FluidAudio, SpeechEngine or AVAudioEngine in the keyboard (`nm`) | 0 | 0 |
+| Libraries of them the keyboard links (`otool -L`) | 0 | 0 |
+
+A Release build of the after tree for the simulator: the keyboard is 4,875,280 bytes and has none of those symbols either, and the app holds no `RecordedMicrophone` symbol (`nm -a`; `PhoneSound` has 252, so the check reads the binary).
+
+At launch the app asked the sound system for its input on the main thread; in two crash reports of a simulator build it gave no answer for about 9 s and iOS ended the app. After, the main thread only starts the open: the engine answers on a queue of its own, and no answer within 3 s counts as a failure (`PhoneSoundTests.theMainActorIsFreeWhileTheSoundSystemHangs`). How long each step takes on a phone is measured with the signposts in [bench.md](bench.md#the-phone-and-its-keyboard-signposts).
