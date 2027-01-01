@@ -57,11 +57,13 @@ public struct SideChoices: View {
 struct SideChoiceNames: View {
     let choices: [SideChoice]
     let pointed: Int?
+    /// How it travels to the next button: `Motion.step`, or in a test a clock the test turns itself.
+    var moves: (_ isStill: Bool) -> Animation? = Motion.step(isStill:)
     @Environment(\.showsAllTips) private var showsAll
     @Environment(\.accessibilityReduceMotion) private var isStill
 
     var body: some View {
-        ZStack(alignment: .topLeading) { names }.animation(Motion.step(isStill: isStill), value: pointed)
+        ZStack(alignment: .topLeading) { names }.animation(moves(isStill), value: pointed)
     }
 
     @ViewBuilder private var names: some View {

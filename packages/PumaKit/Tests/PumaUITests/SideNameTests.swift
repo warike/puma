@@ -2,10 +2,14 @@ import AppKit
 import Observation
 @testable import PumaUI
 import SwiftUI
+import Synchronization
 import Testing
 
 /// The name beside the pill, filmed unseen from its own window while the pointer goes from one button to the next: its words
-/// stay inside its black label on every frame, there is one label, and it ends on the button the pointer is on.
+/// stay inside its black label on every frame, there is one label, and it ends on the button the pointer is on. The film
+/// turns its own clock: the name travels in its own animation, asked where it stands 0, 16, 32 ms … after the pointer
+/// moved, so what a frame shows does not hang on how fast the Mac is. How the first name comes out from behind its
+/// button is its arrival's, on the screen's time, which no clock of a test turns: it is not filmed here.
 @MainActor @Suite(.serialized) struct SideNameTests {
     @Observable final class Pointer {
         var place: Int?
@@ -19,31 +23,20 @@ import Testing
     private static let frame = 0.016
     private static let length = 0.8
 
-    private let pointer = Pointer()
-    private let window: FloatingPanel
-
-    init() {
-        let choices = [SideChoice("mic.fill", "Dictate", key: "⌥D", height: Self.heights[0]) {},
-                       SideChoice("record.circle", "Start Notetaker", key: "⌥⇧N") {},
-                       SideChoice("note.text", "Notes") {}]
-        let pointer = pointer
-        window = FloatingPanel(size: Self.room, isUnseen: true, content: Stage(choices: choices, pointer: pointer))
-        window.orderFrontRegardless()
-    }
+    private let choices = [SideChoice("mic.fill", "Dictate", key: "⌥D", height: Self.heights[0]) {},
+                           SideChoice("record.circle", "Start Notetaker", key: "⌥⇧N") {},
+                           SideChoice("note.text", "Notes") {}]
 
     private struct Stage: View {
         let choices: [SideChoice]
         let pointer: Pointer
+        let moves: (Bool) -> Animation?
 
         var body: some View {
-            SideChoiceNames(choices: choices, pointed: pointer.place).padding(Space.l)
+            SideChoiceNames(choices: choices, pointed: pointer.place, moves: moves).padding(Space.l)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background(Color(nsColor: SideNameTests.ground))
         }
     }
-
-    /// The first name comes out from behind its button. Words and label come as one see-through layer there, whose words
-    /// over the ground show through it: so only that it moves and where it ends are read.
-    @Test func outFromBehindDictate() async { await film("out-from-behind", from: nil, through: [0], readsWords: false) }
 
     @Test func fromDictateToTheNotetaker() async { await film("dictate-to-notetaker", from: 0, through: [1]) }
 
@@ -52,45 +45,124 @@ import Testing
     /// Over all three buttons and back, faster than any of it can finish: it ends on the last one, with nothing queued.
     @Test func quicklyOverAllThreeAndBack() async { await film("fast-pass", from: 0, through: [1, 2, 1, 0, 1, 2], every: 0.03) }
 
-    /// Points at `from`, lets it settle, then at each of `through`, `every` seconds apart, and films from the first move.
-    private func film(_ name: String, from: Int?, through: [Int], every: Double = 0, readsWords: Bool = true) async {
+    /// Points at `from`, then at each of `through`, `every` seconds apart on the film's clock, and films from the first move.
+    private func film(_ name: String, from: Int, through: [Int], every: Double = 0) async {
+        let clock = FilmClock(), pointer = Pointer()
         pointer.place = from
-        try? await Task.sleep(for: .seconds(1))
-        let start = ContinuousClock.now, moves = through.enumerated().map { (at: Double($0.offset) * every, place: $0.element) }
+        let motion = Animation(Held(base: Motion.step(isStill: false) ?? .default, clock: clock))
+        let window = show(pointer) { _ in motion }
+        defer { window.close() }
+        _ = snap(window)
+        let moves = through.enumerated().map { (at: Double($0.offset) * every, place: $0.element) }
         let end = (moves.last?.at ?? 0) + Self.length
         var frames: [(at: Double, picture: NSBitmapImageRep)] = [], moved = 0
         for time in stride(from: 0, through: end, by: Self.frame) {
+            clock.set(time)
             while moved < moves.count, moves[moved].at <= time {
-                try? await Task.sleep(until: start + .seconds(moves[moved].at), clock: .continuous)
+                let started = clock.counts.started
                 pointer.place = moves[moved].place
                 moved += 1
+                await turn("\(name): it sets off") { clock.counts.started > started }
             }
-            try? await Task.sleep(until: start + .seconds(time), clock: .continuous)
-            if let picture = snap() { frames.append((time, picture)) }
+            // Drawn at this time: every move still on its way was asked where it stands at it.
+            await turn("\(name): drawn at \(Int((time * 1000).rounded())) ms") {
+                redraw(window)
+                return clock.counts.live == 0 || clock.counts.asked == time
+            }
+            // Each picture draws the window anew, at the time the clock says.
+            guard let picture = snap(window) else { Issue.record("\(name) at \(Int((time * 1000).rounded())) ms: no picture"); continue }
+            frames.append((time, picture))
         }
+        #expect(clock.counts.started > 0, "\(name): the name never set off")
         Self.keep(frames, as: name)
         let read = frames.map { (at: $0.at, kinds: Kinds($0.picture)) }
-        for frame in read where readsWords {
-            let ms = Int(frame.at * 1000)
+        for frame in read {
+            let ms = Int((frame.at * 1000).rounded())
             #expect(frame.kinds.wordsOutside == 0, "\(name) at \(ms) ms: words outside their label")
             #expect(frame.kinds.labels <= 1, "\(name) at \(ms) ms: more than one label")
         }
-        window.close()
         guard let last = read.last?.kinds else { Issue.record("\(name): no frames"); return }
         let middle = SideChoices.middle(of: through.last ?? 0, heights: Self.heights) + Space.l
         #expect(abs(last.labelMiddle - middle) < 2, "\(name): it ends beside the wrong button")
-        // It moves: a frame of it on its way, neither where it was nor where it ends.
-        let between = read.dropFirst().contains { $0.kinds.labels == 1 && ($0.kinds.labelMiddle, $0.kinds.labelLeft) != (last.labelMiddle, last.labelLeft) }
+        // It moves: a frame of it on its way, more than a point from both where it was first seen and where it ends.
+        let places = read.filter { $0.kinds.labels == 1 }.map { (middle: $0.kinds.labelMiddle, left: $0.kinds.labelLeft) }
+        let apart = { (one: (middle: CGFloat, left: CGFloat), other: (middle: CGFloat, left: CGFloat)) in
+            abs(one.middle - other.middle) > 1 || abs(one.left - other.left) > 1
+        }
+        let between = places.first.map { first in places.contains { apart($0, first) && apart($0, places[places.count - 1]) } } ?? false
         #expect(between, "\(name): it jumps instead of moving")
-        // How long the move took, for the eye: up to the last frame that is not the end.
+        // How long the move took on the film's clock, for the eye: up to the last frame that is not the end.
         let moving = read.last { $0.kinds.rows != last.rows }
-        print("\(name): still after \(Int(((moving?.at ?? 0) + Self.frame) * 1000)) ms")
+        print("\(name): still after \(Int((((moving?.at ?? 0) + Self.frame) * 1000).rounded())) ms")
     }
 
-    private func snap() -> NSBitmapImageRep? {
+    private func show(_ pointer: Pointer, moves: @escaping (Bool) -> Animation?) -> FloatingPanel {
+        let window = FloatingPanel(size: Self.room, isUnseen: true, content: Stage(choices: choices, pointer: pointer, moves: moves))
+        window.orderFrontRegardless()
+        return window
+    }
+
+    /// Hands the main thread back, with no timer, until SwiftUI has done `done`; the turns only keep a broken film from hanging.
+    private func turn(_ what: String, until done: () -> Bool) async {
+        for _ in 0..<10_000 {
+            await Task.yield()
+            if done() { return }
+        }
+        Issue.record("never: \(what)")
+    }
+
+    private func redraw(_ window: NSWindow) {
+        window.contentView?.needsLayout = true
+        window.contentView?.layoutSubtreeIfNeeded()
+    }
+
+    private func snap(_ window: NSWindow) -> NSBitmapImageRep? {
         guard let view = window.contentView, let picture = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return nil }
+        redraw(window)
         view.cacheDisplay(in: view.bounds, to: picture)
         return picture
+    }
+
+    // MARK: The film's clock
+
+    /// The time of the film, when the moves last asked it, and how many began and ended: set by the test, read by the
+    /// animation as it draws.
+    final class FilmClock: Sendable {
+        struct Counts {
+            var now = Double.infinity, asked: Double?, started = 0, ended = 0
+            var live: Int { started - ended }
+        }
+
+        private let state = Mutex(Counts())
+        var counts: Counts { state.withLock { $0 } }
+
+        func set(_ now: Double) { state.withLock { $0.now = now } }
+        func ask(starts: Bool) -> Double {
+            state.withLock { $0.started += starts ? 1 : 0; $0.asked = $0.now; return $0.now }
+        }
+        func end() { state.withLock { $0.ended += 1 } }
+    }
+
+    /// `base`, where it stands at the film's time since it began instead of the screen's.
+    struct Held: CustomAnimation {
+        let base: Animation
+        let clock: FilmClock
+
+        private struct Start: AnimationStateKey {
+            static var defaultValue: Double? { nil }
+        }
+
+        func animate<V: VectorArithmetic>(value: V, time: TimeInterval, context: inout AnimationContext<V>) -> V? {
+            let first = context.state[Start.self] == nil
+            let now = clock.ask(starts: first)
+            if first { context.state[Start.self] = now }
+            let start = context.state[Start.self] ?? now
+            guard let here = base.animate(value: value, time: now - start, context: &context) else { clock.end(); return nil }
+            return here
+        }
+
+        static func == (one: Held, other: Held) -> Bool { one.base == other.base && one.clock === other.clock }
+        func hash(into hasher: inout Hasher) { hasher.combine(base); hasher.combine(ObjectIdentifier(clock)) }
     }
 
     // MARK: Reading a frame
