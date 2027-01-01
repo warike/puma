@@ -34,11 +34,10 @@ public struct LiveWords: View {
             if words.isEmpty {
                 Text("Listening…").font(Typeface.liveKeys).foregroundStyle(Palette.soft)
             } else {
-                spoken.font(Typeface.liveKeys).foregroundStyle(Palette.ink).lineLimit(Self.mostLines).multilineTextAlignment(.center)
+                newest(.center).font(Typeface.liveKeys).foregroundStyle(Palette.ink)
             }
         case .sheet:
-            spoken.font(Typeface.liveSheet).foregroundStyle(Palette.ink).lineLimit(Self.mostLines)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            newest(.leading).font(Typeface.liveSheet).foregroundStyle(Palette.ink)
         case .bar(let time):
             // The words never end in "…": they show whole beside the time, or not at all.
             ViewThatFits(in: .horizontal) {
@@ -56,7 +55,46 @@ public struct LiveWords: View {
         Text(verbatim: words).truncationMode(.head).accessibilityAddTraits(.updatesFrequently)
     }
 
+    /// The newest whole lines that fit, three at most: the words run on at the bottom and the oldest go out at the top.
+    private func newest(_ alignment: TextAlignment) -> some View {
+        NewestLines(most: Self.mostLines) {
+            Text(verbatim: "A").hidden().accessibilityHidden(true)
+            Text(verbatim: words).multilineTextAlignment(alignment)
+                .frame(maxWidth: .infinity, alignment: alignment == .center ? .center : .leading)
+                .accessibilityAddTraits(.updatesFrequently)
+        }
+        .clipped()
+    }
+
     private func clock(_ time: String) -> some View {
         Text(verbatim: time).font(Typeface.barTime).foregroundStyle(Palette.Island.ink).lineLimit(1).fixedSize()
+    }
+}
+
+/// Shows the end of a text that is taller than its room: as many whole lines as fit, at most `most`, with the last line
+/// at the bottom. Its first view is one line of the same type, which it only measures; its second is the text.
+struct NewestLines: Layout {
+    let most: Int
+
+    /// How tall it stands: the whole text, or the whole lines that fit in `room`, at most `most`, and at least one.
+    static func height(text: CGFloat, line: CGFloat, room: CGFloat?, most: Int) -> CGFloat {
+        guard line > 0 else { return text }
+        let lines = min(Double(most), max(1, (room.map { $0 / line } ?? .infinity).rounded(.down)))
+        return min(text, lines * line)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let probe = subviews.first, let text = subviews.last, subviews.count == 2 else { return .zero }
+        let line = probe.sizeThatFits(.unspecified).height
+        let whole = text.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+        return CGSize(width: proposal.width ?? whole.width, height: Self.height(text: whole.height, line: line, room: proposal.height, most: most))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let probe = subviews.first, let text = subviews.last, subviews.count == 2 else { return }
+        probe.place(at: bounds.origin, proposal: .unspecified)
+        let whole = text.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
+        // Its bottom on the bottom: what does not fit goes out at the top, and `clipped` hides it.
+        text.place(at: CGPoint(x: bounds.minX, y: bounds.maxY - whole.height), proposal: ProposedViewSize(width: bounds.width, height: whole.height))
     }
 }

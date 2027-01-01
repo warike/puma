@@ -34,7 +34,7 @@ public struct LetterKeyboard<Letters: View, Listening: View>: View {
                         Spacer(minLength: 0)
                         RoundButton(.symbol("mic.fill"), "Dictate", tone: .main, size: fit.dot, act: dictate)
                     }
-                    .padding(.horizontal, Space.s).frame(height: fit.bar)
+                    .padding(.horizontal, Space.s).frame(height: fit.bar).dynamicTypeSize(...KeyboardFit.largestBar)
                     letters
                 }
                 .padding(.horizontal, fit == .pad ? Space.s : Space.xxs)
@@ -72,11 +72,11 @@ public struct ListeningKeys: View {
                 Spacer(minLength: 0)
                 RoundButton(.symbol("checkmark"), "Done", tone: .main, size: fit.dot, act: finish)
             }
-            .frame(height: fit.bar)
+            .frame(height: fit.bar).dynamicTypeSize(...KeyboardFit.largestBar)
             Spacer(minLength: 0)
             SoundBars(levels.suffix(Metrics.Keys.soundBars), look: .keys).frame(height: Metrics.Keys.quietBar + Metrics.Keys.loudBar)
             LiveWords(words, in: .keys)
-            Text(microphone).textStyle(.small, .faint).lineLimit(1)
+            Text(microphone).textStyle(.small, .soft).lineLimit(1)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, Space.m).padding(.bottom, Space.s)

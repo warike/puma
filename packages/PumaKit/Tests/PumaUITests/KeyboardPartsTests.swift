@@ -1,3 +1,4 @@
+import PumaCore
 @testable import PumaUI
 import SwiftUI
 import Testing
@@ -55,8 +56,6 @@ import UIKit
     @Test func everyRowOfKeysEndsAtTheRightEdgeAsTheTopRowDoes() {
         let width: CGFloat = 380
         let rows: [(units: [Double], inset: Double)] = [
-            (Array(repeating: 1, count: 10), 0),
-            (Array(repeating: 1, count: 9), 0.5),
             ([1.5] + Array(repeating: 1, count: 7) + [1.5], 0),
             ([1.5] + Array(repeating: 7.0 / 5, count: 5) + [1.5], 0),
             ([2.5, 5, 2.5], 0),
@@ -69,6 +68,19 @@ import UIKit
             #expect(zip(places, places.dropFirst()).allSatisfy { abs($0.x + $0.width - $1.x) < 0.01 }, "\(row.units): no hole between keys")
         }
         #expect(KeyRow.places(units: [1], inset: 0.5, width: width).first?.x == width / 20)
+    }
+
+    /// The first two rows of every plane stand in the middle: nine letters inset by half a key, ten figures not at all.
+    @Test func theFirstTwoRowsOfEveryPlaneStayBetweenTheEdges() {
+        let width: CGFloat = 380
+        for plane: KeyPlane in [.capitals, .small, .figures, .symbols] {
+            for keys in plane.rows.prefix(2) {
+                let places = KeyRow.places(units: keys.map { _ in 1 }, inset: KeyRow.inset(keys: keys.count), width: width)
+                let start = places.first?.x ?? -1, end = places.last.map { $0.x + $0.width } ?? -1
+                #expect(start >= 0 && end <= width + 0.01 && abs(start - (width - end)) < 0.01, "\(plane) \(keys.joined()): \(start)…\(end)")
+            }
+        }
+        #expect(KeyRow.inset(keys: 9) == 0.5 && KeyRow.inset(keys: 10) == 0)
     }
 
     @Test func theKeyboardStandsOnItsOwnGreyGlassWithASolidGroundForLessTransparency() {
@@ -95,6 +107,17 @@ import UIKit
         #expect(words > 2 * line && words < 3 * line + line / 2, "one line \(line), words \(words)")
         let sheet = fit(LiveWords(long, in: .sheet), width: 300).height
         #expect(sheet > 2 * line && sheet < 4 * line, "sheet \(sheet)")
+        let short = fit(LiveWords(long, in: .keys), width: 300, height: line * 2.5).height
+        #expect(abs(short - 2 * line) < 1, "room for two and a half lines shows two whole ones: \(short)")
+    }
+
+    /// The words keep their newest whole lines: as many as fit, three at most, one at least, and no more than they have.
+    @Test func theWordsKeepTheirNewestWholeLines() {
+        #expect(NewestLines.height(text: 100, line: 20, room: nil, most: 3) == 60)
+        #expect(NewestLines.height(text: 100, line: 20, room: 50, most: 3) == 40)
+        #expect(NewestLines.height(text: 100, line: 20, room: 5, most: 3) == 20)
+        #expect(NewestLines.height(text: 20, line: 20, room: nil, most: 3) == 20)
+        #expect(NewestLines.height(text: 30, line: 0, room: nil, most: 3) == 30)
     }
 
     @Test func inANarrowBlackBarTheWordsGoWholeBeforeTheTimeDoes() {

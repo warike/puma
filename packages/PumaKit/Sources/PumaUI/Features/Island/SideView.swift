@@ -57,7 +57,8 @@ struct SideView: View {
         case .none, .choices, .card: EmptyView()
         case .talk: SideCard(size: Metrics.Side.talk) { IslandTalk(app: app) }
         case .hint(let key): SideLabel(Text.finishHint(key: key))
-        case .words(let text), .notice(let text): SideLabel(words: text)
+        case .words(let text): SideLabel(words: text)
+        case .notice(let text): SideLabel(Text(verbatim: text))
         }
     }
 }

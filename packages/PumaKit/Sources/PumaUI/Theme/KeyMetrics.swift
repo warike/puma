@@ -22,6 +22,11 @@ extension Metrics {
         public static let groundRadius: CGFloat = 28
         /// How many keys of the top row the keyboard is wide: the unit every other key is measured in.
         public static let row: Double = 10
+        /// How many keys of the top row wide: shift and delete, `123` and return, the two beside the globe, the space.
+        public static let shift: Double = 1.5
+        public static let wideKey: Double = 2.5
+        public static let globe: Double = 1.25
+        public static let space: Double = 5
 
         /// The bars that are heard while the keyboard listens: the middle of what it shows, larger than the island's.
         public static let soundBar: CGFloat = 4

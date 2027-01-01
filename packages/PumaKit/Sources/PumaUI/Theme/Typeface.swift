@@ -36,7 +36,7 @@ enum Typeface {
     static let letterPad = key(28)
     static let keyWord = key(16)
     /// A glyph on a key: shift, delete, the globe, return. As the letters, it keeps its size.
-    static let keyGlyph = Font.system(size: 19, weight: .medium)
+    static let keyGlyph = symbol(19)
     /// The words as they are heard on the iPhone and the iPad: on the keyboard, and on the recording sheet.
     static let liveKeys = sans(21)
     static let liveSheet = sans(22)
