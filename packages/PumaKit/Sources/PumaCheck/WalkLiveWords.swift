@@ -25,7 +25,7 @@ extension Walk {
         app.dictation.begin()
         await pause(0.5)
         let heard = !Word.join(app.recorder.live[.room] ?? []).isEmpty
-        check("before the first words nothing stands beside the bars (\(name))", heard || app.island.panel == .none)
+        check("before the first words nothing stands beside the bars (\(name))", !heard && app.island.panel == .none)
         self.picture(picture + "-quiet")
         check("then the words stand there (\(name))", await wait(10) { if case .words = app.island.panel { true } else { false } })
         await pause(1)

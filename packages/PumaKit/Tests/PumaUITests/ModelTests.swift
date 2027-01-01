@@ -150,6 +150,15 @@ import Testing
         #expect(await bench.settle { bench.app.island.panel == .talk })
     }
 
+    @Test func aResumedNoteShowsWhatWasSaidBeforeAtOnce() async {
+        let bench = await Bench()
+        _ = await bench.meet()
+        bench.app.notetaker.resume()
+        bench.app.windows.hide(.meeting)
+        bench.app.island.point(isInside: true)
+        #expect(bench.app.island.panel == .talk)
+    }
+
     @Test func everyFormHasRoomForTheCamera() {
         let panels: [IslandModel.Panel] = [.none, .choices, .talk, .hint(key: "fn"), .words("a"), .notice("a"), .card(.stopped), .card(.question(.add(language: "it"))), .card(Bench.microphoneCard)]
         for notch in [160.0, 185, 210] {

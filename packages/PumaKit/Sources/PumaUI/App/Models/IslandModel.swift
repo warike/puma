@@ -66,13 +66,15 @@ import PumaCore
     @ObservationIgnored private var expiring: Task<Void, Never>?
 
     private let recorder: Recorder
+    private let meeting: MeetingModel
     private let notices: Notices
     private let windows: WindowsModel
     private let preferences: Preferences
     private let keys: any ShortcutKeys
 
-    init(recorder: Recorder, notices: Notices, windows: WindowsModel, preferences: Preferences, keys: any ShortcutKeys) {
+    init(recorder: Recorder, meeting: MeetingModel, notices: Notices, windows: WindowsModel, preferences: Preferences, keys: any ShortcutKeys) {
         self.recorder = recorder
+        self.meeting = meeting
         self.notices = notices
         self.windows = windows
         self.preferences = preferences
@@ -97,7 +99,7 @@ import PumaCore
         // The moving bars already say it listens: words only once there are some.
         case .dictating where preferences.liveText && !words.isEmpty: return .words(words)
         case .dictating: return isPointed ? .hint(key: keys.names.dictate) : .none
-        case .noting: return isPointed && !windows.isShown(.meeting) && isHeard ? .talk : .none
+        case .noting: return isPointed && !windows.isShown(.meeting) && !meeting.turns.isEmpty ? .talk : .none
         case .finishing: return .none
         }
     }
@@ -106,8 +108,6 @@ import PumaCore
         let text = Word.join(recorder.live[.room] ?? []).replacingOccurrences(of: "\n", with: " ")
         return text.count > Self.longestWords ? "…" + text.suffix(Self.longestWords) : text
     }
-
-    private var isHeard: Bool { recorder.live.values.contains { !$0.isEmpty } }
 
     // MARK: The pointer
 
