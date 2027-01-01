@@ -38,7 +38,12 @@ public enum Metrics {
     public static let dropdownList = CGSize(width: 340, height: 300)
     /// The card of who may write: a name, at most one line under it, and the buttons.
     public static let writerCard: CGFloat = 60
+    /// An open search in a page's header: this wide where there is room, and never narrower than the least.
     public static let searchField: CGFloat = 220
+    public static let leastSearchField: CGFloat = 140
+    /// The least a page's title is cut to in its header: its first few letters.
+    public static let leastPageTitle: CGFloat = 60
+
     /// The least a finger can reliably press, on the iPhone and the iPad.
     public static let touch: CGFloat = 44
 

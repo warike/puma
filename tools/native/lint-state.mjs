@@ -21,8 +21,6 @@ export const DEBT = [
     why: 'what follows a finished note: hand it over, resume, or quit; quitting wins over a resume asked before' },
   { path: `${MODELS}Preferences.swift`, type: 'Preferences', fields: ['hasChosenWriter', 'writer'],
     why: 'not chosen, nobody, or one writer: false with a writer says two things' },
-  { path: `${MODELS}ShortcutsModel.swift`, type: 'ShortcutsModel', fields: ['isShown', 'isSaved', 'listening', 'refusal'],
-    why: 'the sheet: closed, or open and listening, refused or just saved' },
   { path: `${MODELS}TalkModel.swift`, type: 'TalkModel', fields: ['isBusy', 'asked', 'trouble'],
     why: 'a question: none, waiting for a writer, being answered, answered, or failed' },
 ];

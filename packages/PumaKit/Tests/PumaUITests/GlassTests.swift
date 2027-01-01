@@ -33,10 +33,10 @@ import UIKit
     @Test func everyRoundButtonOnThePhoneIsBigEnoughForAFinger() {
         for size: Metrics.Dot in [.keyWide, .key, .keyPad, .record] {
             for scale: CGFloat in [1, 1.3] {
-                #expect(RoundButton.side(size, scale: scale) >= Metrics.touch, "\(size.circle) at \(scale)")
+                #expect(RoundButton.side(size, scale) >= Metrics.touch, "\(size.circle) at \(scale)")
             }
         }
-        #expect(RoundButton.side(.record, scale: 1) == Metrics.Dot.record.circle)
+        #expect(RoundButton.side(.record, 1) == Metrics.Dot.record.circle)
     }
 
     @Test func theOneThatMattersIsStrongTheRecordButtonDarkTheRestClear() {
