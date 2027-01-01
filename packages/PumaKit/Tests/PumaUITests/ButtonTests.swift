@@ -3,6 +3,7 @@ import AppKit
 import PumaCore
 import PumaMocks
 @testable import PumaUI
+import SwiftUI
 import Testing
 
 /// Presses every button of the real windows, unseen, and then every button that comes up after it. One that stops the app
@@ -196,6 +197,57 @@ import Testing
         #expect(texts.contains("My languages"), "no words of the page are read: \(texts)")
         #expect(names.allSatisfy { stage.value(of: Button(name: "Languages", number: 0))?.contains($0) == true }, "the dropdown does not say \(names)")
         #expect(texts.filter { text in names.contains { text.contains($0) } }.isEmpty, "the languages are said beside their dropdown too")
+    }
+
+    /// At the narrowest window, a button of a page's header keeps its words and stays in its column: the title gives way,
+    /// an open search gets narrower and stays clear of Start Notetaker, and Search shows its words or only its icon.
+    @Test(arguments: [(ButtonTests.Place.notetaker, false), (.notetaker, true), (.home, false)])
+    func theHeaderKeepsItsButtonsWordsInTheNarrowestWindow(in place: Place, searching: Bool) async throws {
+        let stage = await Stage(place), start = Button(name: "Start Notetaker", number: 0)
+        defer { stage.leave() }
+        if searching { stage.app.library.search = "" }
+        // Their widths in a window of the size it opens at, where there is room for all of it.
+        _ = await stage.resize(to: Metrics.library)
+        let whole = try #require(stage.width(of: start), "\(place.rawValue): no Start Notetaker"), words = stage.width(of: Button(name: "Search", number: 0))
+        let page = try #require(await stage.resize(to: Metrics.libraryMinimum))
+        let frame = try #require(stage.frame(of: start), "\(place.rawValue): no Start Notetaker")
+        // The right edge of the column the header stands in: before the notes' preview, or Home's numbers.
+        let column = page.maxX - Space.page - (place == .notetaker ? Metrics.previewColumn : Metrics.numbersColumn + Space.l)
+        #expect(frame.width >= whole - 0.5, "\(place.rawValue): Start Notetaker is \(frame.width) pt wide, with room \(whole) pt")
+        #expect(frame.maxX <= column + 0.5, "\(place.rawValue): Start Notetaker ends at \(frame.maxX), its column at \(column)")
+        guard place == .notetaker else { return }
+        if searching {
+            let close = try #require(stage.frame(of: Button(name: "Close search", number: 0)))
+            #expect(close.maxX <= frame.minX, "the open search runs under Start Notetaker")
+            return
+        }
+        let search = try #require(stage.width(of: Button(name: "Search", number: 0))), wide = try #require(words)
+        #expect(search >= wide - 0.5 || abs(search - Metrics.control) < 0.5, "Search is \(search) pt wide: cut, neither its words (\(wide) pt) nor its icon")
+    }
+
+    /// Short of room, a folding button shows only its icon, still says its name, and a press still does what it says.
+    @Test func aFoldingButtonFoldsToItsIconAndStillWorks() async throws {
+        var presses = 0
+        let view = NSHostingView(rootView: FoldingButton("Search", symbol: "magnifyingglass") { presses += 1 }.frame(width: Metrics.control * 1.5))
+        view.frame = CGRect(x: 0, y: 0, width: Metrics.control * 1.5, height: Metrics.control)
+        let window = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: true)
+        window.contentView = view
+        _ = NSApplication.shared.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: true as NSNumber, with: "AXEnhancedUserInterface" as NSString)
+        let isNamed = await settle(within: .seconds(5)) {
+            view.layoutSubtreeIfNeeded()
+            return Self.node(named: "Search", in: view) != nil
+        }
+        let button = try #require(isNamed ? Self.node(named: "Search", in: view) : nil, "no button names itself Search")
+        let frame = try #require((button.value(forKey: "accessibilityFrame") as? NSValue)?.rectValue)
+        #expect(abs(frame.width - Metrics.control) < 0.5, "folded, Search is \(frame.width) pt wide")
+        _ = button.perform(NSSelectorFromString("accessibilityPerformPress"))
+        #expect(presses == 1)
+    }
+
+    private static func node(named name: String, in node: NSObject) -> NSObject? {
+        func read(_ key: String) -> Any? { node.responds(to: NSSelectorFromString(key)) ? node.value(forKey: key) : nil }
+        if read("accessibilityRole") as? String == "AXButton", read("accessibilityLabel") as? String == name { return node }
+        return (read("accessibilityChildren") as? [NSObject] ?? []).lazy.compactMap { Self.node(named: name, in: $0) }.first
     }
 
     @Test func aSearchOpensTakesTextAndCloses() async {
@@ -451,6 +503,14 @@ struct Button: Hashable {
     }
 
     var app: AppModel { bench.app }
+
+    /// Makes the main window this size, and tells where it is on the screen.
+    func resize(to size: CGSize) async -> CGRect? {
+        guard let window = shell.window(.library) else { return nil }
+        window.setContentSize(size)
+        await draw()
+        return window.frame
+    }
 
     /// A page of Settings, once the page before it has gone: a dropdown of each page stands for it.
     func show(_ page: LibraryModel.Settings) async {
