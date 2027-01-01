@@ -7,6 +7,7 @@ import PumaCore
 final class LiveReader: SpeechReader, @unchecked Sendable {
     private let engine: SpeechEngine
     private let chosen: [String]
+    private let purpose: Purpose
     private let onWords: @MainActor ([Word]) -> Void
     /// Hears who speaks, from the same sound.
     private let ear: (any VoiceEar)?
@@ -37,6 +38,7 @@ final class LiveReader: SpeechReader, @unchecked Sendable {
         self.onWords = onWords
         self.ear = ear
         chosen = listening.languages
+        purpose = listening.purpose
         clock = Sound.Clock(began: listening.began)
         code = chosen.contains(listening.last) ? listening.last : chosen.first ?? listening.last
         spoken = [LanguageChange(from: 0, code: code)]
@@ -85,11 +87,13 @@ final class LiveReader: SpeechReader, @unchecked Sendable {
         keepUp()
     }
 
-    /// A piece of the accurate pass, once the first minute is there.
+    /// A piece of the accurate pass, once the first minute is there, unless the live words will be the final text.
     private func keepUp() {
         guard let library = engine.library, sound.count >= AccuratePass.first else { return }
         if first == nil { first = library.listen(floats(0..<AccuratePass.first), chosen: chosen) }
-        accurate.keepUp(sound, plan: plan(library).plan, using: library)
+        let (plan, other) = plan(library)
+        guard !purpose.keepsLiveWords(readIn: code, plan: plan, other: other) else { return }
+        accurate.keepUp(sound, plan: plan, using: library)
     }
 
     private func take(_ event: WireEvent) {
@@ -136,6 +140,11 @@ final class LiveReader: SpeechReader, @unchecked Sendable {
         open()
     }
 
+    private func hole(_ range: Range<Int>, _ library: SpeechLibrary) -> [Word] {
+        let kept = sound.kept(range), part = sound[kept]
+        return AccuratePass.sounds(part[...]) ? library.hole(part, at: kept.lowerBound, not: code, among: chosen) : []
+    }
+
     private func placed(_ words: [Word]) -> [Word] { words.map { $0.later(by: Sound.seconds(begin)) } }
     private func floats(_ range: Range<Int>) -> [Float] { Sound.floats(sound[sound.kept(range)]) }
 
@@ -153,7 +162,12 @@ final class LiveReader: SpeechReader, @unchecked Sendable {
         guard let library = engine.library else { return Heard(words: [], seconds: Sound.seconds(sound.count), language: code) }
         let (plan, other) = plan(library)
         spoken = plan.spoken
-        let words = accurate.finish(sound, plan: plan, using: library)
+        let words = purpose.finalWords(readIn: code, plan: plan, other: other, finishLive: {
+            // Those words stand, and only the sentence still open is read again, with all of its context.
+            session?.finish().forEach(take)
+            let live = placed(committed + partial)
+            return chosen.count > 1 ? AccuratePass.filled(live, 0..<sound.count) { hole($0, library) } : live
+        }, accurate: { accurate.finish(sound, plan: plan, using: library) })
         return Heard(words: words, seconds: Sound.seconds(sound.count), language: LanguageChange.longest(of: spoken, in: sound.count) ?? code,
                      otherLanguage: other)
     }

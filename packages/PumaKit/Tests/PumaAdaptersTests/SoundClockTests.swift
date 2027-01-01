@@ -16,7 +16,7 @@ import Testing
 
     /// The sound as the reader placed it, which its ear hears the same as the accurate pass reads it.
     private func heard(_ pushes: [(sound: [Float], at: Double)], began: Date) async -> [Int16] {
-        let ear = KeptEar(), reader = engine.reader(for: Listening(languages: ["en"], last: "en", began: began), ear: ear) { _ in }
+        let ear = KeptEar(), reader = engine.reader(for: Listening(languages: ["en"], last: "en", began: began, purpose: .call), ear: ear) { _ in }
         for push in pushes { reader.push(push.sound, heardAt: began + push.at) }
         let seconds = await reader.finish().seconds
         #expect(seconds == Sound.seconds(ear.sound.count))

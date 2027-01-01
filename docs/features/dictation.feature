@@ -25,6 +25,12 @@ Feature: Dictation
     Given a known dictation app is running
     Then Puma leaves fn to it and listens to Option and D
 
+  Scenario: The words come soon after letting go
+    When the person lets go
+    Then the text is the words heard while they spoke, with the sentence still open read again to its end
+    And that is so only when the check of the first minute heard the language they were heard in, and no language outside the chosen
+    But when either check heard another language, all of it is read again, as a call is
+
   Scenario: Cancel
     When the person presses Escape, or the key chosen for Cancel, or clicks the cross
     Then nothing is pasted and nothing is kept

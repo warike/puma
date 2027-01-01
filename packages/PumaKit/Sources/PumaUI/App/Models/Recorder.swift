@@ -141,7 +141,7 @@ import PumaCore
 
     private func open(_ side: Side, _ kind: Kind, _ began: Date, _ onLost: @escaping @MainActor () -> Void) throws -> Track {
         let source = try sounds.source(for: side, microphone: preferences.microphone)
-        let listening = Listening(languages: preferences.languages, last: preferences.lastLanguage, began: began)
+        let listening = Listening(languages: preferences.languages, last: preferences.lastLanguage, began: began, purpose: kind == .noting ? .call : .dictation)
         // Who speaks matters in a meeting only.
         let ear = kind == .noting ? sorter.ear() : nil
         let reader = speech.reader(for: listening, ear: ear) { [weak self] words in if self?.startedAt == began { self?.live[side] = words } }
