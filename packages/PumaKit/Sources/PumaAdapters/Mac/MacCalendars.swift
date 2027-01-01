@@ -1,3 +1,4 @@
+#if os(macOS)
 import EventKit
 import PumaCore
 
@@ -50,3 +51,4 @@ public final class MacCalendars: CalendarSource {
         MeetingEvent.readable(person.name ?? String(person.url.absoluteString.dropFirst("mailto:".count)))
     }
 }
+#endif

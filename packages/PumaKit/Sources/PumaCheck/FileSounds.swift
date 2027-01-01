@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 import PumaAdapters
 import PumaCore
@@ -61,3 +62,4 @@ struct FileSound: Sendable {
         return nil
     }
 }
+#endif

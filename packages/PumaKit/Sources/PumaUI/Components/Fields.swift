@@ -26,7 +26,9 @@ public struct SearchField: View {
                     next()
                     isTyping = true
                 }
+                #if os(macOS)
                 .onExitCommand(perform: close)
+                #endif
             IconButton("xmark", "Close search", edge: .trailing, act: close)
         }
         .task { isTyping = true }

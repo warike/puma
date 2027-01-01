@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 import PumaCore
 
@@ -174,3 +175,4 @@ extension Benchmark {
         }
     }
 }
+#endif

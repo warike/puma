@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import Carbon.HIToolbox
 
@@ -63,3 +64,4 @@ import Carbon.HIToolbox
         tap = nil
     }
 }
+#endif

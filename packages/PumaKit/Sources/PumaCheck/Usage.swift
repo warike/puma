@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 
 /// What this process has used so far, as macOS counts it.
@@ -66,3 +67,4 @@ struct Spent: Codable {
         footprintMB = end.footprint
     }
 }
+#endif

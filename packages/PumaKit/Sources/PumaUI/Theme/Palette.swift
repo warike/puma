@@ -1,4 +1,8 @@
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import SwiftUI
 
 /// Every colour of the app, in light and in dark. The island is always black, so its colours have one form.
@@ -67,6 +71,7 @@ public enum Palette {
     }
 }
 
+#if os(macOS)
 extension Color {
     fileprivate init(_ light: Int, _ dark: Int) {
         self.init(nsColor: NSColor(name: nil) { NSColor(hex: $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light) })
@@ -81,3 +86,20 @@ extension NSColor {
         self.init(srgbRed: part(16), green: part(8), blue: part(0), alpha: 1)
     }
 }
+#else
+/// The same pairs on the iPhone and the iPad, read in the light or dark the person chose.
+extension Color {
+    fileprivate init(_ light: Int, _ dark: Int) {
+        self.init(uiColor: UIColor { UIColor(hex: $0.userInterfaceStyle == .dark ? dark : light) })
+    }
+
+    fileprivate init(_ hex: Int) { self.init(uiColor: UIColor(hex: hex)) }
+}
+
+extension UIColor {
+    fileprivate convenience init(hex: Int) {
+        let part = { (shift: Int) in CGFloat(hex >> shift & 255) / 255 }
+        self.init(red: part(16), green: part(8), blue: part(0), alpha: 1)
+    }
+}
+#endif

@@ -1,3 +1,4 @@
+#if os(macOS)
 import AVFoundation
 import CoreAudio
 import PumaCore
@@ -71,3 +72,4 @@ public final class SystemSound: SoundSource {
         tap = .none
     }
 }
+#endif

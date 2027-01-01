@@ -1,4 +1,8 @@
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import PumaCore
 import SwiftUI
 
@@ -49,7 +53,7 @@ public struct ConnectCard: View {
         }
         .eases(with: words)
         .onChange(of: step.wantsCode, initial: true) { _, wantsCode in if wantsCode { seen = Clipboard.changes } }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: becameActive)) { _ in
             if step.wantsCode, let copied = Clipboard.copied(since: &seen) { actions.paste(copied, false) }
         }
     }
@@ -145,4 +149,13 @@ private struct SignMark: View {
     }
 
     var body: some View { Image(systemName: symbol).font(Typeface.symbol(13)).edgeIcon(words).foregroundStyle(colour).tip(words, edge: .leading) }
+}
+
+/// The app came to the front again.
+@MainActor private var becameActive: Notification.Name {
+    #if os(macOS)
+    NSApplication.didBecomeActiveNotification
+    #else
+    UIApplication.didBecomeActiveNotification
+    #endif
 }

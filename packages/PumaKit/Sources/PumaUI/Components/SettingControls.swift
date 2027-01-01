@@ -21,7 +21,11 @@ public struct ChoicePicker<Value: Hashable & Sendable>: View {
 
     @ViewBuilder public var body: some View {
         let picker = Picker(name, selection: $selection) { ForEach(choices) { Text($0.name).tag($0.id) } }.labelsHidden()
+        #if os(macOS)
         if isOpen { picker.pickerStyle(.radioGroup) } else { picker.settingWidth() }
+        #else
+        if isOpen { picker.pickerStyle(.inline) } else { picker.settingWidth() }
+        #endif
     }
 }
 

@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import Carbon.HIToolbox
 import PumaCore
@@ -145,3 +146,4 @@ public final class MacShortcuts: ShortcutKeys {
         }
     }
 }
+#endif

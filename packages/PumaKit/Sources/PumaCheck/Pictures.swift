@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 
 /// Pictures of windows that nobody sees, drawn by the windows themselves.
@@ -40,3 +41,4 @@ import AppKit
         for part in view.subviews { if part.className.hasSuffix("NSScrollPocket") { part.isHidden = true } else { hideScrollBlur(in: part) } }
     }
 }
+#endif

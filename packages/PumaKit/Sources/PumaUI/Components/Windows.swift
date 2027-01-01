@@ -1,6 +1,6 @@
-import AppKit
 import SwiftUI
-
+#if os(macOS)
+import AppKit
 /// Floats over every app and space, and never takes the focus from the one being typed in.
 public final class FloatingPanel: NSPanel {
     /// `isUnseen`: for a test that must not show anything or take a click.
@@ -73,6 +73,8 @@ public final class PageWindow: NSWindow, NSWindowDelegate {
     public func windowDidBecomeKey(_ notification: Notification) { onKey() }
 }
 
+#endif
+
 /// Makes the page's window taller.
 struct GrowWindow: Sendable {
     let grow: @MainActor @Sendable (CGFloat) -> Void
@@ -102,6 +104,7 @@ extension View {
     public func growsWindowToShowAll() -> some View { modifier(ShowsAll()) }
 }
 
+#if os(macOS)
 /// A menu item that knows what to do.
 public final class ActItem: NSMenuItem {
     private let act: () -> Void
@@ -117,3 +120,4 @@ public final class ActItem: NSMenuItem {
 
     @objc private func run() { act() }
 }
+#endif

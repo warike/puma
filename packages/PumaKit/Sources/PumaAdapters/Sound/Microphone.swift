@@ -1,3 +1,4 @@
+#if os(macOS)
 import AVFoundation
 import CoreAudio
 import PumaCore
@@ -80,3 +81,4 @@ public final class Microphone: SoundSource {
         engine.stop()
     }
 }
+#endif

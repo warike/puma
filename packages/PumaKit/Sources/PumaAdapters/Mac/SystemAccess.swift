@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import AVFoundation
 import PumaCore
@@ -66,3 +67,4 @@ public final class SystemAccess: MacAccess {
 
     public func open(_ url: URL) { NSWorkspace.shared.open(url) }
 }
+#endif

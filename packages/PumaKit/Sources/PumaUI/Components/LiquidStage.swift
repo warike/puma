@@ -1,10 +1,14 @@
+#if os(macOS)
 import AppKit
+#endif
 import SwiftUI
 
 /// Moves the springs of a shape, once for each frame of the screen, until it is still.
 @MainActor @Observable final class LiquidMotion {
     private(set) var spring: LiquidSpring
+    #if os(macOS)
     @ObservationIgnored private var link: CADisplayLink?
+    #endif
     @ObservationIgnored private var last: CFTimeInterval = 0
 
     init(_ outline: LiquidOutline) { spring = LiquidSpring(outline) }
@@ -12,6 +16,7 @@ import SwiftUI
     /// `isStill`: the person asked for less motion, so it jumps.
     func move(to outline: LiquidOutline, isStill: Bool) {
         spring.aim(at: outline)
+        #if os(macOS)
         // A display that sleeps never ticks and shows nothing, even when it fell asleep on the way: there, and with no
         // display at all, the shape takes its new form at once.
         guard !isStill, let screen = NSScreen.main, !screen.isAsleep else {
@@ -23,7 +28,14 @@ import SwiftUI
         let link = screen.displayLink(target: self, selector: #selector(step))
         link.add(to: .main, forMode: .common)
         self.link = link
+        #else
+        // The phone shows no notch: the shape takes its new form at once.
+        _ = isStill
+        spring.jump()
+        #endif
     }
+
+    #if os(macOS)
 
     @objc private func step(_ link: CADisplayLink) {
         spring.advance(by: link.timestamp - last)
@@ -35,13 +47,18 @@ import SwiftUI
         link?.invalidate()
         link = nil
     }
+    #else
+    func stop() {}
+    #endif
 }
 
+#if os(macOS)
 extension NSScreen {
     fileprivate var isAsleep: Bool {
         (deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID).map { CGDisplayIsAsleep($0) != 0 } ?? false
     }
 }
+#endif
 
 /// The black shape at the top of the screen, and what is in it.
 public struct LiquidStage<Content: View>: View {
