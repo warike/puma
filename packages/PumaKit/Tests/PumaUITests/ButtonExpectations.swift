@@ -62,7 +62,14 @@ extension ButtonTests {
         "Stop listening": .leaves { $0.keyboard.listening == nil }, "Remove shortcut": .changes([.setting]),
         "Reset to default": .leaves(or: [.setting]) { $0.preferences.shortcuts == ShortcutMap() },
         "Norwegian": .changes([.setting]), "Portuguese": .changes([.setting]), "Spanish": .changes([.setting]), "Swedish": .changes([.setting]),
-    ]
+        // The iPhone's and the iPad's app; at the end, each line of its notes, named by its time, opens its note there.
+        "phoneNotes: Start Notetaker": .changes([.recording]), "phoneFreshNotes: Start Notetaker": .changes([.recording]),
+        "phoneRecording: Stop": .changes([.recording]),
+        // The Puma keyboard asks the app, which plays it here by hand; its keys type into the field without Puma.
+        "keyboardReady: Dictate": .changes([.asked]), "keyboardListening: Finish and paste": .changes([.asked]),
+        "keyboardListening: Cancel": .changes([.asked]),
+        "Space": .changes([.typed]), "Delete": .changes([.typed]), "Return": .changes([.typed]), "Next keyboard": .changes([.typed]),
+    ].merging(Stage.notes.map { ("phoneNotes: \($0.date.time), \($0.shortTitle)", .changes([.page])) }) { first, _ in first }
 }
 
 /// What a person sees change, or what a port of the app is asked to do.
@@ -86,6 +93,10 @@ enum Change: String, CaseIterable {
     case writing
     /// The recorder starts or stops.
     case recording
+    /// The Puma keyboard asks the app for a dictation, or opens it.
+    case asked
+    /// A key of the Puma keyboard types into the field.
+    case typed
 
     /// How long a press may take to show: a press changes the app at once, but a sign-in, a writer, a calendar and the
     /// recorder are ports whose mocks answer on a task of their own. A limit only to fail by.
