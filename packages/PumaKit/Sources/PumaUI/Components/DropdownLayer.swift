@@ -8,35 +8,37 @@ extension View {
 
 private struct DropdownLayer: ViewModifier {
     let dropdowns: Dropdowns
-    @State private var size: CGSize = .zero
 
     func body(content: Content) -> some View {
-        content.environment(dropdowns).coordinateSpace(.named(Dropdowns.space))
-            .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
-            .overlayPreferenceValue(OpenDropdownKey.self, alignment: .topLeading) { open in
-                if let open { layer(open) }
+        content.environment(dropdowns).overlayPreferenceValue(OpenDropdownKey.self, alignment: .topLeading) { open in
+            if let open {
+                // lint:allow geometry-reader the layer takes the whole window on purpose, and reads where the dropdown is from its anchor
+                GeometryReader { proxy in layer(open, at: proxy[open.anchor], in: proxy.size) }
             }
-    }
-
-    private func layer(_ open: OpenDropdown) -> some View {
-        let place = place(open)
-        return ZStack(alignment: .topLeading) {
-            Rectangle().fill(.clear).contentShape(.rect).onTapGesture(perform: close).accessibilityHidden(true)
-            DropdownList(open: open, height: place.height, close: close)
-                .frame(minWidth: open.frame.width, maxWidth: Metrics.dropdownList.width).fixedSize(horizontal: true, vertical: false)
-                .frame(width: max(open.frame.maxX, open.frame.width), alignment: .trailing)
-                .offset(y: place.top).arrives(.veil).id(open.name)
         }
     }
 
+    private func layer(_ open: OpenDropdown, at frame: CGRect, in size: CGSize) -> some View {
+        let place = place(open, at: frame, in: size)
+        // Everything beside the list is one button that closes it; VoiceOver finds only the two.
+        return ZStack(alignment: .topLeading) {
+            Button(action: close) { Rectangle().fill(.clear) }.buttonStyle(.words()).accessibilityLabel("Close the list")
+            DropdownList(open: open, height: place.height, close: close)
+                .frame(minWidth: frame.width, maxWidth: Metrics.dropdownList.width).fixedSize(horizontal: true, vertical: false)
+                .frame(width: max(frame.maxX, frame.width), alignment: .trailing)
+                .offset(y: place.top).arrives(.veil).id(open.name)
+        }
+        .accessibilityElement(children: .contain).accessibilityAddTraits(.isModal)
+    }
+
     /// How tall the list is, and where its top is: below the dropdown, or above it when there is more room there.
-    private func place(_ open: OpenDropdown) -> (top: CGFloat, height: CGFloat) {
+    private func place(_ open: OpenDropdown, at frame: CGRect, in size: CGSize) -> (top: CGFloat, height: CGFloat) {
         let count = CGFloat(open.lines.count), gap = Space.xs, margin = Space.s
         let whole = min(Metrics.dropdownList.height, count * Metrics.control + max(count - 1, 0) * Space.xxs + 2 * Space.xs)
-        let below = size.height - open.frame.maxY - gap - margin, above = open.frame.minY - gap - margin
+        let below = size.height - frame.maxY - gap - margin, above = frame.minY - gap - margin
         let isUp = below < whole && above > below
         let height = max(min(whole, isUp ? above : below), Metrics.control)
-        return (isUp ? open.frame.minY - gap - height : open.frame.maxY + gap, height)
+        return (isUp ? frame.minY - gap - height : frame.maxY + gap, height)
     }
 
     private func close() { dropdowns.open = nil }
@@ -70,7 +72,7 @@ private struct DropdownList: View {
         .onKeyPress(.return) { choose(lit) }
         .onKeyPress(.space) { choose(lit) }
         .onExitCommand(perform: close)
-        .accessibilityElement(children: .contain).accessibilityLabel(open.name).accessibilityAddTraits(.isModal)
+        .accessibilityElement(children: .contain).accessibilityLabel(open.name)
         .task {
             lit = open.lines.first { $0.isChosen }?.id
             isFocused = true

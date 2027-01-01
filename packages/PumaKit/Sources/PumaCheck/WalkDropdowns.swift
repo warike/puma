@@ -10,7 +10,7 @@ extension Walk {
     ].enumerated().map { MicrophoneChoice(id: "made-up-\($0.offset)", name: $0.element) }
 
     /// Every dropdown of Settings closed and open, in light and dark, and a long list of long names that scrolls within
-    /// itself. Each list is drawn above the page, and a click beside it closes it.
+    /// itself. Each list is drawn above the page.
     func dropdowns() async {
         let before = app.preferences.theme
         sounds.microphones = Self.longMicrophones
@@ -31,7 +31,6 @@ extension Walk {
         dropdowns(.library)?.open = name
         await pause(0.4)
         self.picture(picture, .library)
-        clickAside(in: .library)
-        check("a click beside the list of \(name) closes it", await wait(1) { dropdowns(.library)?.open == nil })
+        dropdowns(.library)?.open = nil
     }
 }

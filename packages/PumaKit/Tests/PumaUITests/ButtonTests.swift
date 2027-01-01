@@ -130,6 +130,18 @@ import Testing
         #expect(stage.app.preferences.place == before)
     }
 
+    /// A list comes up under its dropdown where there is room, and a click beside it closes it.
+    @Test func aListOpensBelowAndClosesOnAClickBeside() async throws {
+        let stage = await Stage(.settings), microphone = Button(name: "Microphone", number: 0), same = Button(name: "Same as macOS", number: 0)
+        defer { stage.leave() }
+        let button = try #require(stage.frame(of: microphone))
+        await stage.press(microphone)
+        let line = try #require(stage.frame(of: same), "pressing the dropdown opens no list")
+        #expect(line.maxY <= button.minY, "the list is above its dropdown: \(line) over \(button)")
+        await stage.press(Button(name: "Close the list", number: 0))
+        #expect(!stage.buttons().contains(same), "a click beside the list leaves it open")
+    }
+
     /// A list whose page goes stays closed when the page comes back.
     @Test func aListClosesWithItsPage() async {
         let stage = await Stage(.settings), dark = Button(name: "Dark", number: 0)
@@ -340,9 +352,12 @@ struct Button: Hashable {
     func turnedOff() -> Set<Button> { Set(nodes().filter { Self.isTrue($0.value, "isAccessibilityEnabled") == false }.keys) }
 
     /// How wide a button is drawn.
-    func width(of button: Button) -> CGFloat? {
+    func width(of button: Button) -> CGFloat? { frame(of: button)?.width }
+
+    /// Where a button is drawn, on the screen: up is more.
+    func frame(of button: Button) -> CGRect? {
         let frame = NSSelectorFromString("accessibilityFrame")
-        return nodes()[button].flatMap { $0.responds(to: frame) ? ($0.value(forKey: "accessibilityFrame") as? NSValue)?.rectValue.width : nil }
+        return nodes()[button].flatMap { $0.responds(to: frame) ? ($0.value(forKey: "accessibilityFrame") as? NSValue)?.rectValue : nil }
     }
 
     /// The meeting window three times as wide, so that nothing in it is short of room.
@@ -375,9 +390,10 @@ struct Button: Hashable {
 
     var app: AppModel { bench.app }
 
-    /// A page of Settings, as its button in the sidebar shows it.
+    /// A page of Settings, as its button in the sidebar shows it, once the page before it has gone.
     func show(_ page: LibraryModel.Settings) async {
         bench.app.library.settings = page
+        try? await Task.sleep(for: .milliseconds(300))
         await draw()
     }
 

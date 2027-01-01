@@ -11,7 +11,6 @@ public struct Dropdown<Value: Hashable>: View {
     private let pick: @MainActor (Value) -> Void
     private let isMany: Bool
     @Environment(Dropdowns.self) private var dropdowns: Dropdowns?
-    @State private var frame: CGRect = .zero
     @FocusState private var isFocused: Bool
 
     /// One of several.
@@ -60,19 +59,22 @@ public struct Dropdown<Value: Hashable>: View {
         .onDisappear { if isOpen { dropdowns?.open = nil } }
         .help(shown)
         .accessibilityLabel(name).accessibilityValue(shown)
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Dropdowns.space)) } action: { frame = $0 }
-        .preference(key: OpenDropdownKey.self, value: isOpen ? list : nil)
+        .anchorPreference(key: OpenDropdownKey.self, value: .bounds, transform: list)
     }
 
     private func toggle() { dropdowns?.open = isOpen ? nil : name }
 
-    private var list: OpenDropdown {
-        let values = choices.map(\.id), pick = pick
+    /// The open list, handed up with where its dropdown is; none while it is closed.
+    private var list: (Anchor<CGRect>) -> OpenDropdown? {
+        guard isOpen else { return { _ in nil } }
+        let values = choices.map(\.id), pick = pick, name = name, isMany = isMany
         let lines = choices.enumerated().map { OpenDropdown.Line(id: $0.offset, name: $0.element.name, isChosen: isChosen($0.element.id)) }
-        return OpenDropdown(name: name, frame: frame, lines: lines, isMany: isMany) { place in
-            guard values.indices.contains(place) else { return false }
-            pick(values[place])
-            return true
+        return { anchor in
+            OpenDropdown(name: name, anchor: anchor, lines: lines, isMany: isMany) { place in
+                guard values.indices.contains(place) else { return false }
+                pick(values[place])
+                return true
+            }
         }
     }
 }
@@ -80,7 +82,6 @@ public struct Dropdown<Value: Hashable>: View {
 /// Which dropdown of a window is open, by its name: one at a time.
 @MainActor @Observable public final class Dropdowns {
     public var open: String?
-    nonisolated static let space = "dropdowns"
 
     public init() {}
 }
@@ -93,8 +94,8 @@ struct OpenDropdown {
     }
 
     let name: String
-    /// Where the dropdown is, in the layer.
-    let frame: CGRect
+    /// Where the dropdown is.
+    let anchor: Anchor<CGRect>
     let lines: [Line]
     /// Stays open after a pick: a tick more, or one less.
     let isMany: Bool

@@ -196,16 +196,8 @@ import PumaUI
     /// The open dropdown of a window.
     func dropdowns(_ window: WindowsModel.Window) -> Dropdowns? { shell.dropdowns(window) }
 
-    /// A click near the bottom corner of a window, away from everything on it.
-    func clickAside(in window: WindowsModel.Window) {
-        guard let page = shell.window(window) else { return }
-        let at = NSPoint(x: Space.xl, y: Space.xl)
-        send(.leftMouseDown, at, to: page)
-        send(.leftMouseUp, at, to: page)
-    }
-
-    private func send(_ type: NSEvent.EventType, _ at: NSPoint, to window: NSWindow? = nil) {
-        let panel = window ?? shell.islandPanel
+    private func send(_ type: NSEvent.EventType, _ at: NSPoint) {
+        let panel = shell.islandPanel
         let event = NSEvent.mouseEvent(with: type, location: at, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                                        windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)
         if let event { panel.sendEvent(event) }

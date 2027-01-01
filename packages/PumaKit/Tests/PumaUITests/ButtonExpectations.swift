@@ -50,7 +50,7 @@ extension ButtonTests {
         "Conference room array microphone with echo cancelling": .leaves(or: [.panel]) { $0.preferences.microphone == "array" },
         // A dropdown opens its list, or closes it.
         "Microphone": .changes([.panel]), "Languages": .changes([.panel]), "Controls": .changes([.panel]), "Theme": .changes([.panel]),
-        "Who writes summaries": .changes([.panel]),
+        "Who writes summaries": .changes([.panel]), "Close the list": .changes([.panel]),
         "Switch": .leaves { $0.preferences.microphone == "phones" }, "Don't Switch": .leaves { $0.preferences.microphone == "desk" },
         "Hear calls": .changes([.setting]), "Live text": .changes([.setting]), "Notice meetings": .changes([.setting]),
         "Add Italian": .leaves { $0.preferences.languages.contains("it") }, "Afrikaans": .changes([.setting]), "Danish": .changes([.setting]),

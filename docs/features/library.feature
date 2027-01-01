@@ -69,7 +69,7 @@ Feature: The main window
     And a pick closes it; a language is ticked, or loses its tick, and the list stays open
     And a click anywhere else closes it, and so does Escape, and nothing is chosen
     And with the keyboard Space or Return opens it, the arrows go from line to line, Return picks, and the keys go back to the dropdown
-    And VoiceOver reads it as a button with its choice, and the chosen lines as selected
+    And VoiceOver reads it as a button with its choice, the chosen lines as selected, and while it is open only the list and a button that closes it
 
   Scenario: Opening Settings
     When the person opens Settings, or the sheet to name the voices of a note
