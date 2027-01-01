@@ -312,6 +312,19 @@ test('a test never opens the real microphone nor asks for it', () => {
   assert.deepEqual(mic('#expect(bench.access.askedForMicrophone == 1)'), [], 'counting a double\'s questions asks nothing');
 });
 
+test('a test copies onto a board of its own, never one of a fixed name or the general one', () => {
+  const boards = (line) => tests.sharedBoards([{ path: TEST, source: suite(line) }]).map(({ rule, line: at }) => `${rule}:${at}`);
+  for (const shared of ['Clipboard.board = NSPasteboard(name: .init("puma-tests"))', 'let board = NSPasteboard(name: NSPasteboard.Name("puma-check"))',
+    'let board = NSPasteboard(name: "puma")', 'Clipboard.board = NSPasteboard.general',
+    'let board = NSPasteboard(name: NSPasteboard.Name(rawValue: "puma"))', 'let name = NSPasteboard.Name("puma")']) {
+    assert.deepEqual(boards(shared), ['test-shared-board:4'], shared);
+  }
+  for (const own of ['let board = NSPasteboard.withUniqueName()', 'let board = NSPasteboard(name: .init("puma-test-\\(UUID().uuidString)"))',
+    '// not NSPasteboard(name: .init("puma-tests"))', 'let words = String.init("not a board")']) {
+    assert.deepEqual(boards(own), [], own);
+  }
+});
+
 test('every wait left in WAITS says why', () => {
   for (const wait of tests.WAITS) assert.ok(wait.why?.length > 5 && wait.path.startsWith('packages/PumaKit/Tests/'), JSON.stringify(wait));
 });

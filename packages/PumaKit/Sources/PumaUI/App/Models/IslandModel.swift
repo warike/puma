@@ -57,7 +57,10 @@ import PumaCore
 
     /// Moves the pill by what the pointer moved. The shell knows how.
     @ObservationIgnored var onDrag: (_ by: CGSize, _ isDropped: Bool) -> Void = { _, _ in }
-    public private(set) var isPointed = false
+    /// Where the pointer is: away, or on the pill, holding the time of the toast it found there.
+    public enum Pointer: Equatable { case away, on(holdsToast: Bool) }
+    public private(set) var pointer = Pointer.away
+    public var isPointed: Bool { pointer != .away }
     /// The icon of the open row that the pointer is on, or was on last.
     public private(set) var pointed = 0
     public private(set) var card: Card?
@@ -65,8 +68,6 @@ import PumaCore
     @ObservationIgnored var secondsToAnswer = 15.0
     @ObservationIgnored private var leaving: Task<Void, Never>?
     @ObservationIgnored private var expiring: Task<Void, Never>?
-    /// The pointer on the pill holds the time of its toast; only its leaving lets it go.
-    @ObservationIgnored private var holdsToast = false
 
     private let recorder: Recorder
     private let meeting: MeetingModel
@@ -128,17 +129,18 @@ import PumaCore
         leaving?.cancel()
         guard isInside != isPointed else { return }
         guard !isInside else {
-            isPointed = true
+            // The pointer on the pill holds the time of its toast; only its leaving lets it go.
+            pointer = .on(holdsToast: toast != nil)
             expiring?.cancel()
-            holdsToast = toast != nil
-            if holdsToast { toasts.hold(true) }
+            if pointer == .on(holdsToast: true) { toasts.hold(true) }
             return
         }
         leaving = later(.seconds(Self.secondsToLeave)) { [weak self] in
-            self?.isPointed = false
-            self?.expire()
-            if self?.holdsToast == true { self?.toasts.hold(false) }
-            self?.holdsToast = false
+            guard let self else { return }
+            let held = pointer == .on(holdsToast: true)
+            pointer = .away
+            expire()
+            if held { toasts.hold(false) }
         }
     }
 
