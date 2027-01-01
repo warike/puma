@@ -20,7 +20,7 @@ Feature: The pill at the side
     Then the pill is a capsule with moving bars
     And a dictation has a cross and a tick, and the notetaker a square and an arrow to the note
     And each of them stands at least 8 points from the edge of the capsule
-    And pointing at the notetaker's capsule shows what is said beside it, once there is something to read: 20 words
+    And pointing at the notetaker's capsule shows what is said beside it, once 20 words are said
 
   Scenario: Beside the pill
     Given the pill at the left or at the right

@@ -146,6 +146,8 @@ import Testing
         bench.app.windows.hide(.meeting)
         bench.app.island.point(isInside: true)
         #expect(bench.app.island.panel == .none)
+        bench.app.meeting.edit(thoughts: NothingToReadTests.enough[0].sentences[0])
+        #expect(bench.app.island.panel == .none, "what is typed is not shown beside the pill")
         bench.sounds.sources[.room]?.play()
         #expect(await bench.settle { bench.app.island.panel == .talk })
     }

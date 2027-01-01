@@ -42,4 +42,4 @@ Feature: The notch
   Scenario: What is said
     Given the notetaker runs and its note is not open
     When the pointer goes onto the island
-    Then what is said hangs under the camera, once there is something to read: 20 words
+    Then what is said hangs under the camera, once 20 words are said
