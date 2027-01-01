@@ -2,8 +2,25 @@ import SwiftUI
 
 /// Bars that move with the voice.
 public struct SoundBars: View {
-    /// White while dictating, green while the notetaker runs.
-    public enum Look { case dictating, noting }
+    /// White while dictating, green while the notetaker runs: in the black of the island and the pill. On the keyboard of
+    /// the iPhone and the iPad, the middle of what it shows: larger, in the ink of the page, white on dark.
+    public enum Look {
+        case dictating, noting, keys
+
+        var fill: Color {
+            switch self {
+            case .dictating: Palette.Island.ink
+            case .noting: Palette.Island.voice
+            case .keys: Palette.ink
+            }
+        }
+
+        /// How thick a bar is, how long when silent, how much longer at the loudest, and the room between two.
+        var thin: CGFloat { self == .keys ? Metrics.Keys.soundBar : Metrics.Island.bar }
+        var quiet: CGFloat { self == .keys ? Metrics.Keys.quietBar : Metrics.Island.quietBar }
+        var loud: CGFloat { self == .keys ? Metrics.Keys.loudBar : Metrics.Island.loudBar }
+        var gap: CGFloat { self == .keys ? Space.xs : Space.xxs }
+    }
     private struct Bar: Identifiable { let id: Int, level: Double }
 
     private let bars: [Bar]
@@ -18,11 +35,11 @@ public struct SoundBars: View {
     }
 
     public var body: some View {
-        let line = isStacked ? AnyLayout(VStackLayout(spacing: Space.xxs)) : AnyLayout(HStackLayout(spacing: Space.xxs))
+        let line = isStacked ? AnyLayout(VStackLayout(spacing: look.gap)) : AnyLayout(HStackLayout(spacing: look.gap))
         line {
             ForEach(bars) { bar in
-                let long = Metrics.Island.quietBar + bar.level * Metrics.Island.loudBar, thin = Metrics.Island.bar
-                Capsule().fill(look == .noting ? Palette.Island.voice : Palette.Island.ink).frame(width: isStacked ? long : thin, height: isStacked ? thin : long)
+                let long = look.quiet + bar.level * look.loud
+                Capsule().fill(look.fill).frame(width: isStacked ? long : look.thin, height: isStacked ? look.thin : long)
             }
         }
         .accessibilityHidden(true)
