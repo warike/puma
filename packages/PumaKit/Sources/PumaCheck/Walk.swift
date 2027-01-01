@@ -63,6 +63,7 @@ import PumaUI
         await meeting()
         await twoVoices()
         await library()
+        await shortcuts()
         await loudspeaker()
         guard failed == 0 else { fail("\(failed) checks") }
         print("PASS")

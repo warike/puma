@@ -73,6 +73,12 @@ public final class CursorTyper: TextTyper {
         }
     }
 
+    public func copy(_ text: String) {
+        loan = nil
+        board.clearContents()
+        board.setString(text, forType: .string)
+    }
+
     private func contents() -> Clipboard {
         (board.pasteboardItems ?? []).map { item in
             item.types.compactMap { type in item.data(forType: type).map { (type, $0) } }

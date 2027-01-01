@@ -183,7 +183,15 @@ import Testing
         #expect(readings <= 1)
     }
 
-    @Test func withoutFnTheKeyIsOptD() { #expect(MacShortcuts().names.dictate == "Opt+D") }
+    /// One key for two actions: macOS gives it once, and the other comes back refused. A key nobody presses, gone at once.
+    @Test func aKeyMacOSGivesOnceIsRefusedTheSecondTime() {
+        let keys = MacShortcuts(), rare = Shortcut.code(80, "F19", [.control, .option, .shift, .command])
+        let refused = keys.bind([.pasteLast: [rare], .copyLast: [rare]], to: ShortcutActions(down: { _ in }, up: { _ in }, chord: {}, changed: {}))
+        #expect(refused == [rare])
+        // Cancel's keys are tried at once, though taken only while dictating.
+        #expect(keys.bind([.pasteLast: [rare], .cancel: [rare]], to: ShortcutActions(down: { _ in }, up: { _ in }, chord: {}, changed: {})) == [rare])
+        #expect(keys.bind([:], to: ShortcutActions(down: { _ in }, up: { _ in }, chord: {}, changed: {})).isEmpty)
+    }
 
     @Test func aFolderWithoutModelsIsAnError() async {
         let nowhere = URL(fileURLWithPath: "/nowhere")

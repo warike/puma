@@ -71,6 +71,9 @@ public enum Metrics {
     public static let stepCard: CGFloat = 120
     public static let stepPicture = CGSize(width: 136, height: 76)
     public static let awayFromEnd: CGFloat = 60
+    /// A field that shows the keys of a shortcut, and the sheet of them.
+    public static let shortcutField: CGFloat = 240
+    public static let shortcutsSheet = CGSize(width: 680, height: 640)
 
     /// The pill at the side of the screen.
     public enum Side {

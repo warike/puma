@@ -105,6 +105,8 @@ import PumaUI
         typed.append((text, ContinuousClock.now))
         return true
     }
+
+    func copy(_ text: String) {}
 }
 
 extension Duration {

@@ -49,6 +49,11 @@ extension ButtonTests {
         "Hear calls": .changes([.setting]), "Live text": .changes([.setting]), "Notice meetings": .changes([.setting]),
         "Add Italian": .leaves { $0.preferences.languages.contains("it") }, "Afrikaans": .changes([.setting]), "Danish": .changes([.setting]),
         "Dutch": .changes([.setting]), "English": .changes([.setting]), "Icelandic": .changes([.setting]), "Italian": .changes([.setting]),
+        // The sheet of shortcuts. A field that listens hands the next key to the mock keys, which no test presses here.
+        "Change": .leaves { $0.keyboard.isShown }, "Shortcuts…": .leaves { $0.keyboard.isShown }, "Done": .leaves { !$0.keyboard.isShown },
+        "Edit shortcut": .leaves { $0.keyboard.listening != nil }, "Add shortcut": .leaves { $0.keyboard.listening?.key == nil && $0.keyboard.listening != nil },
+        "Stop listening": .leaves { $0.keyboard.listening == nil }, "Remove shortcut": .changes([.setting]),
+        "Reset to default": .leaves(or: [.setting]) { $0.preferences.shortcuts == ShortcutMap() },
         "Norwegian": .changes([.setting]), "Portuguese": .changes([.setting]), "Spanish": .changes([.setting]), "Swedish": .changes([.setting]),
     ]
 }

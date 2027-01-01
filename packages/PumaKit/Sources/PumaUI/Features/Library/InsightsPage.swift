@@ -36,7 +36,7 @@ struct InsightsPage: View {
     private func words(_ insights: Insights) -> some View {
         StatCard("Words dictated") {
             CountingNumber(insights.dictatedWords)
-            Text(Insights.likeness(of: insights.dictatedWords) ?? "Hold \(app.shortcuts.dictate) and speak.").textStyle(.body, .soft)
+            Text(Insights.likeness(of: insights.dictatedWords) ?? "\(app.shortcuts.holdAndSpeak).").textStyle(.body, .soft)
         } drawing: {
             LineDrawing(.pages)
         }
@@ -58,7 +58,7 @@ struct InsightsPage: View {
                 Text(Insights.comparedWithTyping(wordsPerMinute)).textStyle(.body, .onGreenSoft)
                 SpeedGauge(wordsPerMinute, of: Insights.fastest, unit: "words a minute").padding(.top, Space.xl)
             } else {
-                Text("Not known yet. Hold \(app.shortcuts.dictate) and speak, and it is worked out from how long you took.").textStyle(.body, .onGreenSoft)
+                Text("Not known yet. \(app.shortcuts.holdAndSpeak), and it is worked out from how long you took.").textStyle(.body, .onGreenSoft)
             }
             Text("typing is about \(Insights.typing)").textStyle(.body, .onGreenSoft).frame(maxWidth: .infinity).padding(.top, Space.s)
         }

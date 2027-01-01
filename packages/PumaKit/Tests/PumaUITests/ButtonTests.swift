@@ -12,6 +12,7 @@ import Testing
         case sideChoices, notchChoices, sideDictating, notchDictating, sideNoting, notchNoting, call, meetingSoon, stopped, keep, language, paste, microphone
         case noPaste, summaries, claudeWaiting, wrongCode, chatgptWaiting, toolMissing, noNetwork, connected
         case opening, tookTooLong, codeExpired, refused, signedOut, notChosen, macOff, macOffNote
+        case shortcuts, shortcutListening, shortcutConflict, shortcutSaved
     }
 
     /// Found, never pressed, and why.
@@ -83,6 +84,10 @@ import Testing
             print("menu: \(item.title)")
             #expect(item.action.map { NSApplication.shared.sendAction($0, to: item.target, from: item) } == true)
         }
+        // Dictate and Start Notetaker started something: it ends here, so nothing of it runs on into the next test.
+        bench.app.dictation.cancel()
+        bench.app.notetaker.stop()
+        _ = await bench.settle { bench.app.recorder.mode == .idle }
     }
 
     /// The suggestion of the ask bar fits the note, and keeps its whole words in the meeting window: the hint gives way.
@@ -179,6 +184,7 @@ struct Button: Hashable {
         case .microphone: 
             bench.sounds.connect(Bench.headphones, isUsed: true)
             _ = await bench.settle { app.island.card != nil }
+        case .shortcuts, .shortcutListening, .shortcutConflict, .shortcutSaved: shortcuts()
         case .summaries, .claudeWaiting, .wrongCode, .chatgptWaiting, .toolMissing, .noNetwork, .connected, .opening, .tookTooLong, .codeExpired, .refused,
              .signedOut, .notChosen, .macOff:
             await signIn()
@@ -215,6 +221,20 @@ struct Button: Hashable {
             app.connections.refresh()
             let isOut = await bench.settle(within: .seconds(5)) { app.connections.step(.claude) == .failed(.signedOut) }
             #expect(isOut, "signedOut: the sign-in never saw it")
+        }
+    }
+
+    /// The sheet of shortcuts: as it opens, listening for a key, after a key another action has, and after a key was saved.
+    private func shortcuts() {
+        let app = bench.app, keyboard = app.keyboard
+        app.openLibrary(settings: .general)
+        keyboard.isShown = true
+        switch place {
+        case .shortcutListening: keyboard.listen(for: .init(.pushToTalk, .fn))
+        case .shortcutConflict, .shortcutSaved:
+            keyboard.listen(for: .init(.pasteLast, nil))
+            bench.keys.press(place == .shortcutConflict ? .code(Shortcut.m, "M", [.option]) : .code(35, "P", [.control, .option]))
+        default: break
         }
     }
 
