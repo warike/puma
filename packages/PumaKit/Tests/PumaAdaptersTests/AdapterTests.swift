@@ -87,12 +87,14 @@ import Testing
     }
 
     /// Opening the microphone, not started, is enough for macOS to make its aggregate; it shows among the devices a moment
-    /// later. Only where macOS made one in time: a Mac without a microphone, or a busy build machine, skips it with
-    /// that reason. The rule itself is checked without any device in `PickableMicrophoneTests`.
-    @Test(.enabled(if: OwnAggregate.id != nil, "macOS made no aggregate of its own for this test"))
+    /// later. On a build machine (CI set) that made none in time it is skipped with that reason; on a person's Mac with a
+    /// microphone a missing aggregate fails, so a renamed one is noticed. The rule itself is checked without any device in
+    /// `PickableMicrophoneTests`.
+    @Test(.enabled(if: OwnAggregate.hasMicrophone && (OwnAggregate.id != nil || !OwnAggregate.isBuildMachine),
+                   "macOS made no aggregate of its own for this test"))
     func theDeviceMacOSMakesForThisAppIsNoMicrophone() throws {
-        let own = try #require(OwnAggregate.id)
-        #expect(!MacSound().microphones.contains { $0.id == own || $0.id.hasPrefix(OwnAggregate.prefix) })
+        _ = try #require(OwnAggregate.id, "macOS listed no aggregate of its own for this test")
+        #expect(!MacSound().microphones.contains { $0.id.hasPrefix(OwnAggregate.prefix) })
     }
 
     @Test func aCalendarNobodyAllowedGivesNoMeetings() {
@@ -140,9 +142,11 @@ import Testing
 private enum OwnAggregate {
     nonisolated(unsafe) static let engine = AVAudioEngine()
     static let prefix = "CADefaultDeviceAggregate-\(getpid())-"
+    static let hasMicrophone = AudioObjectID.usedMicrophone != nil
+    static let isBuildMachine = ProcessInfo.processInfo.environment["CI"] != nil
 
     static let id: String? = {
-        guard AudioObjectID.usedMicrophone != nil else { return nil }
+        guard hasMicrophone else { return nil }
         _ = engine.inputNode.outputFormat(forBus: 0)
         for _ in 0..<50 {
             let found = AVCaptureDevice.DiscoverySession(deviceTypes: [.microphone, .external], mediaType: .audio, position: .unspecified)
