@@ -290,6 +290,10 @@ test('a test never opens the real microphone nor asks for it', () => {
   assert.deepEqual(mic('/* a /* nested */ still a comment */ _ = engine.inputNode'), ['test-no-mic:4'], 'comments nest as in Swift');
   assert.deepEqual(mic('let s = #"a " .inputNode "#\n        let t = \"\"\"\n        .inputNode\n        \"\"\"'), [], 'raw and multi-line strings are words');
   assert.deepEqual(mic('let s = "at \\(engine.inputNode)"'), ['test-no-mic:4'], 'code interpolated in a string is code');
+  assert.deepEqual(mic('let mic: Microphone = .init(nil)'), ['test-no-mic:4'], 'the type named, however it is built');
+  assert.deepEqual(mic('let mic = Microphone.init(nil)'), ['test-no-mic:4'], 'built by init');
+  assert.deepEqual(mic('let mics: [Microphone] = []'), ['test-no-mic:4'], 'a list of them');
+  assert.deepEqual(mic('#expect(source is Microphone)\n        let kind = MicrophoneChoice.room\n        let fake = NewMicrophone()'), [], 'asking the kind, and other types that start with the word');
   assert.deepEqual(mic('#expect(bench.access.askedForMicrophone == 1)'), [], 'counting a double\'s questions asks nothing');
 });
 

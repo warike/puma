@@ -121,7 +121,7 @@ export function fixedWaits(files, waits = WAITS) {
 const MICROPHONE = new RegExp([
   String.raw`\.inputNode\b`, String.raw`\brequestRecordPermission\b`, String.raw`\brequestAccess\s*\(\s*for:\s*\.audio\b`,
   String.raw`\bAVCaptureDevice\.requestAccess\b`, String.raw`\.playAndRecord\b`, String.raw`\bsetCategory\s*\(\s*\.record\b`,
-  String.raw`\bAVAudioRecorder\b`, String.raw`\bAVCaptureDeviceInput\b`, String.raw`\bMicrophone\s*\(`,
+  String.raw`\bAVAudioRecorder\b`, String.raw`\bAVCaptureDeviceInput\b`, String.raw`(?<!\bis\s+|\bas[?!]?\s+)\bMicrophone\b`,
   // The app's own ways of asking, and any source of the room: however it is kept, it can be started later.
   String.raw`\baskForMicrophone\s*\(`, String.raw`\baskEarly\s*\(`, String.raw`\.source\s*\(\s*for:\s*\.room\b`,
 ].join('|'));
