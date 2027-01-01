@@ -102,6 +102,9 @@ const MICROPHONE = new RegExp([
   String.raw`\bAVCaptureDevice\.requestAccess\b`, String.raw`\.playAndRecord\b`, String.raw`\bsetCategory\s*\(\s*\.record\b`,
   String.raw`\bAVAudioRecorder\b`, String.raw`\bAVCaptureDeviceInput\b`, String.raw`\bMicrophone\s*\(`,
   String.raw`\.source\s*\(\s*for:\s*\.room\b.*\.start\s*\(`,
+  // The app's own ways of asking, and a room source kept to start on a later line.
+  String.raw`\baskForMicrophone\s*\(`, String.raw`\baskEarly\s*\(`,
+  String.raw`\b(let|var)\s+\w+\s*(:[^=]+)?=.*\.source\s*\(\s*for:\s*\.room\b`,
 ].join('|'));
 
 /** Tests that open the real microphone or ask for it. No list and no waiver: a test feeds sound or a list of devices. */
