@@ -6,23 +6,28 @@ Every number is from an Apple M2 Pro with only the Command Line Tools, unless it
 
 ## What shipped, before and after
 
+#35 and #36 are open PRs; both were reviewed and the review's findings fixed.
+
 ### Key up to typed
 
 | Build | Key up to typed, all six clips | n | Load | Command |
 | --- | --- | --- | --- | --- |
 | The first app (before this work) | 0.254 s (0.247–0.263) | 5 runs | 1.7–2.5 | `make bench` |
 | main at 077bcc8 | 0.254 s, pooled | 10 alternating pairs, 60 dictations | 1.7–3.0 | `make bench`, two builds in turn |
-| Open PR #36, let go and keep the live words | 0.249 s → **0.053 s**, pooled | 5 alternating pairs, 30 dictations a side | 1.8–3.0 | `make bench` (`IDLE=30`), two builds in turn |
+| Open PR #36 (77d068a), a dictation keeps its live words | 0.241 s → **0.155 s**, pooled | 5 alternating pairs, 30 dictations a side | 1.42–2.99 | `IDLE=30 make bench`, two builds in turn |
 
-The changes that shipped kept the time of a dictation the same. Open PR #36 makes it shorter: when the key is let go, the words heard live stand and only the open sentence is read again. Per clip, main → #36, 5 pairs:
+The changes that shipped kept the time of a dictation the same. Open PR #36 makes it shorter: when the key is let go, the words heard live stand and only the open sentence is read again. That holds only for a dictation, and only when both language checks agree with the language the words were read in; otherwise, and for every call, the accurate pass reads it all as before, so a call's note still comes from the accurate pass ([ADR 0003](adr/0003-read-the-call-while-it-records.md)). Per clip, main (077bcc8) → #36 (77d068a), 5 alternating pairs, each run in a fresh process behind the bench lock, load 1.42–2.99. To repeat it, build both and run `IDLE=30 make bench` with each in turn, five times, alternating which goes first:
 
 | Clip | main | #36 | Per-pair difference, 95% interval | Words wrong |
 | --- | --- | --- | --- | --- |
-| en1 | 0.212 s (0.203–0.250) | 0.028 s (0.026–0.053) | −0.188 s (−0.229, −0.147) | 0% → 0% |
-| nl2 | 0.373 s (0.368–0.379) | 0.323 s (0.302–0.331) | −0.055 s (−0.073, −0.037) | 9.7% → 9.7%, the same two words |
-| es1 | 0.264 s (0.179–0.287) | 0.066 s (0.023–0.125) | −0.178 s (−0.272, −0.084) | 0% → 0% |
-| en2, es2 | | | −0.177 s, −0.181 s | 0% → 0% |
-| nl1 | | | −0.044 s, interval crosses 0 | 0% → 0% |
+| en1 | 0.225 s (0.207–0.261) | 0.147 s (0.124–0.159) | −0.090 s (−0.115, −0.064) | 0% → 0% |
+| nl2 | 0.377 s (0.373–0.391) | 0.322 s (0.304–0.339) | −0.058 s (−0.078, −0.038) | 9.7% → 9.7%, the same two words |
+| es1 | 0.203 s (0.178–0.269) | 0.177 s (0.151–0.183) | −0.049 s (−0.091, −0.007) | 0% → 0% |
+| en2 | 0.215 s (0.199–0.242) | 0.131 s (0.098–0.140) | −0.092 s (−0.114, −0.070) | 0% → 0% |
+| es2 | 0.224 s (0.220–0.257) | 0.097 s (0.094–0.104) | −0.132 s (−0.155, −0.109) | 0% → 0% |
+| nl1 | 0.265 s (0.240–0.304) | 0.304 s (0.257–0.318) | +0.032 s (−0.010, +0.075), within noise | 0% → 0% |
+
+The bench's call is unchanged: its note has 0% words wrong on both sides, stop to note 0.408 s → 0.399 s, and two speakers are found in every run of both.
 
 ### At rest: the call listener (#5)
 
@@ -94,6 +99,7 @@ Small losses of sound under 0.25 s are now summed and paid back in the next paus
 | #28 at merge (b65d077), repeats | 2 | 4.0, shared; then 3.7 | 0.36 / 0.35 s | 1.16 / 1.16 s | 536 / 623 MB | 1.37% / 1.37% | 99.8% / 99.8% |
 | #35 (a0d17d5) | 1 | 2.2–2.8 | 0.34 s | 1.15 s | 506 MB | 1.37% | 100% |
 | #35 with size classes (7b1d33c) | 1 | 2.7–1.6 | 0.35 s | 1.14 s | **373 MB** | 1.37% | 100% |
+| #35 after review (ca51b13) | 1 | 4.55, not alone: time is a hint | 0.38 s | 1.25 s | 364 MB | 1.37% | 100% |
 
 The first #28 repeat shared the Mac with other runs and builds; its time and CPU are not counted. The single runs score 1.22% and the repeats 1.37%: the builds differ in how sound reaches the reader (#22 and the bench's file player). Within each pair, before and after score the same.
 
@@ -179,7 +185,8 @@ What it says: tinyasr makes the fewest word errors. Where it has the language, S
 | A keeper of freed big blocks inside tinyasr while a session is open | 180 s call at 4x peaked at 841 MB against 514 MB: kept blocks stay dirty, fresh ones are zero until touched | Worse |
 | Voice windows packed, unpacked at the stop | Speakers 28.7 s after the stop of a 7620 s call, n=1 | Replaced by shared frame weights |
 | Drawing the island: the path once a frame, or 83 points | CPU while moving 300 ms a second against 327 and 290 ms, n=5 and n=4 | Inside the spread: no cheap variant won |
-| Letting go without the language check | Key up on en1: 199–242 ms → 70 ms, n=5 | It writes a language that was not chosen wrongly. #36 keeps the check unless the last live check heard the language it writes in |
+| Letting go without the language check | No saved run | Rejected because it skipped the language check |
+| #36's first version: the live words stood for calls too, and the language checks were skipped when the last 3 s looked sure | Key up on en1 0.028 s | Review rejected it: the note of a call must come from the accurate pass (ADR 0003) |
 | Rust build flags for tinyasr: `target-cpu` apple-m1, apple-m2 or native, fat LTO, `opt-level` s | Speed and CPU of the file pass within about 2% of the current build, words wrong the same, n=4–5 | No gain |
 | Speech thread count and priority | The current setting, the performance cores up to 4 on a user-interactive queue, was best, n=5 | No change |
 
