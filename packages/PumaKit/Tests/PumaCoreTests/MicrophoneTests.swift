@@ -35,3 +35,31 @@ import Testing
         #expect(look([(0, [desk], "desk"), (5, [desk, phone], "desk")]).isEmpty)
     }
 }
+
+@Suite struct PickableMicrophoneTests {
+    private let app: Int32 = 4_242
+    private let desk = MicrophoneChoice(id: "desk", name: "Desk microphone")
+    private let band = MicrophoneChoice(id: "band-aggregate", name: "Band mix")
+    private let loopback = MicrophoneChoice(id: "loopback", name: "Show loopback")
+
+    private func pickable(_ inputs: [SoundInput]) -> [String] { MicrophoneChoice.pickable(inputs, app: app).map(\.id) }
+
+    @Test func theAggregateMacOSMakesForThisAppIsNoMicrophone() {
+        let own = MicrophoneChoice(id: "CADefaultDeviceAggregate-4242-5", name: "CADefaultDeviceAggregate-4242-5")
+        #expect(pickable([SoundInput(desk), SoundInput(own, kind: .privateAggregate)]) == ["desk"])
+        #expect(pickable([SoundInput(desk), SoundInput(own)]) == ["desk"])
+        #expect(pickable([SoundInput(MicrophoneChoice(id: "CADefaultDeviceAggregate-4242-0", name: "CADefaultDeviceAggregate-4242-0"))]).isEmpty)
+    }
+
+    @Test func thisAppsOwnSoundOfTheMacIsNoMicrophone() {
+        #expect(pickable([SoundInput(MicrophoneChoice(id: "5F0C2A1E", name: "Puma"), kind: .privateAggregate), SoundInput(desk)]) == ["desk"])
+    }
+
+    @Test func oneThatIsGoneIsNoMicrophone() { #expect(pickable([SoundInput(desk, kind: .gone), SoundInput(loopback)]) == ["loopback"]) }
+
+    @Test func aPersonsOwnAggregateAndLoopbackStay() {
+        let other = MicrophoneChoice(id: "CADefaultDeviceAggregate-777-1", name: "CADefaultDeviceAggregate-777-1")
+        let inputs = [SoundInput(desk), SoundInput(band), SoundInput(loopback), SoundInput(other)]
+        #expect(pickable(inputs) == ["desk", "band-aggregate", "loopback", "CADefaultDeviceAggregate-777-1"])
+    }
+}

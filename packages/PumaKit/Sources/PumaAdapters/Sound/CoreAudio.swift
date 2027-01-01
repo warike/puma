@@ -42,13 +42,26 @@ extension AudioObjectID {
         return status == noErr && device != none ? device : nil
     }
 
+    /// A Core Foundation value of a property, as `Value`; nil when macOS does not answer.
+    func object<Value>(_ selector: AudioObjectPropertySelector, as _: Value.Type) -> Value? {
+        var address = Self.address(selector)
+        var value: Unmanaged<CFTypeRef>?, size = UInt32(MemoryLayout<Unmanaged<CFTypeRef>?>.size)
+        guard AudioObjectGetPropertyData(self, &address, 0, nil, &size, &value) == noErr else { return nil }
+        return value?.takeRetainedValue() as? Value
+    }
+
     /// The id of the microphone macOS uses.
     static var usedMicrophone: String? {
         guard let device = system.values(kAudioHardwarePropertyDefaultInputDevice, none).first, device != none else { return nil }
-        var address = address(kAudioDevicePropertyDeviceUID)
-        var uid: Unmanaged<CFString>?, size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
-        guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, &uid) == noErr else { return nil }
-        return uid?.takeRetainedValue() as String?
+        return device.object(kAudioDevicePropertyDeviceUID, as: String.self)
+    }
+
+    /// What Core Audio says of the input with this id. A private aggregate is seen only by the app that made it, so it is
+    /// never one a person made.
+    static func kind(of id: String) -> SoundInput.Kind {
+        guard let device = device(id) else { return .gone }
+        let composition = device.object(kAudioAggregateDevicePropertyComposition, as: [String: Any].self)
+        return composition?[kAudioAggregateDeviceIsPrivateKey] as? Bool == true ? .privateAggregate : .device
     }
 }
 
