@@ -8,7 +8,8 @@ import PumaCore
     /// Connected: it writes when it is chosen. Disconnected: it sends nothing any more.
     @ObservationIgnored var onConnect: @MainActor (Provider) -> Void = { _ in }
     @ObservationIgnored var onDisconnect: @MainActor (Provider) -> Void = { _ in }
-    @ObservationIgnored private var deadlines: [Provider: Task<Void, Never>] = [:]
+    /// The look or the end each sign-in waits for; a test awaits it.
+    @ObservationIgnored private(set) var deadlines: [Provider: Task<Void, Never>] = [:]
     @ObservationIgnored private var asking: Set<Provider> = []
     /// How many times the person pressed Connect or Disconnect: a look asked before the last press is out of date.
     @ObservationIgnored private var presses: [Provider: Int] = [:]

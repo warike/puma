@@ -105,6 +105,16 @@ A screen is a file in `PumaUI/Features`. It puts components together and calls m
 | `stream-buffer` | An `AsyncStream` says how much it buffers |
 | `unchecked-sendable-doc` | `@unchecked Sendable` names the queue or lock that guards it |
 
+## Tests
+
+A slow Mac must not turn a test red, nor a fast one hide a fault.
+
+| Rule | What it asks |
+| --- | --- |
+| `test-fixed-wait` | A test drives time: what waits takes its clock as a parameter, the Mac's own by default, and the test moves it or holds it still. It never waits a fixed time to show that something has not happened. To wait for something that will happen it uses `settle` from `PumaMocks`, whose limit is only to fail by. No `Task.sleep`, `Thread.sleep` or `usleep` in `packages/PumaKit/Tests` |
+
+The few waits that stay are named in `WAITS` in `tools/native/lint-tests.mjs`, each with why: a bench, a wait for a device in a trait that cannot await, and the tests older than the rule, to be driven when they are next touched. An entry that matches no wait any more is found too. No waiver in the code covers this rule.
+
 ## Waiving a rule
 
 Say why, on the line itself or the one above. It covers the rule it names on those two lines:

@@ -1,18 +1,13 @@
 import Foundation
 @testable import PumaAdapters
 import PumaCore
+import PumaMocks
 import Testing
 
 /// `CLISignIn` against the stand-in command lines of `FakeTools`: Puma never signs anyone in for real in a test.
 @MainActor @Suite struct CLISignInTests {
     private final class Heard {
         var events: [SignInEvent] = []
-    }
-
-    private func until(_ isDone: () -> Bool) async -> Bool {
-        // 30 s, a limit only to fail by.
-        for _ in 0..<3_000 where !isDone() { try? await Task.sleep(for: .milliseconds(10)) }
-        return isDone()
     }
 
     @Test func aMissingCommandLineIsSaid() async {
@@ -46,11 +41,11 @@ import Testing
         defer { fake.remove() }
         let signIn = CLISignIn(tools: fake.tools), heard = Heard()
         signIn.start(.claude) { heard.events.append($0) }
-        #expect(await until { !heard.events.isEmpty })
+        #expect(await settle { !heard.events.isEmpty })
         guard case .opened(.pasteCode(let page, _, false)) = heard.events.first else { Issue.record("no page: \(heard.events)"); return }
         #expect(page.absoluteString == "https://claude.ai/oauth/authorize?code=true")
         signIn.send(code: "good-code-0123456789#state-1234", to: .claude)
-        #expect(await until { heard.events.count > 1 })
+        #expect(await settle { heard.events.count > 1 })
         #expect(heard.events.last == .accepted(Account(plan: "Claude Pro", isOwnLogin: true)))
     }
 
@@ -59,9 +54,9 @@ import Testing
         defer { fake.remove() }
         let signIn = CLISignIn(tools: fake.tools), heard = Heard()
         signIn.start(.claude) { heard.events.append($0) }
-        #expect(await until { !heard.events.isEmpty })
+        #expect(await settle { !heard.events.isEmpty })
         signIn.send(code: "an old code", to: .claude)
-        #expect(await until { heard.events.count > 2 })
+        #expect(await settle { heard.events.count > 2 })
         #expect(heard.events.dropFirst().first == .rejected)
         guard case .refused = heard.events.last else { Issue.record("not refused: \(heard.events)"); return }
     }
@@ -71,7 +66,7 @@ import Testing
         defer { fake.remove() }
         let signIn = CLISignIn(tools: fake.tools), heard = Heard(), started = Date()
         signIn.start(.chatgpt) { heard.events.append($0) }
-        #expect(await until { heard.events.count > 1 })
+        #expect(await settle { heard.events.count > 1 })
         guard case .opened(.enterCode(let code, let page, let until)) = heard.events.first else { Issue.record("no code: \(heard.events)"); return }
         #expect(code == "K7QM-4DXF" && page.absoluteString == "https://auth.openai.com/codex/device")
         #expect(abs(until.timeIntervalSince(started) - 900) < 30)
@@ -85,7 +80,7 @@ import Testing
         defer { fake.remove() }
         let signIn = CLISignIn(tools: fake.tools), heard = Heard()
         signIn.start(provider) { heard.events.append($0) }
-        #expect(await until { heard.events.contains(event) })
+        #expect(await settle { heard.events.contains(event) })
     }
 
     @Test func puma_sCodexHomeAlwaysKeepsItsLoginInTheKeychain() throws {
@@ -108,11 +103,11 @@ import Testing
         defer { fake.remove() }
         let signIn = CLISignIn(tools: fake.tools), heard = Heard()
         signIn.start(.claude) { heard.events.append($0) }
-        #expect(await until { !heard.events.isEmpty })
+        #expect(await settle { !heard.events.isEmpty })
         let pid = Int32(fake.read("login.pid").trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
         #expect(pid > 0 && kill(pid, 0) == 0)
         signIn.cancel(.claude)
-        #expect(await until { kill(pid, 0) != 0 }, "the sign-in still runs")
+        #expect(await settle { kill(pid, 0) != 0 }, "the sign-in still runs")
         #expect(heard.events.count == 1)
         #expect(await signIn.status(of: .claude) == .signedOut)
     }

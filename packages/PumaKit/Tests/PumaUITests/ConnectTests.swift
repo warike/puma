@@ -187,7 +187,7 @@ import Testing
         let signIn = ScriptedSignIn(script: [.claude: [.opened(.pasteCode(page: page, until: clock.now.addingTimeInterval(600), isRetry: false))]])
         let model = connections(signIn, clock: clock)
         model.connect(.claude)
-        for _ in 0..<200 where !model.step(.claude).wantsCode { try? await Task.sleep(for: .milliseconds(5)) }
+        #expect(await settle { model.step(.claude).wantsCode })
         clock.now = clock.now.addingTimeInterval(700)
         model.paste("late-code-0123456789#state-abcd", isAsked: true)
         #expect(model.step(.claude) == .failed(.tookTooLong))
@@ -199,13 +199,13 @@ import Testing
         let signIn = ScriptedSignIn(script: [.claude: [.opened(.pasteCode(page: page, until: start.addingTimeInterval(0.1), isRetry: false))]])
         let model = connections(signIn, clock: clock)
         model.connect(.claude)
-        for _ in 0..<200 where !model.step(.claude).wantsCode { try? await Task.sleep(for: .milliseconds(1)) }
+        #expect(await settle { model.step(.claude).wantsCode })
         // The clock is set back while the sign-in waits: its deadline comes before the end the clock reads.
         clock.now = start.addingTimeInterval(-0.1)
-        try? await Task.sleep(for: .milliseconds(150))
+        await model.deadlines[.claude]?.value
         #expect(model.step(.claude).wantsCode)
         clock.now = start.addingTimeInterval(1)
-        for _ in 0..<400 where model.step(.claude) != .failed(.tookTooLong) { try? await Task.sleep(for: .milliseconds(5)) }
+        await model.deadlines[.claude]?.value
         #expect(model.step(.claude) == .failed(.tookTooLong))
     }
 

@@ -48,13 +48,8 @@ import PumaMocks
         for file in files where file.pathExtension == "ttf" { CTFontManagerRegisterFontsForURL(file as CFURL, .process, nil) }
     }()
 
-    /// Lets the work that was started run, until `isDone`. False: it never was within `bound`, a limit only to fail by,
-    /// counted on the clock so that a slow `isDone` cannot stretch it.
-    func settle(within bound: Duration = .seconds(30), until isDone: () -> Bool) async -> Bool {
-        let end = ContinuousClock.now + bound
-        while !isDone(), ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(5)) }
-        return isDone()
-    }
+    /// Lets the work that was started run, until `isDone`; see `PumaMocks.settle`.
+    func settle(within bound: Duration = .seconds(30), until isDone: () -> Bool) async -> Bool { await PumaMocks.settle(within: bound, until: isDone) }
 
     func meet() async -> Note? {
         app.notetaker.begin()
