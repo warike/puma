@@ -46,6 +46,10 @@ Feature: The Puma keyboard on the iPhone and the iPad
     When the person taps the mic and Puma opens
     Then Puma asks for the microphone, and once it is allowed the keyboard says "Ready until"
 
+  Scenario: Another link only wakes Puma
+    When Puma is opened by any link but the keyboard's own
+    Then Puma comes to the front and asks for nothing
+
   Scenario: No answer to a tap
     Given Puma looked ready
     When a tap gets no answer within a second

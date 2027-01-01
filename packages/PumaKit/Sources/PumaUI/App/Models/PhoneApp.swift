@@ -37,6 +37,15 @@ import PumaCore
         beat()
     }
 
+    /// The link the keyboard's mic opens, whole: no path, no query.
+    public static let keyboardsLink = "puma://dictate"
+
+    /// Puma was opened by a link: only the keyboard's own may ask for the microphone.
+    public func opened(_ url: URL) async {
+        guard url.absoluteString == Self.keyboardsLink else { return wake() }
+        await openedByKeyboard()
+    }
+
     /// Opened by the keyboard's mic, pressed on purpose: the one time, besides a recording, that Puma asks for the
     /// microphone. Once allowed, it goes on, so the keyboard can start dictations from the background.
     public func openedByKeyboard() async {

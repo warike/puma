@@ -21,6 +21,5 @@ import PumaUI
         preferences.hearsMac = false
         return PhoneApp(app: AppModel(services: services, preferences: preferences), line: line, keepOn: { sounds.keepOn(until: $0) }, inputIsOn: { sounds.isOn })
     }
-
 }
 #endif

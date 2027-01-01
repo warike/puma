@@ -67,7 +67,7 @@ final class KeyboardController: UIInputViewController {
 @MainActor final class Opener {
     var action: OpenURLAction?
 
-    func open() { action?(URL(string: "puma://dictate")!) }
+    func open() { action?(URL(string: PhoneApp.keyboardsLink)!) }
 }
 
 /// The keyboard's view, and the hand it lends the opener.

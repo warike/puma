@@ -37,6 +37,18 @@ import Testing
         #expect(keptOn > before)
     }
 
+    /// Only the keyboard's own link, pressed on purpose, asks for the microphone; any other link just wakes Puma.
+    @Test func onlyTheKeyboardsLinkAsksForTheMicrophone() async throws {
+        let bench = await Bench(microphone: .notAsked)
+        let phone = PhoneApp(app: bench.app, line: HandKeyboard())
+        for other in ["puma://other", "puma://dictate/other", "puma://dictate?x=1"] {
+            await phone.opened(try #require(URL(string: other)))
+        }
+        #expect(bench.access.askedForMicrophone == 0)
+        await phone.opened(try #require(URL(string: "puma://dictate")))
+        #expect(bench.access.askedForMicrophone == 1)
+    }
+
     @Test func withoutTheModelNoWriterIsChosen() async {
         let bench = await Bench(writing: ScriptedWriting(ready: []))
         PhoneApp(app: bench.app, line: HandKeyboard()).start()

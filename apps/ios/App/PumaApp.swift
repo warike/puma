@@ -11,7 +11,7 @@ struct PumaApp: App {
     var body: some Scene {
         WindowGroup {
             PhoneShell(phone: phone)
-                .onOpenURL { _ in Task { await phone.openedByKeyboard() } }
+                .onOpenURL { url in Task { await phone.opened(url) } }
                 .onChange(of: phase) { if phase == .active { phone.wake() } }
                 .task {
                     phone.app.start()
