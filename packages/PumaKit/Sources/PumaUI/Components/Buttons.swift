@@ -1,14 +1,18 @@
 import SwiftUI
 
 /// The filled buttons of the windows; `isMain`: the one that matters.
+/// Turned off, it is grey.
 public struct FilledButtonStyle: ButtonStyle {
     let isMain: Bool
     let height: CGFloat
+    @Environment(\.isEnabled) private var isEnabled
 
     public func makeBody(configuration: Configuration) -> some View {
-        configuration.label.labelStyle(EdgeLabelStyle()).font(Typeface.button).foregroundStyle(isMain ? Palette.onStrong : Palette.ink)
+        let isStrong = isMain && isEnabled
+        return configuration.label.labelStyle(EdgeLabelStyle()).font(Typeface.button)
+            .foregroundStyle(isStrong ? Palette.onStrong : isEnabled ? Palette.ink : Palette.faint)
             .padding(.horizontal, Space.m).frame(height: height)
-            .background(isMain ? Palette.strong : Palette.edge, in: .rect(cornerRadius: Metrics.controlRadius))
+            .background(isStrong ? Palette.strong : Palette.edge, in: .rect(cornerRadius: Metrics.controlRadius))
             .pressed(configuration)
     }
 }
@@ -20,16 +24,11 @@ private struct EdgeLabelStyle: LabelStyle {
     }
 }
 
-/// A round button on a bar: a question to ask, Stop, Resume. `isLit`: what it stands on is pointed at.
+/// A round button on a bar: Stop, Resume.
 public struct CapsuleButtonStyle: ButtonStyle {
-    let isLarge: Bool
-    let isLit: Bool
-
     public func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(isLarge ? Typeface.strong : Typeface.detailStrong).foregroundStyle(Palette.ink)
-            .padding(.horizontal, isLarge ? Space.l : Space.m).frame(height: isLarge ? Metrics.bar : Metrics.chip)
-            .background(isLit ? Palette.side : Palette.card, in: .capsule)
-            .overlay(Capsule().strokeBorder(isLit ? Palette.faint : Palette.edge))
+        configuration.label.font(Typeface.strong).foregroundStyle(Palette.ink).padding(.horizontal, Space.l).frame(height: Metrics.bar)
+            .background(Palette.card, in: .capsule).overlay(Capsule().strokeBorder(Palette.edge))
             .pressed(configuration)
     }
 }
@@ -47,12 +46,13 @@ public struct RowButtonStyle: ButtonStyle {
     }
 }
 
-/// Words that can be clicked.
+/// Words that can be clicked; grey while they cannot.
 public struct WordButtonStyle: ButtonStyle {
     let isUnderlined: Bool
+    @Environment(\.isEnabled) private var isEnabled
 
     public func makeBody(configuration: Configuration) -> some View {
-        configuration.label.underline(isUnderlined).contentShape(.rect).pressed(configuration)
+        configuration.label.underline(isUnderlined && isEnabled).opacity(isEnabled ? 1 : Opacity.quiet).contentShape(.rect).pressed(configuration)
     }
 }
 
@@ -65,7 +65,7 @@ extension ButtonStyle where Self == FilledButtonStyle {
 }
 
 extension ButtonStyle where Self == CapsuleButtonStyle {
-    public static func capsule(isLarge: Bool = false, isLit: Bool = false) -> Self { Self(isLarge: isLarge, isLit: isLit) }
+    public static func capsule() -> Self { Self() }
 }
 
 extension ButtonStyle where Self == RowButtonStyle {
@@ -76,7 +76,7 @@ extension ButtonStyle where Self == WordButtonStyle {
     public static func words(isUnderlined: Bool = false) -> Self { Self(isUnderlined: isUnderlined) }
 }
 
-/// A small glyph that lights up and names itself under the pointer.
+/// A small glyph that lights up and names itself under the pointer; grey, and unlit, while it is turned off.
 public struct IconButton: View {
     private let symbol: String
     private let name: String
@@ -85,6 +85,7 @@ public struct IconButton: View {
     private let isFilled: Bool
     private let size: CGFloat
     private let act: () -> Void
+    @Environment(\.isEnabled) private var isEnabled
 
     public init(_ symbol: String, _ name: String, isTipBelow: Bool = false, edge: HorizontalAlignment = .center, isFilled: Bool = false, act: @escaping () -> Void) {
         self.init(symbol, name, isTipBelow: isTipBelow, edge: edge, isFilled: isFilled, size: isFilled ? Metrics.control : Metrics.iconButton, act: act)
@@ -102,7 +103,7 @@ public struct IconButton: View {
 
     public var body: some View {
         Button(action: act) {
-            Image(systemName: symbol).font(Typeface.symbol(13)).foregroundStyle(isFilled ? Palette.ink : Palette.soft)
+            Image(systemName: symbol).font(Typeface.symbol(13)).foregroundStyle(!isEnabled ? Palette.faint : isFilled ? Palette.ink : Palette.soft)
                 .frame(width: size, height: size).edgeIcon(name, radius: Metrics.controlRadius).hoverHighlight(isSelected: isFilled)
         }
         .buttonStyle(.plain).tip(name, isBelow: isTipBelow, edge: edge)
@@ -128,12 +129,13 @@ public struct TitleBarButton: View {
     }
 }
 
-/// A round glyph button that floats over a page.
+/// A round glyph button that floats over a page. Turned off, the main one is grey.
 public struct RoundButton: View {
     private let symbol: String
     private let name: String
     private let isMain: Bool
     private let act: () -> Void
+    @Environment(\.isEnabled) private var isEnabled
 
     public init(_ symbol: String, _ name: String, isMain: Bool = false, act: @escaping () -> Void) {
         self.symbol = symbol
@@ -145,9 +147,10 @@ public struct RoundButton: View {
     private var size: CGFloat { isMain ? Metrics.iconButton : Metrics.largeControl }
 
     public var body: some View {
-        Button(action: act) {
-            Image(systemName: symbol).font(Typeface.symbol(13, .semibold)).foregroundStyle(isMain ? Palette.onStrong : Palette.ink)
-                .frame(width: size, height: size).edgeIcon(name).background(isMain ? Palette.strong : Palette.card, in: .circle)
+        let isStrong = isMain && isEnabled
+        return Button(action: act) {
+            Image(systemName: symbol).font(Typeface.symbol(13, .semibold)).foregroundStyle(isStrong ? Palette.onStrong : isEnabled ? Palette.ink : Palette.faint)
+                .frame(width: size, height: size).edgeIcon(name).background(isStrong ? Palette.strong : isMain ? Palette.edge : Palette.card, in: .circle)
                 .overlay(Circle().strokeBorder(isMain ? .clear : Palette.edge)).castShadow(isMain ? .none : .bar).contentShape(.circle)
         }
         .buttonStyle(.plain).tip(name, edge: .trailing)

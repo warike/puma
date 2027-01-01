@@ -19,6 +19,7 @@ Feature: The main window
     Given a writer was chosen
     When the person asks a question on Notetaker
     Then the writer gets every meeting with its summary, or the start of its words, when they all fit
+    And a meeting with too little to read for a summary is left out; with none left, the arrow stays grey and nothing is sent
     And when they do not, a line with the title and date of every meeting, so it can count them
     And the 15 meetings that best match the words of the question, each with its summary and its two best passages, each passage with the one next to it
     And a word counts by its first five letters, without case or accents, so "invoices" finds "invoicing"

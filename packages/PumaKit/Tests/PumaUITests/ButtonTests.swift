@@ -10,6 +10,7 @@ import Testing
 @MainActor @Suite(.serialized) struct ButtonTests {
     enum Place: String, CaseIterable, Sendable {
         case home, notetaker, insights, emptyInsights, pointedNote, emptyNotetaker, noAccount, writtenNote, noteWithoutSummary, chosenWriter, recording, finishing
+        case shortNote, chosenBareNote
         case sideChoices, notchChoices, sideDictating, notchDictating, sideNoting, notchNoting, call, meetingSoon, stopped, keep, language, paste, microphone
         case settings, longMicrophone
         case noPaste, summaries, claudeWaiting, wrongCode, chatgptWaiting, toolMissing, noNetwork, connected
@@ -92,15 +93,15 @@ import Testing
         _ = await bench.settle { bench.app.recorder.mode == .idle }
     }
 
-    /// The suggestion of the ask bar fits the note, and keeps its whole words in the meeting window: the hint gives way.
-    @Test(arguments: zip([Place.writtenNote, .noteWithoutSummary, .recording], ["Follow-up email", "Sum up my points", "What did I miss?"]))
-    func theSuggestionFitsTheNoteAndIsNeverCut(in place: Place, says label: String) async throws {
-        let stage = await Stage(place), chip = Button(name: label, number: 0)
-        defer { stage.leave() }
-        let narrow = try #require(stage.width(of: chip), "\(place.rawValue) offers no \(label)")
-        await stage.widenTheMeeting()
-        let wide = try #require(stage.width(of: chip))
-        #expect(abs(narrow - wide) < 0.5, "\(label) is \(narrow) pt wide in the meeting window, \(wide) pt at its own width")
+    /// What would send a few words to a writer stands there grey, and a press changes nothing: Ask until a question is typed,
+    /// Write the summary until enough was said.
+    @Test func whatHasNothingToReadIsTurnedOff() async {
+        let ask = Button(name: "Ask", number: 0), write = Button(name: "Write the summary", number: 0)
+        let empty = await Stage(.emptyNotetaker), short = await Stage(.shortNote), bare = await Stage(.chosenBareNote)
+        defer { [empty, short, bare].forEach { $0.leave() } }
+        #expect(empty.buttons().contains(ask) && !empty.isOn(ask))
+        #expect(short.buttons().contains(write) && !short.isOn(write))
+        #expect(bare.isOn(write))
     }
 
     /// A choice in Settings is Puma's own dropdown: a button that says the choice, and a list that comes up when it is
@@ -216,10 +217,15 @@ struct Button: Hashable {
         var meeting = Note(kind: .notetaker), dictation = Note(kind: .dictation), bare = Note(kind: .notetaker, date: Date().addingTimeInterval(-90_000))
         meeting.title = "Weekly design call"
         meeting.summary = "The page is ready.\n## Next steps\n- Sam: send it"
-        meeting.write([Turn(who: "You", sentences: ["Send the pricing page to Anna."]), Turn(who: "Speaker 1", sentences: ["The pricing is fine."])])
+        meeting.write([Turn(who: "You", sentences: ["Send the pricing page to Anna.", "She wants it before the launch on Monday."]),
+                       Turn(who: "Speaker 1", sentences: ["The pricing is fine, and the pictures come from the studio this week."])])
         dictation.text = "Move the design review to Thursday at three."
-        bare.write([Turn(who: "You", sentences: ["Nobody has written a summary of this yet."])])
-        return [meeting, dictation, bare]
+        bare.write([Turn(who: "You", sentences: ["Nobody has written a summary of this yet, though the kiln deposit and the lantern order were both settled today."])])
+        // Too few words for a summary: it stays grey.
+        var short = Note(kind: .notetaker, date: Date().addingTimeInterval(-180_000))
+        short.title = "Hallway chat"
+        short.write([Turn(who: "You", sentences: ["See you Friday."])])
+        return [meeting, dictation, bare, short]
     }
 
     private func enter() async {
@@ -237,10 +243,12 @@ struct Button: Hashable {
         case .noAccount:
             bench.calendar.show([], hasAccount: false)
             app.openLibrary(page: .notetaker)
-        case .writtenNote, .noteWithoutSummary, .chosenWriter, .macOffNote:
-            if place == .chosenWriter { app.choose(.mac) }
-            let isBare = [.noteWithoutSummary, .macOffNote].contains(place)
-            if let note = app.notes.saved.first(where: { $0.kind == .notetaker && ($0.summary == nil) == isBare }) { app.open(note) }
+        case .writtenNote, .noteWithoutSummary, .chosenWriter, .macOffNote, .shortNote, .chosenBareNote:
+            if [.chosenWriter, .shortNote, .chosenBareNote].contains(place) { app.choose(.mac) }
+            let isBare = [.noteWithoutSummary, .macOffNote, .chosenBareNote].contains(place)
+            let note = place == .shortNote ? app.notes.saved.first { $0.title == "Hallway chat" }
+                : app.notes.saved.first { $0.kind == .notetaker && ($0.summary == nil) == isBare && $0.hasSomethingToRead }
+            if let note { app.open(note) }
             app.meeting.tab = place == .writtenNote ? .transcript : .summary
         case .recording:
             app.notetaker.begin()
@@ -370,12 +378,6 @@ struct Button: Hashable {
     func frame(of button: Button) -> CGRect? {
         let frame = NSSelectorFromString("accessibilityFrame")
         return nodes()[button].flatMap { $0.responds(to: frame) ? ($0.value(forKey: "accessibilityFrame") as? NSValue)?.rectValue : nil }
-    }
-
-    /// The meeting window three times as wide, so that nothing in it is short of room.
-    func widenTheMeeting() async {
-        shell.window(.meeting)?.setContentSize(CGSize(width: Metrics.meeting.width * 3, height: Metrics.meeting.height))
-        await draw()
     }
 
     /// What VoiceOver says a button holds: the choice of a dropdown.

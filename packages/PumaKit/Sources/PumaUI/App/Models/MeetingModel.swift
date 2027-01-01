@@ -67,6 +67,8 @@ import PumaCore
 
     public var transcript: String { Transcript.text(turns, voices: voices) }
     public var shared: String { Material.shared(note, voices: voices) }
+    /// Enough has been said, or typed, for a model to read; while it records, as soon as it has.
+    public var hasSomethingToRead: Bool { Note.hasSomethingToRead(said: turns, thoughts: note.thoughts) }
     var material: Material.Parts { Material.meeting(note, turns: turns, me: preferences.me) }
 
     public func edit(title: String) { edit { $0.title = title } }

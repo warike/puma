@@ -43,7 +43,7 @@ import Testing
     }
 
     @Test func aQuestionWaitsForAWriter() async {
-        let bench = await Bench()
+        let bench = await Bench(notes: [NothingToReadTests.note(NothingToReadTests.enough, title: "Studio")])
         bench.app.libraryTalk.ask("What did I promise?")
         #expect(bench.app.libraryTalk.answer.isEmpty)
         bench.app.choose(.claude)
@@ -52,8 +52,8 @@ import Testing
 
     @Test func aLibraryTooBigToSendIsSearchedWithMeaning() async {
         let notes = (0..<60).map { index in
-            var note = Note(kind: .notetaker, date: Date(timeIntervalSinceReferenceDate: 820_000_000 - Double(index) * 86_400))
-            note.title = "Meeting \(index)"
+            var note = NothingToReadTests.note(NothingToReadTests.enough, title: "Meeting \(index)")
+            note.date = Date(timeIntervalSinceReferenceDate: 820_000_000 - Double(index) * 86_400)
             note.summary = index == 50 ? "The greenhouse heater broke again." : String(repeating: "Notes on the paint plan. ", count: 120)
             return note
         }
@@ -136,7 +136,7 @@ import Testing
         bench.app.preferences.liveText = true
         #expect(bench.app.island.panel == .none, "the moving bars say it listens; words come only once there are words")
         bench.sounds.sources[.room]?.play()
-        #expect(await bench.settle { bench.app.island.panel == .words("Move the design review to Thursday at three and tell Anna.") })
+        #expect(await bench.settle { bench.app.island.panel == .words(Bench.said) })
         #expect(bench.app.recorder.levels.last ?? 0 > 0.5)
     }
 
@@ -146,6 +146,8 @@ import Testing
         bench.app.windows.hide(.meeting)
         bench.app.island.point(isInside: true)
         #expect(bench.app.island.panel == .none)
+        bench.app.meeting.edit(thoughts: NothingToReadTests.enough[0].sentences[0])
+        #expect(bench.app.island.panel == .none, "what is typed is not shown beside the pill")
         bench.sounds.sources[.room]?.play()
         #expect(await bench.settle { bench.app.island.panel == .talk })
     }

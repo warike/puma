@@ -57,6 +57,7 @@ import PumaUI
         await app.recorder.load()
         check("the models load", app.recorder.isReady)
         await emptyInsights()
+        await emptyAskBar()
         await notch()
         await side()
         await liveWords()
@@ -66,6 +67,7 @@ import PumaUI
         await library()
         await shortcuts()
         await loudspeaker()
+        await somethingToRead()
         guard failed == 0 else { fail("\(failed) checks") }
         print("PASS")
     }
@@ -192,6 +194,19 @@ import PumaUI
         let below: Double = switch spot { case .microphone: -32; case .cancel: -35; case .stop: 2 }
         guard app.preferences.place == .side else { return NSPoint(x: size.width / 2 + notch, y: size.height - 18) }
         return NSPoint(x: app.side == .left ? 21 : size.width - 21, y: size.height / 2 - below)
+    }
+
+    /// Types into the field with this hint, as a person would, or takes back all that is typed in it. Whether it was found.
+    func type(_ text: String, into hint: String, in window: WindowsModel.Window) -> Bool {
+        func field(in view: NSView) -> NSTextField? {
+            if let field = view as? NSTextField, field.isEditable, (field.placeholderString ?? field.placeholderAttributedString?.string) == hint { return field }
+            return view.subviews.lazy.compactMap(field).first
+        }
+        guard let page = shell.window(window), let content = page.contentView, let found = field(in: content), page.makeFirstResponder(found),
+              let editor = found.currentEditor() as? NSTextView else { return false }
+        editor.selectAll(nil)
+        if text.isEmpty { editor.deleteBackward(nil) } else { editor.insertText(text, replacementRange: editor.selectedRange()) }
+        return true
     }
 
     /// The open dropdown of a window.

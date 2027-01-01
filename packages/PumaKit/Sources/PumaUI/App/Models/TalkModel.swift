@@ -12,18 +12,26 @@ import PumaCore
 
     private let service: any WritingService
     private let preferences: Preferences
+    /// Whether there is enough for a model to read; see `Note.hasSomethingToRead`.
+    private let readable: @MainActor () -> Bool
     /// What a model reads for a question.
     private let material: @MainActor (String) async -> Material.Parts
 
-    init(service: any WritingService, preferences: Preferences, material: @escaping @MainActor (String) async -> Material.Parts) {
+    init(service: any WritingService, preferences: Preferences, readable: @escaping @MainActor () -> Bool,
+         material: @escaping @MainActor (String) async -> Material.Parts) {
         self.service = service
         self.preferences = preferences
+        self.readable = readable
         self.material = material
     }
 
-    /// Without a chosen writer the question waits until there is one.
+    /// A question can be asked: there is something to read.
+    public var hasSomethingToRead: Bool { readable() }
+
+    /// Without a chosen writer the question waits until there is one. With nothing to read, nobody is asked.
     public func ask(_ question: String) {
         close()
+        guard readable() else { return }
         asked = question
         guard let writer = preferences.writer else { return }
         isBusy = true

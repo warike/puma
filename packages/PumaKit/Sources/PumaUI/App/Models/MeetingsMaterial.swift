@@ -8,8 +8,13 @@ import PumaCore
     let meaning: any MeaningService
 
     func callAsFunction(_ question: String) async -> Material.Parts {
-        await Self.make(notes.saved, question: question, meaning: meaning)
+        await Self.make(notes.saved.filter(Self.isRead), question: question, meaning: meaning)
     }
+
+    /// A meeting of fewer words than a model needs is left out.
+    var hasSomethingToRead: Bool { notes.saved.contains(where: Self.isRead) }
+
+    private static func isRead(_ note: Note) -> Bool { note.kind == .notetaker && note.hasSomethingToRead }
 
     /// Meaning is asked only when not everything fits, since then the search chooses what is sent.
     @concurrent private static func make(_ notes: [Note], question: String, meaning: any MeaningService) async -> Material.Parts {

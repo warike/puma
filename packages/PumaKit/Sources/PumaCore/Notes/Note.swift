@@ -36,6 +36,25 @@ public struct Note: Codable, Identifiable, Hashable, Sendable {
 
     public var wordCount: Int { text.split(whereSeparator: \.isWhitespace).count }
 
+    /// Fewer words than this are not worth a summary or an answer: a writer would make up the rest.
+    public static let fewestWordsToRead = 20
+
+    /// Enough for a writer: so many words said, or typed under My thoughts.
+    public var hasSomethingToRead: Bool { Self.hasSomethingToRead(said: shownTurns, thoughts: thoughts) }
+
+    /// The same, while the turns are still being said. Counts no further than it needs to.
+    public static func hasSomethingToRead(said turns: [Turn], thoughts: String?) -> Bool {
+        func reaches(_ texts: some Sequence<String>) -> Bool {
+            var count = 0
+            for text in texts {
+                count += text.split(whereSeparator: \.isWhitespace).count
+                if count >= fewestWordsToRead { return true }
+            }
+            return false
+        }
+        return reaches(turns.lazy.flatMap(\.sentences)) || reaches([thoughts ?? ""])
+    }
+
     /// Notes from before turns were kept have only their text.
     public var shownTurns: [Turn] {
         turns ?? (text.isEmpty ? [] : [Turn(who: "", sentences: text.components(separatedBy: "\n\n"))])

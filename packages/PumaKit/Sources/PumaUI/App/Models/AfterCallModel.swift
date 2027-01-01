@@ -37,14 +37,24 @@ import PumaCore
         self.service = service
     }
 
+    /// With nothing to read the voices are still told apart, for the transcript, without the steps of a summary.
     func finish(_ sitting: Sitting) {
+        guard notes.note(sitting.id)?.hasSomethingToRead == true else {
+            cancel(sitting.id)
+            jobs[sitting.id] = Task { await sortVoices(sitting) }
+            return
+        }
         begin(sitting.id, .speakers) { [self] in
             await sortVoices(sitting)
             if !Task.isCancelled { await writeSummary(sitting.id) }
         }
     }
 
-    public func summarize(_ id: UUID) { begin(id, .summary) { [self] in await writeSummary(id) } }
+    /// Under the fewest words to read nothing starts: no step, and no writer is called.
+    public func summarize(_ id: UUID) {
+        guard notes.note(id)?.hasSomethingToRead == true else { return }
+        begin(id, .summary) { [self] in await writeSummary(id) }
+    }
 
     func cancel(_ id: UUID) {
         jobs[id]?.cancel()
@@ -82,7 +92,7 @@ import PumaCore
     }
 
     private func writeSummary(_ id: UUID) async {
-        guard !Task.isCancelled, let writer = preferences.writer, let note = notes.note(id), !note.text.isEmpty else { return }
+        guard !Task.isCancelled, let writer = preferences.writer, let note = notes.note(id), note.hasSomethingToRead else { return }
         work[id] = Work(step: .summary)
         limits[id]?.cancel()
         limits[id] = later(patience) { [weak self] in self?.tookTooLong(id, writer) }

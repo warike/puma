@@ -1,11 +1,11 @@
 import PumaCore
 import SwiftUI
 
-/// "Ask anything": a field, and one question to click. The suggestion keeps its whole words; the hint gives way. Under the
-/// pointer the bar lifts and the suggestion lights; clicked into, it shows a ring; typed into, the suggestion becomes Send.
+/// "Ask anything": a field, and the arrow that sends it. The arrow stays grey, and Return sends nothing, until a question is
+/// typed and there is something to read. Under the pointer the bar lifts; clicked into, it shows a ring.
 public struct AskBar: View {
     private let hint: String
-    private let suggestion: Suggestion
+    private let canAsk: Bool
     private let ask: (String) -> Void
     @State private var text = ""
     @State private var isPointed = false
@@ -13,10 +13,17 @@ public struct AskBar: View {
     @Environment(\.accessibilityReduceMotion) private var isStill
     @Environment(\.appearsActive) private var isInFront
 
-    public init(hint: String, suggestion: Suggestion, ask: @escaping (String) -> Void) {
+    /// `canAsk`: there is something to read.
+    public init(hint: String, canAsk: Bool, ask: @escaping (String) -> Void) {
         self.hint = hint
-        self.suggestion = suggestion
+        self.canAsk = canAsk
         self.ask = ask
+    }
+
+    /// What is sent: the typed words without the room around them; nothing while there are none or nothing to read.
+    static func question(_ typed: String, canAsk: Bool) -> String? {
+        let question = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        return canAsk && !question.isEmpty ? question : nil
     }
 
     /// The ring only in the window in front, as macOS draws its own: a window behind keeps the field it last typed in.
@@ -25,24 +32,15 @@ public struct AskBar: View {
     public var body: some View {
         HStack(spacing: Space.s) {
             TextField(hint, text: $text, prompt: Text(hint).foregroundStyle(Palette.faint)).textFieldStyle(.plain).font(Typeface.row).lineLimit(1)
-                .focused($isTyping).onSubmit { send(text) }
-            if text.isEmpty {
-                Button { send(suggestion.question) } label: {
-                    HStack(spacing: Space.xs) {
-                        Image(systemName: "sparkle").font(Typeface.symbol(10, .semibold)).foregroundStyle(Palette.soft).edgeIcon("Suggestion").accessibilityHidden(true)
-                        Text(suggestion.label).lineLimit(1)
-                    }
-                }
-                .buttonStyle(.capsule(isLit: isPointed)).edgeShape(Capsule()).fixedSize()
-            } else { RoundButton("arrow.up", "Ask", isMain: true) { send(text) } }
+                .focused($isTyping).onSubmit(send)
+            RoundButton("arrow.up", "Ask", isMain: true, act: send).disabled(Self.question(text, canAsk: canAsk) == nil)
         }
         .padding(.leading, Space.l).padding(.trailing, Space.s).frame(height: Metrics.bar).surface(look, radius: Metrics.bar / 2)
         .animation(Motion.fade(isStill: isStill), value: look).onPoint { isPointed = $0 }
     }
 
-    private func send(_ question: String) {
-        let question = question.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !question.isEmpty else { return }
+    private func send() {
+        guard let question = Self.question(text, canAsk: canAsk) else { return }
         ask(question)
         text = ""
     }

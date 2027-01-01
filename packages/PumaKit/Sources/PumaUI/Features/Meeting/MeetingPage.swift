@@ -69,8 +69,8 @@ struct MeetingPage: View {
                         Text(isRecording ? "Stop" : "Resume")
                     }
                 }
-                .buttonStyle(.capsule(isLarge: true))
-                AskBar(hint: "Ask anything", suggestion: .about(meeting.note, isRecording: isRecording)) { app.meetingTalk.ask($0) }
+                .buttonStyle(.capsule())
+                MeetingAsk(talk: app.meetingTalk)
             }
         }
         .padding(.horizontal, Space.xxl).padding(.top, Space.m).padding(.bottom, Space.xl)
