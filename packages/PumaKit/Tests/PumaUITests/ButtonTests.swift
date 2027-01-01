@@ -130,6 +130,17 @@ import Testing
         #expect(stage.app.preferences.place == before)
     }
 
+    /// A list whose page goes stays closed when the page comes back.
+    @Test func aListClosesWithItsPage() async {
+        let stage = await Stage(.settings), dark = Button(name: "Dark", number: 0)
+        defer { stage.leave() }
+        await stage.press(Button(name: "Theme", number: 0))
+        #expect(stage.buttons().contains(dark), "pressing the dropdown opens no list")
+        await stage.show(.summaries)
+        await stage.show(.general)
+        #expect(!stage.buttons().contains(dark), "the list of Theme opened again by itself")
+    }
+
     /// A long name is cut: its dropdown stays as wide as the others, and says the whole name to VoiceOver.
     @Test func aLongChoiceKeepsTheDropdownsWidth() async throws {
         let stage = await Stage(.longMicrophone), microphone = Button(name: "Microphone", number: 0), long = Bench.longMicrophone.name
@@ -363,6 +374,12 @@ struct Button: Hashable {
     }
 
     var app: AppModel { bench.app }
+
+    /// A page of Settings, as its button in the sidebar shows it.
+    func show(_ page: LibraryModel.Settings) async {
+        bench.app.library.settings = page
+        await draw()
+    }
 
     /// What Share would hand over.
     var shared: String { bench.app.meeting.shared }

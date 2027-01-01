@@ -12,6 +12,7 @@ public struct Dropdown<Value: Hashable>: View {
     private let isMany: Bool
     @Environment(Dropdowns.self) private var dropdowns: Dropdowns?
     @State private var frame: CGRect = .zero
+    @FocusState private var isFocused: Bool
 
     /// One of several.
     public init(_ name: String, selection: Binding<Value>, choices: [(Value, String)]) {
@@ -34,25 +35,36 @@ public struct Dropdown<Value: Hashable>: View {
 
     private var isOpen: Bool { dropdowns?.open == name }
 
-    /// What the button says: the choice, or the ticked ones.
+    /// What the button says: the choice, or the ticked ones. A choice that is no line, like a microphone that is gone,
+    /// asks for one.
     private var shown: String {
         let chosen = choices.filter { isChosen($0.id) }.map(\.name)
-        return chosen.isEmpty ? "None" : chosen.joined(separator: ", ")
+        return chosen.isEmpty ? isMany ? "None" : "Choose…" : chosen.joined(separator: ", ")
     }
 
     public var body: some View {
-        Button { dropdowns?.open = isOpen ? nil : name } label: {
+        Button(action: toggle) {
             HStack(spacing: Space.s) {
                 Text(shown).lineLimit(1).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.up.chevron.down").font(Typeface.symbol(10, .semibold)).foregroundStyle(Palette.soft).edgeIcon("The arrows of a dropdown")
             }
         }
         .buttonStyle(.filled()).settingWidth()
+        .focused($isFocused)
+        .onKeyPress(.return) {
+            toggle()
+            return .handled
+        }
+        // The keys go back to it when its list closes; and a list whose dropdown went, with its page, stays closed.
+        .onChange(of: isOpen) { wasOpen, _ in if wasOpen { isFocused = true } }
+        .onDisappear { if isOpen { dropdowns?.open = nil } }
         .help(shown)
         .accessibilityLabel(name).accessibilityValue(shown)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Dropdowns.space)) } action: { frame = $0 }
         .preference(key: OpenDropdownKey.self, value: isOpen ? list : nil)
     }
+
+    private func toggle() { dropdowns?.open = isOpen ? nil : name }
 
     private var list: OpenDropdown {
         let values = choices.map(\.id), pick = pick

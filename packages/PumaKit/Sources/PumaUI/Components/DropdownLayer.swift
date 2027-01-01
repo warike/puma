@@ -68,7 +68,7 @@ private struct DropdownList: View {
         .onKeyPress(.return) { choose(lit) }
         .onKeyPress(.space) { choose(lit) }
         .onExitCommand(perform: close)
-        .accessibilityElement(children: .contain).accessibilityLabel(open.name)
+        .accessibilityElement(children: .contain).accessibilityLabel(open.name).accessibilityAddTraits(.isModal)
         .task {
             lit = open.lines.first { $0.isChosen }?.id
             isFocused = true

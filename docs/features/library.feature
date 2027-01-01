@@ -68,7 +68,7 @@ Feature: The main window
     And it opens upward where there is no room below, and a long list scrolls within itself
     And a pick closes it; a language is ticked, or loses its tick, and the list stays open
     And a click anywhere else closes it, and so does Escape, and nothing is chosen
-    And with the keyboard Space or Return opens it, the arrows go from line to line, and Return picks
+    And with the keyboard Space or Return opens it, the arrows go from line to line, Return picks, and the keys go back to the dropdown
     And VoiceOver reads it as a button with its choice, and the chosen lines as selected
 
   Scenario: Opening Settings
