@@ -299,6 +299,9 @@ test('a test never opens the real microphone nor asks for it', () => {
   assert.deepEqual(mic('let side = Side.room\n        let room = sound.source(for: side, microphone: nil)'), ['test-no-mic:5'], 'a room source without the word room');
   assert.deepEqual(mic('let make = sound.source\n        let room = make(.room, nil)'), ['test-no-mic:4'], 'the source kept for later');
   assert.deepEqual(mic('let call = sound.source(for: .call, microphone: nil)\n        #expect(fake.askedForMicrophone == 0)'), [], 'the call source and the fake count are safe');
+  assert.deepEqual(mic('let room = sound.source(for: .call == side ? .room : .call, microphone: nil)'), ['test-no-mic:4'], 'only the whole argument .call is the call');
+  assert.deepEqual(mic('let room = sound.source(for: .call.other, microphone: nil)'), ['test-no-mic:4'], 'a side reached from .call');
+  assert.deepEqual(mic('AudioQueueNewInput(&format, callback, nil, nil, nil, 0, &queue)\n        AudioDeviceStart(device, proc)'), ['test-no-mic:4', 'test-no-mic:5'], 'Core Audio input');
   assert.deepEqual(mic('#expect(bench.access.askedForMicrophone == 1)'), [], 'counting a double\'s questions asks nothing');
 });
 

@@ -123,7 +123,9 @@ const MICROPHONE = new RegExp([
   String.raw`\bAVCaptureDevice\.requestAccess\b`, String.raw`\.playAndRecord\b`, String.raw`\bsetCategory\s*\(\s*\.record\b`,
   String.raw`\bAVAudioRecorder\b`, String.raw`\bAVCaptureDeviceInput\b`, String.raw`(?<!\bis\s+|\bas[?!]?\s+)\bMicrophone\b`,
   // The app's own ways of asking, named or kept, and any source but the call's: only what is known safe is let through.
-  String.raw`\baskForMicrophone\b`, String.raw`\baskEarly\b`, String.raw`\.source\b(?!\s*\(\s*for:\s*\.call\b)`,
+  String.raw`\baskForMicrophone\b`, String.raw`\baskEarly\b`, String.raw`\.source\b(?!\s*\(\s*for:\s*\.call\s*[,)])`,
+  // Core Audio's own ways to capture input.
+  String.raw`\bAudioQueueNewInput\b`, String.raw`\bkAudioOutputUnitProperty_EnableIO\b`, String.raw`\bAudioDeviceStart\b`,
 ].join('|'));
 /** The one way a test may name the room's source: asking what kind it is, which builds it and never starts it. */
 const KIND_ONLY = /^\s*#expect\(\s*[\w.()]*\.source\s*\(\s*for:\s*\.room\b[^)]*\)\s+is\s+\w+\s*\)\s*$/;
