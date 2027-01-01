@@ -17,14 +17,18 @@ import PumaCore
 
     /// `keepOn`: keeps the microphone on until a time, so that the keyboard can start a dictation from the background;
     /// `input`: where the microphone's input stands now. The keyboard is told Puma is ready only while it is on.
+    /// `microphone`: the name of the input Puma hears with, which the keyboard shows while it listens.
     public init(app: AppModel, line: any KeyboardLine, keepOn: @escaping @MainActor (Date) -> Void = { _ in },
-                input: @escaping @MainActor () -> PhoneInput = { .on }) {
+                input: @escaping @MainActor () -> PhoneInput = { .on }, microphone: @escaping @MainActor () -> String = { "" }) {
         Signposts.begin(.launchToPage)
         self.app = app
         self.keepOn = keepOn
         readInput = input
-        keyboard = KeyboardBridge(app: app, line: line) { input() == .on }
+        keyboard = KeyboardBridge(app: app, line: line, input: input, microphone: microphone)
     }
+
+    /// The link the mark on the keyboard's bar opens: Puma on its notes, asking for nothing.
+    public static let notesLink = "puma://notes"
 
     /// Where the microphone's input stands: the keyboard's "getting ready" follows from `opening`.
     public var input: PhoneInput { readInput() }

@@ -8,7 +8,8 @@ Feature: The Puma keyboard on the iPhone and the iPad
   Scenario: The mic starts a dictation
     Given Puma is ready
     When the person taps the round mic
-    Then Puma listens and the keyboard shows the live words
+    Then the letters give way to one calm surface: a round cross, a tick where the mic was, white bars and "Listening…"
+    And the live words take its place, at most three lines, with the name of the microphone Puma hears with
 
   Scenario: A second tap starts nothing
     Given a dictation is open
@@ -44,7 +45,8 @@ Feature: The Puma keyboard on the iPhone and the iPad
   Scenario: The first tap asks for the microphone
     Given Puma has never asked for the microphone
     When the person taps the mic and Puma opens
-    Then Puma asks for the microphone, and once it is allowed the keyboard says "Ready until"
+    Then Puma asks for the microphone, and while it opens it the keyboard says "Getting ready…"
+    And once it is on, the keyboard's mic starts a dictation
 
   Scenario: Another link only wakes Puma
     When Puma is opened by any link but the keyboard's own
@@ -53,7 +55,7 @@ Feature: The Puma keyboard on the iPhone and the iPad
   Scenario: No answer to a tap
     Given Puma looked ready
     When a tap gets no answer within a second
-    Then Puma opens
+    Then the keyboard takes its ask back and Puma opens, starting no dictation of it
 
   Scenario: The notetaker has the microphone
     Given the notetaker is running
@@ -66,9 +68,33 @@ Feature: The Puma keyboard on the iPhone and the iPad
 
   Scenario: The letters are the system's
     Given the keyboard shows its letters
-    Then the first letter typed is a capital and the next ones are small
-    And shift, 123 and #+= show the other keys, and ABC brings back the small letters
-    And a press counts in the room between two keys too
+    Then a letter is a capital where the field asks for one, at the start of a sentence or of each word, or always
+    And shift tapped twice locks the capitals, and shift again lets them go
+    And shift, 123 and #+= show the other keys, and ABC or a space after figures brings back the letters
+    And a press counts for the nearest key, between two keys and beside the edge keys too
+
+  Scenario: Typing as on the system's keyboard
+    Given the keyboard shows its keys
+    Then two spaces after a word make a full stop and a space
+    And a held delete repeats, and after a while takes a word at a time
+    And a held letter offers its accents in Spanish, Dutch, German and French, and lifting on one types it
+    And on an iPhone the letter shows larger over the key while the finger is on it, and the keys click as the person set
+    And a held space moves the cursor as the finger slides
+    And nothing typed is corrected, kept or sent anywhere
+
+  Scenario: The keys the field asks for
+    Given a field that asks for an e-mail address, a web address, a search, a number or a figure
+    Then the keys beside the space are what it needs: @ and a full stop, a full stop, a slash and .com, or a full stop
+    And a field for a number shows a pad of digits, with a decimal point where it wants one
+    And the return key shows the field's word, as "go", "search", "send" or "done"
+
+  Scenario: One keyboard for every language
+    Then the keyboard is listed under every language, as "mul" in its settings
+    And it has Apple's keyboard height upright, on its side and on an iPad
+
+  Scenario: The mark opens Puma
+    When the person taps Puma's mark on the left of the keyboard's bar
+    Then Puma opens on its notes, where its languages and microphone are, and asks for nothing
 
   Scenario: Nothing moves while Puma listens
     When the person taps the round mic

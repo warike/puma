@@ -32,7 +32,7 @@ import Testing
     @Test func aClosedAppIsOpened() {
         let link = HandApp(), keyboard = KeyboardModel(link: link)
         link.say(.ready(until: Date().addingTimeInterval(200)), beat: Date().addingTimeInterval(-6))
-        #expect(keyboard.state == .closed)
+        #expect(keyboard.dictation == .idle(readyUntil: nil))
         keyboard.tapMic()
         #expect(link.opened == 1)
         #expect(link.asks.isEmpty)
@@ -63,6 +63,9 @@ import Testing
         await keyboard.waiting?.value
         #expect(link.opened == 1)
         #expect(time.seconds == Link.askPatience)
+        // The ask is taken back, so Puma, opened, starts no dictation of it.
+        #expect(link.asks.last?.act == .cancel)
+        #expect(keyboard.dictation == .failed(.noAnswer))
     }
 
     @Test func anAnswerInTimeOpensNothing() async throws {
@@ -115,7 +118,10 @@ import Testing
         let id = try #require(link.asks.last?.id)
         link.say(.listening(id: id, levels: [0.4], words: "Move the design review."))
         link.say(.text(id: id, "Move the design review."))
-        #expect(keyboard.state == .ready(until: until))
+        #expect(keyboard.dictation == .inserted(KeyboardDictation.Ask(id: id, readyUntil: until)))
+        #expect(!keyboard.dictation.isListening)
+        keyboard.tapMic()
+        #expect(link.asks.last?.act == .start && link.asks.last?.id != id)
     }
 
     /// The app's ready time ended while the words were written down: the keyboard makes up none of its own, so a tap
@@ -129,12 +135,57 @@ import Testing
         link.say(.listening(id: id, levels: [0.4], words: "Move the design review."), beat: clock.time.now())
         await clock.time.pause(Link.ready + 1)
         link.say(.text(id: id, "Move the design review."), beat: clock.time.now())
-        #expect(keyboard.state == .closed)
+        #expect(!keyboard.dictation.isListening)
+        keyboard.tapMic()
+        #expect(link.opened == 1)
+        #expect(link.asks.last?.act == .finish)
     }
 
     @Test func readyShowsItsEnd() {
         let link = HandApp(), keyboard = KeyboardModel(link: link), end = Date().addingTimeInterval(200)
         link.say(.ready(until: end))
-        #expect(keyboard.state == .ready(until: end))
+        #expect(keyboard.dictation == .idle(readyUntil: end))
+    }
+
+    /// The keyboard went away with an ask open: it takes it back, saying it is gone, and the app ends the dictation.
+    @Test func theKeyboardGoingAwayTakesItsAskBack() throws {
+        let link = HandApp(), keyboard = KeyboardModel(link: link), until = Date().addingTimeInterval(200)
+        link.say(.ready(until: until))
+        keyboard.tapMic()
+        let id = try #require(link.asks.last?.id)
+        link.say(.listening(id: id, levels: [0.4], words: "Move the"))
+        keyboard.show(false)
+        #expect(link.asks.last == KeyboardAsk(id: id, act: .cancel, isShowing: false, beat: try #require(link.asks.last?.beat)))
+        #expect(keyboard.dictation == .idle(readyUntil: until))
+    }
+
+    /// Puma opens its microphone: the keyboard says it is getting ready, and a tap meanwhile starts and opens nothing.
+    @Test func gettingReadyFollowsTheAppsAnswer() {
+        let link = HandApp(), keyboard = KeyboardModel(link: link), until = Date().addingTimeInterval(200)
+        link.say(.gettingReady)
+        #expect(keyboard.dictation == .gettingReady)
+        keyboard.tapMic()
+        #expect(link.asks.isEmpty && link.opened == 0)
+        link.say(.ready(until: until))
+        #expect(keyboard.dictation == .idle(readyUntil: until))
+    }
+
+    @Test func theListeningSurfaceShowsTheWordsAndTheMicrophone() throws {
+        let link = HandApp(), keyboard = KeyboardModel(link: link)
+        link.say(.ready(until: Date().addingTimeInterval(200)))
+        keyboard.tapMic()
+        #expect(keyboard.dictation.isListening && keyboard.dictation.heard.words.isEmpty)
+        link.say(.listening(id: try #require(link.asks.last?.id), levels: [0.4], words: "Move the", microphone: "ACME Microphone"))
+        #expect(keyboard.dictation.heard == KeyboardDictation.Heard(words: "Move the", levels: [0.4], microphone: "ACME Microphone"))
+        keyboard.finish()
+        #expect(keyboard.dictation.heard.words == "Move the" && keyboard.dictation.open?.act == .finish)
+    }
+
+    @Test func theMarkOpensPumaOnItsNotes() {
+        let link = HandApp(), keyboard = KeyboardModel(link: link)
+        var opened = 0
+        keyboard.onOpenPuma = { opened += 1 }
+        keyboard.openPuma()
+        #expect(opened == 1 && link.opened == 0)
     }
 }

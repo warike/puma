@@ -42,7 +42,10 @@ public struct KeyboardAsk: Codable, Sendable, Equatable {
 public enum AppAnswer: Codable, Sendable, Equatable {
     /// The microphone is on: a dictation can start from the keyboard, until then.
     case ready(until: Date)
-    case listening(id: UUID, levels: [Double], words: String)
+    /// Puma opens its microphone (`PhoneInput.opening`): the keyboard shows it is getting ready.
+    case gettingReady
+    /// `microphone`: the name of the input it hears with, empty where it has none to say.
+    case listening(id: UUID, levels: [Double], words: String, microphone: String = "")
     /// Put in once, by the keyboard that asked.
     case text(id: UUID, String)
     case closed(Reason)

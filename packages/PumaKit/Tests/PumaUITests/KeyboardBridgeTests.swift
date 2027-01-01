@@ -18,7 +18,7 @@ import Testing
         line.ask(KeyboardAsk(id: id, act: .start, isShowing: true, beat: Date()))
         #expect(bench.app.recorder.mode == .dictating)
         bridge.beat()
-        guard case .listening(let heard, _, _) = line.answers.last else { Issue.record("no listening answer: \(line.answers)"); return }
+        guard case .listening(let heard, _, _, _) = line.answers.last else { Issue.record("no listening answer: \(line.answers)"); return }
         #expect(heard == id)
     }
 
@@ -114,7 +114,7 @@ import Testing
         let said = line.answers.count
         bridge.beat()
         #expect(line.answers.count == said + 1)
-        guard case .listening(let heard, _, _) = line.answers.last else { Issue.record("not listening: \(line.answers)"); return }
+        guard case .listening(let heard, _, _, _) = line.answers.last else { Issue.record("not listening: \(line.answers)"); return }
         #expect(heard == id)
     }
 
@@ -148,7 +148,7 @@ import Testing
         bridge.beat()
         #expect(line.answers.count == said + 1)
         #expect(line.finishing == id)
-        guard case .listening(let heard, _, _) = line.answers.last else { Issue.record("not listening: \(line.answers)"); return }
+        guard case .listening(let heard, _, _, _) = line.answers.last else { Issue.record("not listening: \(line.answers)"); return }
         #expect(heard == id)
     }
 
@@ -168,13 +168,48 @@ import Testing
     @Test func readyIsSaidOnlyWhileTheInputIsOn() async {
         let bench = await Bench()
         var isOn = false
-        let line = HandKeyboard(), bridge = KeyboardBridge(app: bench.app, line: line) { isOn }
+        let line = HandKeyboard(), bridge = KeyboardBridge(app: bench.app, line: line, input: { isOn ? .on : .off })
         bridge.wake()
         bridge.beat()
         #expect(!line.answers.contains { if case .ready = $0 { true } else { false } })
         isOn = true
         bridge.beat()
         guard case .ready = line.answers.last else { Issue.record("not ready: \(line.answers)"); return }
+    }
+
+    /// Puma opens its microphone: the keyboard hears it is getting ready, and then ready once the input is on.
+    @Test func anOpeningInputSaysGettingReady() async {
+        let bench = await Bench()
+        var input = PhoneInput.opening
+        let line = HandKeyboard(), bridge = KeyboardBridge(app: bench.app, line: line, input: { input })
+        bridge.wake()
+        #expect(line.answers.last == .gettingReady)
+        input = .on
+        bridge.beat()
+        guard case .ready = line.answers.last else { Issue.record("not ready: \(line.answers)"); return }
+    }
+
+    @Test func theKeyboardIsToldTheMicrophonePumaHearsWith() async {
+        let bench = await Bench()
+        let line = HandKeyboard(), bridge = KeyboardBridge(app: bench.app, line: line, microphone: { "ACME Microphone" })
+        let id = UUID()
+        line.ask(KeyboardAsk(id: id, act: .start, isShowing: true, beat: Date()))
+        guard case .listening(id, _, _, "ACME Microphone") = line.answers.last else { Issue.record("no microphone: \(line.answers)"); return }
+        withExtendedLifetime(bridge) {}
+    }
+
+    /// The link is one state: the ask that is open, then done, and a start of a done ask changes nothing.
+    @Test func theLinkMovesFromAskingToDone() async {
+        let bench = await Bench()
+        let (bridge, line) = bridge(bench)
+        let id = UUID()
+        bridge.wake()
+        line.ask(KeyboardAsk(id: id, act: .start, isShowing: true, beat: Date()))
+        #expect(bridge.state.asking == id)
+        line.ask(KeyboardAsk(id: id, act: .cancel, isShowing: true, beat: Date()))
+        guard case .done(id, _) = bridge.state else { Issue.record("not done: \(bridge.state)"); return }
+        line.ask(KeyboardAsk(id: id, act: .start, isShowing: true, beat: Date()))
+        #expect(bench.app.recorder.mode == .idle)
     }
 
     @Test func aBusyMicrophoneSaysSo() async {

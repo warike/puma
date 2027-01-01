@@ -6,46 +6,47 @@ import PumaCore
 @MainActor public final class KeyboardBridge {
     private let app: AppModel
     private let line: any KeyboardLine
-    /// The ask whose dictation is open.
-    private var asking: UUID?
-    /// The last ask that was finished or thrown away: the same ask again changes nothing.
-    private var done: UUID?
+    /// Closed, ready, the ask whose dictation is open, or the last one done: `move(_:at:)` alone moves it.
+    public private(set) var state = LinkState.closed
     /// Until when the app listens for the keyboard without being opened.
-    public private(set) var readyUntil = Date.distantPast
+    public var readyUntil: Date { state.readyUntil }
     /// The keyboard has written to the shared folder at least once, which it can only do with Full Access.
     public var hasHeardTheKeyboard: Bool { line.lastAsk != nil }
 
-    /// The phone's input is on: iOS lets no app start it from the background, so only then can the keyboard start one.
-    private let inputIsOn: @MainActor () -> Bool
+    /// Where the phone's input stands: iOS lets no app start it from the background, so only while it is on can the
+    /// keyboard start a dictation, and while it opens the keyboard shows Puma getting ready.
+    private let input: @MainActor () -> PhoneInput
+    /// The name of the microphone Puma hears with, for the keyboard to show.
+    private let microphone: @MainActor () -> String
 
-    public init(app: AppModel, line: any KeyboardLine, inputIsOn: @escaping @MainActor () -> Bool = { true }) {
+    public init(app: AppModel, line: any KeyboardLine, input: @escaping @MainActor () -> PhoneInput = { .on },
+                microphone: @escaping @MainActor () -> String = { "" }) {
         self.app = app
         self.line = line
-        self.inputIsOn = inputIsOn
+        self.input = input
+        self.microphone = microphone
         line.listen { [weak self] in self?.take($0) }
     }
 
     func take(_ ask: KeyboardAsk, at now: Date = Date()) {
-        guard ask.isHere(at: now) else { return end(ask.id) }
-        guard ask.id != done else { return }
+        guard ask.isHere(at: now) else { return end(ask.id, at: now) }
         switch ask.act {
         case .start:
-            guard asking == nil else { return }
+            // A second start, or the start of an ask that is done, changes nothing.
+            guard state.after(.start(ask.id), at: now) != nil else { return }
             guard app.recorder.mode == .idle else { return line.answer(.closed(.busy)) }
             app.dictation.begin()
             guard app.recorder.mode == .dictating else { return line.answer(.closed(.noMicrophone)) }
-            asking = ask.id
+            move(.start(ask.id), at: now)
             // Marked now: a dictation that ends before the next beat, when the microphone goes away, is typed to it.
             line.finishing = ask.id
             answer(at: now)
         case .finish:
-            guard asking == ask.id else { return }
-            settle(ask.id, at: now)
+            guard move(.settle(ask.id), at: now) else { return }
             line.finishing = ask.id
             app.dictation.finish()
         case .cancel:
-            guard asking == ask.id else { return }
-            settle(ask.id, at: now)
+            guard move(.settle(ask.id), at: now) else { return }
             line.finishing = nil
             app.dictation.cancel()
             answer(at: now)
@@ -54,33 +55,32 @@ import PumaCore
 
     /// Puma was opened: the keyboard may start dictations from any app for `Link.ready`.
     public func wake(at now: Date = Date()) {
-        readyUntil = max(readyUntil, now.addingTimeInterval(Link.ready))
+        move(.wake, at: now)
         answer(at: now)
     }
 
     /// Every `Link.beat`: reads the keyboard's file again, in case a bell was missed, and says what it shows.
     public func beat(at now: Date = Date()) {
-        if let ask = line.lastAsk { take(ask, at: now) } else if let asking { end(asking) }
+        if let ask = line.lastAsk { take(ask, at: now) } else if let asking = state.asking { end(asking, at: now) }
         // The dictation ended without its tick, when the microphone went away: its text is on the way all the same, to
         // the keyboard marked as finishing since the start.
-        if let asking, app.recorder.mode != .dictating { settle(asking, at: now) }
+        if let asking = state.asking, app.recorder.mode != .dictating { move(.settle(asking), at: now) }
         answer(at: now)
+    }
+
+    /// The one place the link moves: false where the move is refused, and nothing changes.
+    @discardableResult private func move(_ event: LinkState.Event, at now: Date) -> Bool {
+        guard let next = state.after(event, at: now) else { return false }
+        state = next
+        return true
     }
 
     /// The keyboard that asked is gone: its dictation is thrown away, nothing saved.
-    private func end(_ id: UUID) {
-        guard asking == id else { return }
-        let now = Date()
-        settle(id, at: now)
+    private func end(_ id: UUID, at now: Date) {
+        guard move(.settle(id), at: now) else { return }
         line.finishing = nil
         app.dictation.cancel()
         answer(at: now)
-    }
-
-    private func settle(_ id: UUID, at now: Date) {
-        asking = nil
-        done = id
-        readyUntil = now.addingTimeInterval(Link.ready)
     }
 
     /// A finished dictation waits for its keyboard: each beat says again that Puma writes it down, or its text, so the
@@ -92,7 +92,7 @@ import PumaCore
                 return true
             }
             if app.recorder.mode == .finishing {
-                line.answer(.listening(id: id, levels: [], words: Word.join(app.recorder.live[.room] ?? [])))
+                line.answer(.listening(id: id, levels: [], words: Word.join(app.recorder.live[.room] ?? []), microphone: microphone()))
                 return true
             }
         }
@@ -102,12 +102,16 @@ import PumaCore
 
     private func answer(at now: Date) {
         // A dictation still open is listened to first, so `holds` never clears the mark it carries.
-        if let asking, app.recorder.mode == .dictating {
-            line.answer(.listening(id: asking, levels: app.recorder.levels, words: Word.join(app.recorder.live[.room] ?? [])))
+        if let asking = state.asking, app.recorder.mode == .dictating {
+            line.answer(.listening(id: asking, levels: app.recorder.levels, words: Word.join(app.recorder.live[.room] ?? []), microphone: microphone()))
         } else if let id = line.finishing, holds(id, at: now) {
             return
-        } else if readyUntil > now, inputIsOn() {
-            line.answer(.ready(until: readyUntil))
+        } else if readyUntil > now {
+            switch input() {
+            case .on: line.answer(.ready(until: readyUntil))
+            case .opening: line.answer(.gettingReady)
+            case .off, .failed: break
+            }
         }
     }
 }

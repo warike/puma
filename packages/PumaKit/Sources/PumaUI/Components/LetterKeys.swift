@@ -1,210 +1,164 @@
 import PumaCore
 import SwiftUI
 
-/// How big the letter keyboard is where it shows: an iPhone held upright, an iPhone on its side, an iPad.
-public enum KeyboardFit: Sendable, Equatable {
-    case phone, phoneWide, pad
-
-    #if !os(macOS)
-    /// From the size classes the keyboard is shown in: a short screen is a phone on its side, a wide one an iPad.
-    public init(horizontal: UserInterfaceSizeClass?, vertical: UserInterfaceSizeClass?) {
-        self = vertical == .compact ? .phoneWide : horizontal == .regular ? .pad : .phone
-    }
-    #endif
-
-    /// The whole keyboard, the same idle and while it listens.
-    public var height: CGFloat {
-        switch self {
-        case .phone: Metrics.Keys.keyboard
-        case .phoneWide: Metrics.Keys.keyboardWide
-        case .pad: Metrics.Keys.keyboardPad
-        }
-    }
-
-    var bar: CGFloat {
-        switch self {
-        case .phone: Metrics.Keys.bar
-        case .phoneWide: Metrics.Keys.barWide
-        case .pad: Metrics.Keys.barPad
-        }
-    }
-
-    var key: CGFloat {
-        switch self {
-        case .phone: Metrics.Keys.letter
-        case .phoneWide: Metrics.Keys.letterWide
-        case .pad: Metrics.Keys.letterPad
-        }
-    }
-
-    /// The round buttons of the bar: the microphone, and the ✕ and ✓ while it listens.
-    var dot: Metrics.Dot {
-        switch self {
-        case .phone: .key
-        case .phoneWide: .keyWide
-        case .pad: .keyPad
-        }
-    }
-
-    /// The round buttons of the bar keep their size from this text size on, as the system's keys do, so they stay in
-    /// the bar and off the keys.
-    static let largestBar = DynamicTypeSize.large
-
-    /// Between two rows of keys, and two keys of a row.
-    var gap: CGFloat { self == .phoneWide ? Space.s : Space.m }
-    var letterFont: Font { self == .pad ? Typeface.letterPad : Typeface.letter }
-}
-
-extension EnvironmentValues {
-    @Entry var keyboardFit = KeyboardFit.phone
-}
-
-/// The letters, shift, delete, `123`, the space with "Puma" on it, and return, in the rows of the system's keyboard. It
-/// keeps which keys show itself, in a `KeyPlane`. It takes its size from the `LetterKeyboard` it stands in.
+/// The keys of the Puma keyboard in the rows of the system's keyboard, as the field asks (`KeyLayout`). A finger presses
+/// the key nearest to it, so the room between keys and beside the edge keys counts too; a letter shows over the key
+/// while it is held on an iPhone, a held letter offers its accents, a held delete repeats, and the held space moves the
+/// cursor. It takes its size from the `LetterKeyboard` it stands in, and hands each touch's outcome to `act`.
 public struct LetterKeys: View {
-    /// A key that types no letter.
-    public enum Act: Sendable { case delete, space, newLine, nextKeyboard }
-    private struct Place: Identifiable { let id: Int, letter: String }
+    private struct Spot: Identifiable {
+        let id: Int
+        let key: Key
+        let frame: CGRect
+    }
 
-    private let showsGlobe: Bool
-    private let type: (String) -> Void
-    private let act: (Act) -> Void
-    @State private var plane = KeyPlane.capitals
+    private let lines: [KeyLine]
+    private let plane: KeyPlane
+    private let returnWord: String?
+    private let act: (KeyTouch.Effect) -> Void
+    @State private var touch = KeyTouch.idle
+    /// Times the hold of the key under the finger, or the repeats of a held delete.
+    @State private var hold: Task<Void, Never>?
+    @State private var width: CGFloat = 0
     @Environment(\.keyboardFit) private var fit
 
-    /// `showsGlobe`: where iOS draws no globe of its own under the keyboard, it stands beside `123`.
-    public init(showsGlobe: Bool, type: @escaping (String) -> Void, act: @escaping (Act) -> Void) {
-        self.showsGlobe = showsGlobe
-        self.type = type
+    /// `lines`: the rows, from `KeyLayout.lines`; `returnWord`: the field's word on the return key, nil for the glyph.
+    public init(lines: [KeyLine], plane: KeyPlane, returnWord: String?, act: @escaping (KeyTouch.Effect) -> Void) {
+        self.lines = lines
+        self.plane = plane
+        self.returnWord = returnWord
         self.act = act
     }
 
-    private func places(_ row: Int) -> [Place] { plane.rows[row].enumerated().map { Place(id: row * 100 + $0, letter: $1) } }
+    private var spots: [Spot] {
+        let rowHeight = Double(fit.key + fit.gap), perRow = lines.map(\.keys.count).max() ?? 0
+        return KeyLayout.frames(lines, width: Double(width), rowHeight: rowHeight).enumerated().map { index, spot in
+            Spot(id: index * (perRow + 1), key: spot.key, frame: spot.frame)
+        }
+    }
 
     public var body: some View {
-        let third = places(2)
-        VStack(spacing: 0) {
-            // A row shorter than ten keys stands in the middle: the nine letters of the second row, not its ten figures.
-            row(inset: KeyRow.inset(keys: 10)) { ForEach(places(0)) { letter($0.letter) } }
-            row(inset: KeyRow.inset(keys: places(1).count)) { ForEach(places(1)) { letter($0.letter) } }
-            row {
-                shift.keyUnits(Metrics.Keys.shift)
-                // The keys between shift and delete share their room, so a row of five figures lines up with seven letters.
-                ForEach(third) { letter($0.letter).keyUnits(KeyRow.between / Double(third.count)) }
-                LetterKey(symbol: "delete.left", name: "Delete", isSpecial: true) { act(.delete) }.keyUnits(Metrics.Keys.shift)
+        let spots = spots
+        ZStack(alignment: .topLeading) {
+            ForEach(spots) { spot in
+                Button { act(.press(spot.key)) } label: { KeyCap(spot.key, plane: plane, returnWord: returnWord) }
+                    .buttonStyle(.plain).accessibilityLabel(KeyCap.name(of: spot.key, plane: plane))
+                    .accessibilityAddTraits(spot.key == .shift && plane != .small && plane.isLetters ? [.isKeyboardKey, .isSelected] : .isKeyboardKey)
+                    .frame(width: spot.frame.width, height: spot.frame.height).offset(x: spot.frame.minX, y: spot.frame.minY)
             }
-            row {
-                LetterKey(word: plane.isLetters ? "123" : "ABC", name: plane.isLetters ? "Numbers" : "Letters") { plane = plane.after(.flip) }
-                    .keyUnits(showsGlobe ? Metrics.Keys.globe : Metrics.Keys.wideKey)
-                if showsGlobe {
-                    LetterKey(symbol: "globe", name: "Next keyboard", isSpecial: true) { act(.nextKeyboard) }.keyUnits(Metrics.Keys.globe)
-                }
-                LetterKey(word: "Puma", name: "Space", isSpecial: false) { act(.space) }.keyUnits(Metrics.Keys.space)
-                LetterKey(symbol: "return", name: "Return", isSpecial: true) { act(.newLine) }.keyUnits(Metrics.Keys.wideKey)
+            if let spot = spots.first(where: { $0.key == touch.shown }), case .text(let text) = spot.key, fit != .pad {
+                KeyBalloon(text, over: spot.frame)
             }
+            if case .choosing(let key, let accents, let chosen) = touch, let spot = spots.first(where: { $0.key == key }) {
+                AccentBalloon(accents, chosen: chosen, over: accentFrame(spot.frame, count: accents.count))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading).frame(height: CGFloat(lines.count) * (fit.key + fit.gap), alignment: .top)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .contentShape(.rect)
+        .highPriorityGesture(DragGesture(minimumDistance: 0).onChanged { moved($0, in: spots) }.onEnded { _ in send(.up) })
+    }
+
+    private func nearest(_ point: CGPoint, in spots: [Spot]) -> Key? { KeyLayout.nearest(to: point, in: spots.map { ($0.key, $0.frame) }) }
+
+    /// The accents stand over the held key from its left, and end at the keyboard's right edge where they would pass it.
+    private func accentFrame(_ key: CGRect, count: Int) -> CGRect {
+        let wide = key.width * CGFloat(count)
+        return CGRect(x: min(key.minX, width - wide), y: key.minY, width: wide, height: key.height)
+    }
+
+    private func moved(_ drag: DragGesture.Value, in spots: [Spot]) {
+        switch touch {
+        case .idle:
+            guard let key = nearest(drag.startLocation, in: spots) else { return }
+            send(.down(key))
+        case .pressing(let key):
+            guard let under = nearest(drag.location, in: spots), under != key else { return }
+            send(.over(under))
+        case .choosing(let key, let accents, _):
+            guard let spot = spots.first(where: { $0.key == key }) else { return }
+            let frame = accentFrame(spot.frame, count: accents.count)
+            send(.chose(Int((drag.location.x - frame.minX) / max(spot.frame.width, 1))))
+        case .moving: send(.slide(Double(drag.translation.width)))
+        case .deleting: break
         }
     }
 
-    private func row(inset: Double = 0, @ViewBuilder keys: () -> some View) -> some View {
-        KeyRow(inset: inset).callAsFunction(keys).frame(height: fit.key + fit.gap)
-    }
-
-    @ViewBuilder private var shift: some View {
-        if plane.isLetters {
-            LetterKey(symbol: plane == .capitals ? "shift.fill" : "shift", name: "Shift", isSpecial: true) { plane = plane.after(.shift) }
-                .accessibilityAddTraits(plane == .capitals ? .isSelected : [])
-        } else {
-            LetterKey(word: plane == .figures ? "#+=" : "123", name: plane == .figures ? "Symbols" : "Numbers") { plane = plane.after(.shift) }
-        }
-    }
-
-    private func letter(_ letter: String) -> some View {
-        LetterKey(letter: letter) {
-            type(letter)
-            plane = plane.after(.letter)
+    /// Moves the touch, does what comes back, and times what the new state waits for.
+    private func send(_ event: KeyTouch.Event) {
+        let before = touch
+        for effect in touch.take(event) { act(effect) }
+        guard touch != before else { return }
+        switch touch {
+        case .deleting(0):
+            hold?.cancel()
+            hold = later(Typing.firstRepeat) { hold = every(Typing.repeatEvery) { send(.tick) } }
+        case .pressing:
+            hold?.cancel()
+            hold = later(Typing.hold) { send(.held) }
+        case .idle, .choosing, .moving:
+            hold?.cancel()
+            hold = nil
+        case .deleting: break
         }
     }
 }
 
-/// One key: a letter, a word or a glyph on the key's fill, with the hard edge under it the system's keys have. A press
-/// counts on the whole of its place in the row, the room around the key too, as on the system's keyboard.
-public struct LetterKey: View {
+/// One key as the system's keyboard draws it: a letter, a word or a glyph on the key's fill, with the hard edge under
+/// it. It fills its place in the row less the room around it.
+struct KeyCap: View {
     private enum Face { case letter(String), word(String), symbol(String) }
     private let face: Face
     private let name: String
-    private let isSpecial: Bool
-    private let act: () -> Void
+    private let isLetter: Bool
     @Environment(\.keyboardFit) private var fit
 
-    public init(letter: String, act: @escaping () -> Void) {
-        (face, name, isSpecial, self.act) = (.letter(letter), letter, false, act)
-    }
-
-    /// `isSpecial`: in the darker fill of the keys that type no letter.
-    public init(word: String, name: String, isSpecial: Bool = true, act: @escaping () -> Void) {
-        (face, self.name, self.isSpecial, self.act) = (.word(word), name, isSpecial, act)
-    }
-
-    public init(symbol: String, name: String, isSpecial: Bool, act: @escaping () -> Void) {
-        (face, self.name, self.isSpecial, self.act) = (.symbol(symbol), name, isSpecial, act)
-    }
-
-    public var body: some View {
-        Button(action: act) {
-            label.foregroundStyle(Palette.ink).frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(isSpecial ? Palette.Keys.special : Palette.Keys.letter, in: .rect(cornerRadius: Metrics.Keys.letterRadius))
-                .castShadow(.key, color: Palette.Keys.edge)
-                .padding(.horizontal, fit.gap / 2).padding(.vertical, fit.gap / 2).contentShape(.rect)
+    init(_ key: Key, plane: KeyPlane, returnWord: String?) {
+        switch key {
+        case .text(let text): face = text.count == 1 ? .letter(text) : .word(text)
+        case .space: face = .word("Puma")
+        case .delete: face = .symbol("delete.left")
+        case .globe: face = .symbol("globe")
+        case .newLine: face = returnWord.map(Face.word) ?? .symbol("return")
+        case .flip: face = .word(plane.isLetters ? "123" : "ABC")
+        case .shift:
+            face = switch plane {
+            case .small: .symbol("shift")
+            case .capitals: .symbol("shift.fill")
+            case .locked: .symbol("capslock.fill")
+            case .figures: .word("#+=")
+            case .symbols: .word("123")
+            }
         }
-        .buttonStyle(.plain).accessibilityLabel(name).accessibilityAddTraits(.isKeyboardKey)
+        isLetter = if case .text = key { true } else { key == .space }
+        name = Self.name(of: key, plane: plane)
+    }
+
+    /// What VoiceOver says for the key.
+    static func name(of key: Key, plane: KeyPlane) -> String {
+        switch key {
+        case .text(let text): text
+        case .space: "Space"
+        case .delete: "Delete"
+        case .globe: "Next keyboard"
+        case .newLine: "Return"
+        case .flip: plane.isLetters ? "Numbers" : "Letters"
+        case .shift: plane == .figures ? "Symbols" : plane == .symbols ? "Numbers" : "Shift"
+        }
+    }
+
+    var body: some View {
+        label.foregroundStyle(Palette.ink).frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(isLetter ? Palette.Keys.letter : Palette.Keys.special, in: .rect(cornerRadius: Metrics.Keys.letterRadius))
+            .castShadow(.key, color: Palette.Keys.edge)
+            .padding(.horizontal, fit.gap / 2).padding(.vertical, fit.gap / 2)
     }
 
     @ViewBuilder private var label: some View {
         switch face {
         case .letter(let letter): Text(verbatim: letter).font(fit.letterFont)
-        case .word(let word): Text(verbatim: word).font(Typeface.keyWord)
+        case .word(let word): Text(verbatim: word).font(Typeface.keyWord).lineLimit(1).minimumScaleFactor(Metrics.Keys.leastWord)
         case .symbol(let symbol): Image(systemName: symbol).font(Typeface.keyGlyph).edgeIcon(name)
-        }
-    }
-}
-
-/// How many keys of the top row a key is as wide as: 1.5 for shift, 5 for the space.
-private struct KeyUnits: LayoutValueKey {
-    static let defaultValue: Double = 1
-}
-
-extension View {
-    fileprivate func keyUnits(_ units: Double) -> some View { layoutValue(key: KeyUnits.self, value: units) }
-}
-
-/// A row of keys lined up with the top row of ten. Each key gets its whole place, `units` tenths of the width; the key
-/// draws itself inside it, so the room between two keys still counts as a press.
-struct KeyRow: Layout {
-    var inset: Double = 0
-
-    /// How far in a row of `keys` keys starts, so that it stands in the middle.
-    static func inset(keys: Int) -> Double { max(0, Metrics.Keys.row - Double(keys)) / 2 }
-    /// The room between shift and delete, in keys.
-    static let between = Metrics.Keys.row - 2 * Metrics.Keys.shift
-
-    /// Where each key starts and how wide its place is, from the left of a row `width` wide.
-    static func places(units: [Double], inset: Double, width: CGFloat) -> [(x: CGFloat, width: CGFloat)] {
-        let pitch = width / Metrics.Keys.row
-        var x = inset * pitch
-        return units.map { units in
-            defer { x += units * pitch }
-            return (x, units * pitch)
-        }
-    }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        CGSize(width: proposal.width ?? 0, height: proposal.height ?? 0)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let places = Self.places(units: subviews.map { $0[KeyUnits.self] }, inset: inset, width: bounds.width)
-        for (subview, place) in zip(subviews, places) {
-            subview.place(at: CGPoint(x: bounds.minX + place.x, y: bounds.minY), proposal: ProposedViewSize(width: place.width, height: bounds.height))
         }
     }
 }

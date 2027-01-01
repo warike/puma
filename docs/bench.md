@@ -54,9 +54,9 @@ The iPhone and iPad app and the Puma keyboard mark five intervals with `OSSignpo
 | Interval | From | To | Where |
 | --- | --- | --- | --- |
 | keyboard load to first appear | the keyboard's model is made | its view first appears | `KeyboardModel.init`, `KeyboardShell` |
-| key press to insertText | a key of the host's own (space, delete, return, globe) is pressed | the key's text is in the field | `KeyboardModel.press` |
-| mic tap to listening | the round mic is tapped while Puma is ready, and the keyboard asks | the app says it listens to that ask. A tap that opens Puma starts no interval | `KeyboardModel.tapMic`, `KeyboardModel.read` |
-| finish to text inserted | ✓ is tapped | the text is in the field | `KeyboardModel.finish`, `KeyboardModel.read` |
+| key press to insertText | a key counts: it is let go, or a held delete repeats | what it does is done to the field | `TypingModel.take` |
+| mic tap to listening | the round mic is tapped while Puma is ready, and the keyboard asks | the app says it listens to that ask. A tap that opens Puma at once starts no interval; a tap that gets no answer within `Link.askPatience` ends it with the message "Puma opened", counted apart as "mic tap to Puma opened" | `KeyboardModel.perform` |
+| finish to text inserted | ✓ is tapped | the text is in the field | `KeyboardModel.finish`, `KeyboardModel.perform` |
 | app launch to first page | the app's model is made at launch | the notes first appear | `PhoneApp.init`, `PhoneShell` |
 
 The keyboard runs in a process of its own, `PumaKeyboard`; the last interval is in `Puma`.
@@ -68,5 +68,7 @@ xcrun simctl spawn booted log stream --signpost --predicate 'subsystem == "tech.
 xcrun xctrace record --template 'Logging' --device <the device id> --all-processes --time-limit 60s --output puma.trace
 xcrun xctrace export --input puma.trace --xpath '/trace-toc/run/data/table[@schema="os-signpost-interval"]'
 ```
+
+`tools/native/phone-moments.sh` does it unseen on an iPhone simulator: it runs the walk's `testTheKeyboardsMoments`, reads the signposts with `log stream`, and the keyboard process's footprint from the Mac it runs on, and prints each moment's median, 95th percentile and most, and the keyboard's most memory at rest and while it listens.
 
 Compare runs of the same device only, the first interval after a fresh install apart from the rest: iOS loads the keyboard from disk the first time.

@@ -24,7 +24,7 @@ import UIKit
 
     private func keyboard(_ fit: KeyboardFit, isListening: Bool) -> some View {
         LetterKeyboard(fit: fit, isListening: isListening, openPuma: {}, dictate: {}) {
-            LetterKeys(showsGlobe: false, type: { _ in }, act: { _ in })
+            LetterKeys(lines: KeyLayout.lines(.capitals, kind: .letters, showsGlobe: false), plane: .capitals, returnWord: nil, act: { _ in })
         } listening: {
             ListeningKeys(levels: [0.2, 0.8], words: "Move the design review to Thursday", microphone: "ACME Microphone", cancel: {}, finish: {})
         }
@@ -53,34 +53,21 @@ import UIKit
     }
     #endif
 
-    @Test func everyRowOfKeysEndsAtTheRightEdgeAsTheTopRowDoes() {
-        let width: CGFloat = 380
-        let rows: [(units: [Double], inset: Double)] = [
-            ([1.5] + Array(repeating: 1, count: 7) + [1.5], 0),
-            ([1.5] + Array(repeating: 7.0 / 5, count: 5) + [1.5], 0),
-            ([2.5, 5, 2.5], 0),
-            ([1.25, 1.25, 5, 2.5], 0),
-        ]
-        for row in rows {
-            let places = KeyRow.places(units: row.units, inset: row.inset, width: width)
-            let end = places.last.map { $0.x + $0.width } ?? 0
-            #expect(abs(end - width * (row.inset == 0 ? 1 : 0.95)) < 0.01, "\(row.units): ends at \(end)")
-            #expect(zip(places, places.dropFirst()).allSatisfy { abs($0.x + $0.width - $1.x) < 0.01 }, "\(row.units): no hole between keys")
+    /// Every field's keys fill the keyboard: the bar and four rows, idle, with a pad of digits or the letters.
+    @Test func everyFieldsKeysFillTheKeyboard() {
+        for kind: Field.Kind in [.letters, .email, .web, .digits] {
+            let keys = LetterKeys(lines: KeyLayout.lines(.small, kind: kind, showsGlobe: true), plane: .small, returnWord: "go", act: { _ in })
+            #expect(fit(keys.environment(\.keyboardFit, .phone), width: 400).height == 4 * (KeyboardFit.phone.key + KeyboardFit.phone.gap), "\(kind)")
         }
-        #expect(KeyRow.places(units: [1], inset: 0.5, width: width).first?.x == width / 20)
     }
 
-    /// The first two rows of every plane stand in the middle: nine letters inset by half a key, ten figures not at all.
-    @Test func theFirstTwoRowsOfEveryPlaneStayBetweenTheEdges() {
-        let width: CGFloat = 380
-        for plane: KeyPlane in [.capitals, .small, .figures, .symbols] {
-            for keys in plane.rows.prefix(2) {
-                let places = KeyRow.places(units: keys.map { _ in 1 }, inset: KeyRow.inset(keys: keys.count), width: width)
-                let start = places.first?.x ?? -1, end = places.last.map { $0.x + $0.width } ?? -1
-                #expect(start >= 0 && end <= width + 0.01 && abs(start - (width - end)) < 0.01, "\(plane) \(keys.joined()): \(start)…\(end)")
-            }
-        }
-        #expect(KeyRow.inset(keys: 9) == 0.5 && KeyRow.inset(keys: 10) == 0)
+    /// What VoiceOver says for each key: its letter, or what it does, as the system's keyboard says it.
+    @Test func eachKeyHasTheNameTheSystemsKeyboardGivesIt() {
+        #expect(KeyCap.name(of: .text("q"), plane: .small) == "q")
+        #expect(KeyCap.name(of: .shift, plane: .locked) == "Shift" && KeyCap.name(of: .shift, plane: .figures) == "Symbols")
+        #expect(KeyCap.name(of: .shift, plane: .symbols) == "Numbers" && KeyCap.name(of: .flip, plane: .small) == "Numbers")
+        #expect(KeyCap.name(of: .flip, plane: .figures) == "Letters" && KeyCap.name(of: .newLine, plane: .small) == "Return")
+        #expect(KeyCap.name(of: .space, plane: .small) == "Space" && KeyCap.name(of: .globe, plane: .small) == "Next keyboard")
     }
 
     @Test func theKeyboardStandsOnItsOwnGreyGlassWithASolidGroundForLessTransparency() {

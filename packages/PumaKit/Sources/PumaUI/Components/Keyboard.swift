@@ -4,40 +4,61 @@ import SwiftUI
 /// listens, one calm pane in their place. It is as tall in both and stands on the same grey glass, with round top
 /// corners and a thin line along them, so nothing moves between the two. Its keys and pane take their size from it.
 public struct LetterKeyboard<Letters: View, Listening: View>: View {
-    private let fit: KeyboardFit
+    /// What the bar's microphone shows: ready to tap, or Puma opening its microphone, which a tap cannot hurry.
+    public enum Mic: Sendable { case ready, gettingReady }
+
+    private let given: KeyboardFit?
     private let isListening: Bool
+    private let mic: Mic
     private let openPuma: () -> Void
     private let dictate: () -> Void
     private let letters: Letters
     private let listening: Listening
 
-    /// `letters`: a `LetterKeys`. `listening`: a `ListeningKeys`, shown in their place while `isListening`.
-    public init(fit: KeyboardFit, isListening: Bool, openPuma: @escaping () -> Void, dictate: @escaping () -> Void,
+    #if !os(macOS)
+    @Environment(\.horizontalSizeClass) private var horizontal
+    @Environment(\.verticalSizeClass) private var vertical
+    #endif
+
+    /// `letters`: a `LetterKeys`. `listening`: a `ListeningKeys`, shown in their place while `isListening`, in one motion
+    /// that only fades with Reduce Motion. `fit`: nil takes it from the size classes it is shown in.
+    public init(fit: KeyboardFit? = nil, isListening: Bool, mic: Mic = .ready, openPuma: @escaping () -> Void, dictate: @escaping () -> Void,
                 @ViewBuilder letters: () -> Letters, @ViewBuilder listening: () -> Listening) {
-        self.fit = fit
+        given = fit
         self.isListening = isListening
+        self.mic = mic
         self.openPuma = openPuma
         self.dictate = dictate
         self.letters = letters()
         self.listening = listening()
     }
 
+    private var fit: KeyboardFit {
+        #if os(macOS)
+        given ?? .phone
+        #else
+        given ?? KeyboardFit(horizontal: horizontal, vertical: vertical)
+        #endif
+    }
+
     public var body: some View {
-        let ground = UnevenRoundedRectangle(topLeadingRadius: Metrics.Keys.groundRadius, topTrailingRadius: Metrics.Keys.groundRadius)
-        Group {
+        let ground = UnevenRoundedRectangle(topLeadingRadius: Metrics.Keys.groundRadius, topTrailingRadius: Metrics.Keys.groundRadius), fit = fit
+        ZStack(alignment: .top) {
             if isListening {
-                listening
+                listening.arrives(.veil)
             } else {
                 VStack(spacing: 0) {
                     HStack {
                         RoundButton(.mark, "Open Puma", size: .keyWide, act: openPuma)
                         Spacer(minLength: 0)
+                        if mic == .gettingReady { Text("Getting ready…").textStyle(.small, .soft).lineLimit(1) }
                         RoundButton(.symbol("mic.fill"), "Dictate", tone: .main, size: fit.dot, act: dictate)
+                            .disabled(mic == .gettingReady).accessibilityValue(mic == .gettingReady ? "Getting ready" : "")
                     }
                     .padding(.horizontal, Space.s).frame(height: fit.bar).dynamicTypeSize(...KeyboardFit.largestBar)
                     letters
                 }
-                .padding(.horizontal, fit == .pad ? Space.s : Space.xxs)
+                .padding(.horizontal, fit == .pad ? Space.s : Space.xxs).arrives(.fade)
             }
         }
         .frame(maxWidth: .infinity).frame(height: fit.height, alignment: .bottom)
@@ -53,14 +74,17 @@ public struct ListeningKeys: View {
     private let levels: [Double]
     private let words: String
     private let microphone: String
+    private let isWriting: Bool
     private let cancel: () -> Void
     private let finish: () -> Void
     @Environment(\.keyboardFit) private var fit
 
-    public init(levels: [Double], words: String, microphone: String, cancel: @escaping () -> Void, finish: @escaping () -> Void) {
+    /// `isWriting`: ✓ was tapped and Puma writes the words down, so neither button does anything more.
+    public init(levels: [Double], words: String, microphone: String, isWriting: Bool = false, cancel: @escaping () -> Void, finish: @escaping () -> Void) {
         self.levels = levels
         self.words = words
         self.microphone = microphone
+        self.isWriting = isWriting
         self.cancel = cancel
         self.finish = finish
     }
@@ -70,13 +94,14 @@ public struct ListeningKeys: View {
             HStack {
                 RoundButton(.symbol("xmark"), "Cancel", size: fit.dot, act: cancel)
                 Spacer(minLength: 0)
-                RoundButton(.symbol("checkmark"), "Done", tone: .main, size: fit.dot, act: finish)
+                RoundButton(.symbol("checkmark"), "Finish and paste", tone: .main, size: fit.dot, act: finish)
             }
+            .disabled(isWriting)
             .frame(height: fit.bar).dynamicTypeSize(...KeyboardFit.largestBar)
             Spacer(minLength: 0)
             SoundBars(levels.suffix(Metrics.Keys.soundBars), look: .keys).frame(height: Metrics.Keys.quietBar + Metrics.Keys.loudBar)
             LiveWords(words, in: .keys)
-            Text(microphone).textStyle(.small, .soft).lineLimit(1)
+            if !microphone.isEmpty { Text(verbatim: microphone).textStyle(.small, .soft).lineLimit(1) }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, Space.m).padding(.bottom, Space.s)

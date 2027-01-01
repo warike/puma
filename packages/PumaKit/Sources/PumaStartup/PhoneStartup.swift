@@ -23,7 +23,8 @@ import PumaUI
                                 access: PhoneAccess(hearsFile: hearsFile), signIn: NoSignIn(), meaning: MacMeaning())
         let preferences = Preferences(store: store)
         preferences.hearsMac = false
-        let phone = PhoneApp(app: AppModel(services: services, preferences: preferences), line: line, keepOn: { sounds.keepOn(until: $0) }, input: { sounds.input })
+        let phone = PhoneApp(app: AppModel(services: services, preferences: preferences), line: line, keepOn: { sounds.keepOn(until: $0) }, input: { sounds.input },
+                             microphone: { sounds.microphoneName })
         sounds.onMove = { [weak phone] _ in phone?.inputMoved() }
         return phone
     }

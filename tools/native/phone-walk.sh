@@ -2,7 +2,7 @@
 # The phone walk: the iPhone app and the Puma keyboard on an iPhone and an iPad simulator, light and dark, unseen.
 # The simulators are made and booted with simctl; the Simulator app never opens. Their microphone is the Mac's own, so
 # nothing records with it: the app hears a recording made with `say -o`. Pictures go to build/phone-walk/.
-# ONLY=iPhone or ONLY=iPad walks one of them; LOOKS="dark" only the dark one.
+# ONLY=iPhone or ONLY=iPad walks one of them; LOOKS="dark" only the dark one; CASE=testName only that case.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 out=build/phone-walk products=build/ios/dd/Build/Products
@@ -67,10 +67,15 @@ for pair in "Puma walk iPhone:com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pr
     xcrun simctl ui "$id" appearance "$look"
     pictures="$out/${name##* }-$look" && rm -rf "$pictures" && mkdir -p "$pictures"
     # First the one case that needs the fresh install, alone; then every other case.
-    for part in fresh rest; do
+    parts="fresh rest" && [ -z "${CASE:-}" ] || parts="case"
+    for part in $parts; do
       result="$out/${name##* }-$look-$part.xcresult"
       rm -rf "$result" "$result.pictures"
-      if [ "$part" = fresh ]; then pick="-only-testing:$fresh"; else pick="-skip-testing:$fresh"; fi
+      case "$part" in
+        fresh) pick="-only-testing:$fresh" ;;
+        case) pick="-only-testing:PumaWalkTests/PhoneWalkTests/$CASE" ;;
+        *) pick="-skip-testing:$fresh" ;;
+      esac
       TEST_RUNNER_PUMA_CLIP="$PWD/$out/clip.wav" TEST_RUNNER_PUMA_SILENCE="$PWD/$out/silence.wav" TEST_RUNNER_PUMA_WORDS="lunch" \
         xcodebuild -quiet test-without-building -xctestrun "$(ls "$products"/*.xctestrun | head -1)" -destination "id=$id" \
         -resultBundlePath "$result" "$pick" || failed=1

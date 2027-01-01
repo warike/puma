@@ -28,6 +28,12 @@ import os
         }
     }
 
+    /// How an interval ended when it did not end as its name says.
+    public enum Outcome {
+        /// The mic's tap got no answer and Puma was opened instead: not a time to listening.
+        case pumaOpened
+    }
+
     private static let poster = OSSignposter(subsystem: "tech.warike.puma", category: "Bench")
     private static var open: [Interval: OSSignpostIntervalState] = [:]
 
@@ -40,5 +46,13 @@ import os
     public static func end(_ interval: Interval) {
         guard let state = open.removeValue(forKey: interval) else { return }
         poster.endInterval(interval.name, state)
+    }
+
+    /// Ends `interval` under the name of how it ended instead (docs/bench.md): the bench counts it apart.
+    public static func end(_ interval: Interval, as outcome: Outcome) {
+        guard let state = open.removeValue(forKey: interval) else { return }
+        switch outcome {
+        case .pumaOpened: poster.endInterval(interval.name, state, "Puma opened")
+        }
     }
 }
