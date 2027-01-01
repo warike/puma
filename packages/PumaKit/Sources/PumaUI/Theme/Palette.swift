@@ -59,6 +59,17 @@ public enum Palette {
     /// Text on `green`.
     public static let onGreenSoft = Color(0xC7D3D0)
 
+    /// The letter keyboard of the iPhone and the iPad: its keys, the edge under each, and the grey of its glass, the
+    /// same while it listens.
+    public enum Keys {
+        public static let letter = Color(0xFFFFFF, 0x6E6D69)
+        public static let special = Color(0xCFCCC4, 0x474643)
+        public static let edge = Color(0x8F8C84, 0x1A1A1A)
+        public static let ground = Color(0xD6D5D1, 0x2A2A29)
+        /// The thin line along the top of the keyboard's glass.
+        public static let rim = Color(0xC4C2BC, 0x3A3A38)
+    }
+
     public enum Island {
         public static let fill = Color(0x000000)
         public static let line = Color(0x30302F)

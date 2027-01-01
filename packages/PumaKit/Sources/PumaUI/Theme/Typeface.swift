@@ -3,6 +3,8 @@ import SwiftUI
 /// The two typefaces, and every size they are set in.
 enum Typeface {
     private static func sans(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .custom("Figtree", size: size).weight(weight) }
+    /// A key keeps its size whatever the person's text size, as the system's own keys do: the key does not grow.
+    private static func key(_ size: CGFloat) -> Font { .custom("Figtree", fixedSize: size) }
     private static func serif(_ size: CGFloat) -> Font { .custom("EB Garamond", size: size) }
 
     static let noteTitle = serif(36)
@@ -29,6 +31,16 @@ enum Typeface {
     static let smallStrong = sans(12, .medium)
     static let caps = sans(11.5, .semibold)
     static let tiny = sans(7, .medium)
+    /// A letter on a key of an iPhone and of an iPad, and a word on a key.
+    static let letter = key(24)
+    static let letterPad = key(28)
+    static let keyWord = key(16)
+    /// The words as they are heard on the iPhone and the iPad: on the keyboard, and on the recording sheet.
+    static let liveKeys = sans(21)
+    static let liveSheet = sans(22)
+    /// The time and the name in the black bar.
+    static let barTime = sans(15, .medium).monospacedDigit()
+    static let bar = sans(15)
 
     /// Symbols follow the size of the text beside them.
     static func symbol(_ size: CGFloat, _ weight: Font.Weight = .medium) -> Font { .system(size: size, weight: weight) }

@@ -79,4 +79,6 @@ public struct Shadow: Sendable {
     public static let list = Shadow(opacity: 0.12, radius: 8, drop: 4)
     public static let card = Shadow(opacity: 0.1, radius: 12, drop: 4)
     public static let sheet = Shadow(opacity: 0.28, radius: 22, drop: 9)
+    /// The hard edge under a key of the letter keyboard, as the system's keys have.
+    public static let key = Shadow(opacity: 0.3, radius: 0, drop: 1)
 }
