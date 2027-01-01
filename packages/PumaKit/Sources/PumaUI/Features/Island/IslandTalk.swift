@@ -5,6 +5,6 @@ struct IslandTalk: View {
     let app: AppModel
 
     var body: some View {
-        IslandTalkPane(isListening: app.meeting.turns.isEmpty) { Conversation(app.meeting.turns, voices: app.meeting.voices) }
+        IslandTalkPane { Conversation(app.meeting.turns, voices: app.meeting.voices) }
     }
 }

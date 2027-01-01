@@ -94,17 +94,20 @@ import PumaCore
         if let card { return .card(card) }
         switch recorder.mode {
         case .idle: return isPointed ? .choices : .none
-        case .dictating where preferences.liveText: return .words(words)
+        // The moving bars already say it listens: words only once there are some.
+        case .dictating where preferences.liveText && !words.isEmpty: return .words(words)
         case .dictating: return isPointed ? .hint(key: keys.names.dictate) : .none
-        case .noting: return isPointed && !windows.isShown(.meeting) ? .talk : .none
+        case .noting: return isPointed && !windows.isShown(.meeting) && isHeard ? .talk : .none
         case .finishing: return .none
         }
     }
 
     private var words: String {
         let text = Word.join(recorder.live[.room] ?? []).replacingOccurrences(of: "\n", with: " ")
-        return text.isEmpty ? "Listening…" : text.count > Self.longestWords ? "…" + text.suffix(Self.longestWords) : text
+        return text.count > Self.longestWords ? "…" + text.suffix(Self.longestWords) : text
     }
+
+    private var isHeard: Bool { recorder.live.values.contains { !$0.isEmpty } }
 
     // MARK: The pointer
 

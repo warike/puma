@@ -8,7 +8,7 @@ struct SideView: View {
     private var island: IslandModel { app.island }
 
     var body: some View {
-        HStack(spacing: Space.xs) {
+        HStack(spacing: Metrics.Side.gap) {
             if case .card(let card) = island.panel { SideCard(size: SideLayout.size(of: card)) { IslandCard(app: app, card: card) }.arrives(.veil) }
             else {
                 pill.arrives(.fade)

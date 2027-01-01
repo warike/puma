@@ -134,10 +134,20 @@ import Testing
         bench.app.dictation.begin()
         #expect(bench.app.island.panel == .none)
         bench.app.preferences.liveText = true
-        #expect(bench.app.island.panel == .words("Listening…"))
+        #expect(bench.app.island.panel == .none, "the moving bars say it listens; words come only once there are words")
         bench.sounds.sources[.room]?.play()
         #expect(await bench.settle { bench.app.island.panel == .words("Move the design review to Thursday at three and tell Anna.") })
         #expect(bench.app.recorder.levels.last ?? 0 > 0.5)
+    }
+
+    @Test func theNotetakerShowsWhatIsSaidOnlyOnceSomethingIs() async {
+        let bench = await Bench()
+        bench.app.notetaker.begin()
+        bench.app.windows.hide(.meeting)
+        bench.app.island.point(isInside: true)
+        #expect(bench.app.island.panel == .none)
+        bench.sounds.sources[.room]?.play()
+        #expect(await bench.settle { bench.app.island.panel == .talk })
     }
 
     @Test func everyFormHasRoomForTheCamera() {
