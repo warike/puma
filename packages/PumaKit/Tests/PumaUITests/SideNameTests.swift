@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import Observation
 @testable import PumaUI
@@ -244,3 +245,4 @@ import Testing
         }
     }
 }
+#endif
