@@ -135,11 +135,13 @@ import Testing
     /// The pill's time counts from when the app first said it listens, by the keyboard's own clock, not from each beat.
     @Test func theListeningTimeBeginsOnceByTheKeyboardsClock() async throws {
         let link = HandApp(), clock = DrivenTime(), keyboard = KeyboardModel(link: link, time: clock.time)
+        link.say(.ready(until: clock.time.now().addingTimeInterval(Link.ready)), beat: clock.time.now())
+        await clock.time.pause(1)
         let began = clock.time.now()
-        link.say(.ready(until: began.addingTimeInterval(Link.ready)), beat: began)
         keyboard.tapMic()
         let id = try #require(link.asks.last?.id)
-        link.say(.listening(id: id, levels: [0.4], words: "Move the"), beat: began)
+        // The line was written a second before the keyboard reads it: the time is the keyboard's, not the line's.
+        link.say(.listening(id: id, levels: [0.4], words: "Move the"), beat: began.addingTimeInterval(-1))
         #expect(keyboard.state == .listening(levels: [0.4], words: "Move the", since: began))
         await clock.time.pause(Link.beat)
         link.say(.listening(id: id, levels: [0.6], words: "Move the design review."), beat: clock.time.now())

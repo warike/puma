@@ -192,15 +192,31 @@ function buildsHandedSounds(code, name) {
 }
 
 /**
+ * Every way Swift declares a name: `let`/`var`, a later name of their list, a tuple or a `case` pattern, a parameter or
+ * a label, a closure's or a loop's name.
+ */
+const declarations = (name) => new RegExp([String.raw`\bcase\b[^=:{\n]*\b${name}\b`, String.raw`\b(?:let|var)\s*\([^=]*?\b${name}\b`,
+  String.raw`\b(?:let|var)\s+${name}\b`, String.raw`,\s*${name}\s*(?::[^=,\n]*)?=(?!=)`, String.raw`\b${name}\s*:(?!:)`,
+  String.raw`\b${name}\s*(?:,[\w\s,]*)?\)?\s+in\b`].join('|'), 'g');
+
+/**
+ * Whether a call of `name` can only be the file's function: anything else the file names so (a closure, a property, a
+ * parameter) would be called instead. A `PhoneSound` of that name cannot be called, so `let name = name(…)` and a
+ * parameter `name: PhoneSound` may stand beside it.
+ */
+function isOnlyAFunction(code, name) {
+  const result = new RegExp(String.raw`^let\s+${name}\s*(?::\s*PhoneSound\s*)?=\s*(?:try\s+)?(?:await\s+)?${name}\s*\(`);
+  const parameter = new RegExp(String.raw`^${name}\s*:\s*PhoneSound\s*[,)]`);
+  return [...code.matchAll(declarations(name))].every((match) => result.test(code.slice(match.index)) || parameter.test(code.slice(match.index)));
+}
+
+/**
  * Whether the name at `at` stands for a `PhoneSound` the test handed a desk: the nearest declaration of the name before
  * it is a `let`, in a scope still open there, built as `PhoneSound(…, desk: …)` or by a function of the file that builds
  * only such. A `var`, a parameter, a closure's name or any other building is not known safe, so it stays found.
  */
 function isHandedSound(code, name, at) {
-  // Every way Swift declares a name: `let`/`var`, a tuple or a `case` pattern, a parameter, a closure's or a loop's name.
-  const declares = new RegExp([String.raw`\bcase\b[^=:{\n]*\b${name}\b`, String.raw`\b(?:let|var)\s*\([^=]*?\b${name}\b`,
-    String.raw`\b(?:let|var)\s+${name}\b`, String.raw`\b${name}\s*:(?!:)`, String.raw`\b${name}\s*(?:,[\w\s,]*)?\)?\s+in\b`].join('|'), 'g');
-  const nearest = [...code.slice(0, at).matchAll(declares)].at(-1);
+  const nearest = [...code.slice(0, at).matchAll(declarations(name))].at(-1);
   if (!nearest || !nearest[0].startsWith('let')) return false;
   let depth = 0;
   for (let index = nearest.index; index < at; index += 1) {
@@ -209,7 +225,7 @@ function isHandedSound(code, name, at) {
   }
   const built = new RegExp(String.raw`^let\s+${name}\s*(?::\s*PhoneSound\s*)?=\s*(?:try\s+)?(?:await\s+)?(\w+)\s*\(`).exec(code.slice(nearest.index));
   if (!built) return false;
-  if (built[1] !== 'PhoneSound') return buildsHandedSounds(code, built[1]);
+  if (built[1] !== 'PhoneSound') return isOnlyAFunction(code, built[1]) && buildsHandedSounds(code, built[1]);
   const [sound] = phoneSoundsIn(code.slice(nearest.index + built[0].lastIndexOf('PhoneSound')));
   return sound !== undefined && isHandedADesk(sound);
 }
