@@ -13,6 +13,7 @@
 | `PumaAdapters/Sound/` | Foundation, PumaCore, AVFoundation, CoreAudio |
 | `PumaAdapters/Writing/` | Foundation, PumaCore, FoundationModels |
 | `PumaAdapters/Meaning/` | Foundation, PumaCore, NaturalLanguage |
+| `PumaAdapters/Phone/` | Foundation, PumaCore, UIKit, AVFoundation |
 | `PumaAdapters/Mac/` | Foundation, PumaCore, AppKit, AVFoundation, Carbon.HIToolbox, EventKit |
 | `PumaMocks/` | Foundation, PumaCore |
 | `PumaUI/Theme/` | SwiftUI, AppKit, UIKit |
@@ -113,7 +114,7 @@ A slow Mac must not turn a test red, nor a fast one hide a fault.
 
 | Rule | What it asks |
 | --- | --- |
-| `test-fixed-wait` | A test drives time: what waits takes its clock as a parameter, the Mac's own by default, and the test moves it or holds it still. It never waits a fixed time to show that something has not happened. To wait for something that will happen it uses `settle` from `PumaMocks`, whose limit is only to fail by. No `Task.sleep`, `Thread.sleep` or `usleep` in `packages/PumaKit/Tests` |
+| `test-fixed-wait` | A test drives time: what waits takes a `Time` from `PumaCore` as a parameter, `.system` by default, and the test passes a `DrivenTime` from `PumaMocks`, which moves on by each pause or holds still, then awaits the task that waits. It never waits a fixed time to show that something has not happened. To wait for something that will happen it uses `settle` from `PumaMocks`, whose limit is only to fail by. No `Task.sleep`, `Thread.sleep` or `usleep` in `packages/PumaKit/Tests` |
 
 The few waits that stay are named in `WAITS` in `tools/native/lint-tests.mjs`, each with why: a bench, a wait for a device in a trait that cannot await, and the tests older than the rule, to be driven when they are next touched. An entry that matches no wait any more is found too. No waiver in the code covers this rule.
 

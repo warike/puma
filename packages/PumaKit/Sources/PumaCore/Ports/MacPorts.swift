@@ -44,6 +44,12 @@ public struct CalendarReading: Sendable, Equatable {
     func type(_ text: String) -> Bool
     /// Puts the text on the clipboard.
     func copy(_ text: String)
+    /// What the person is told when the text went to the clipboard instead; nil: the Mac asks for the access to paste.
+    var copiedWords: String? { get }
+}
+
+extension TextTyper {
+    public var copiedWords: String? { nil }
 }
 
 public enum Permission: Sendable { case granted, denied, notAsked }

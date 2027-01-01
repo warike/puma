@@ -2,7 +2,7 @@ import Foundation
 
 /// What the dictation key does: hold it to talk, or tap it to start and tap it again to finish.
 public struct DictationKey: Sendable {
-    public enum Act: Sendable, Equatable { case start, finish, cancel }
+    public enum Act: String, Codable, Sendable, Equatable { case start, finish, cancel }
 
     /// The key that is down: it started a dictation then, or it came while one was running.
     private enum Press: Sendable { case started(at: Date), during }

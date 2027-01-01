@@ -125,22 +125,6 @@ import Testing
     var keys: CursorTyper.Keys { CursorTyper.Keys(held: { [unowned self] in held }, post: { [unowned self] in posted.append($0) }) }
 }
 
-/// Time the test drives: each pause moves it on by as long as was asked, or, while it stands still, not at all.
-@MainActor private final class DrivenTime {
-    private let start = Date(timeIntervalSinceReferenceDate: 0)
-    private let isStill: Bool
-    private(set) var seconds = 0.0
-    private(set) var pauses = 0
-    init(isStill: Bool = false) { self.isStill = isStill }
-    var time: CursorTyper.Time {
-        CursorTyper.Time(now: { [unowned self] in start.addingTimeInterval(seconds) }, pause: { [unowned self] in
-            pauses += 1
-            if !isStill { seconds += $0 }
-            await Task.yield()
-        })
-    }
-}
-
 @Suite struct ClaudeTests {
     @Test func theAnswerGrowsAndEnds() throws {
         var answer = ClaudeAnswer()

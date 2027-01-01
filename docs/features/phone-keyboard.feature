@@ -1,0 +1,46 @@
+Feature: The Puma keyboard on the iPhone and the iPad
+  The keyboard asks and the app listens: the sound stays in the app, and the keyboard only puts in the text it asked for.
+
+  Scenario: The mic starts a dictation
+    Given Puma is ready
+    When the person taps the round mic
+    Then Puma listens and the keyboard shows the live words
+
+  Scenario: A second tap starts nothing
+    Given a dictation is open
+    When the person taps the mic again
+    Then the same dictation goes on
+
+  Scenario: The tick puts the text in the field, once
+    When the person taps the tick
+    Then the text is in the field and kept as a note
+    And asking again puts nothing more in
+
+  Scenario: The cross throws it away
+    When the person taps the cross
+    Then nothing is put in and nothing is kept
+    And the keyboard shows ready at once
+
+  Scenario: A dictation ends with its keyboard
+    Given a dictation is open
+    When its keyboard goes away, or stops saying it is there for 5 seconds
+    Then the dictation is thrown away and nothing is kept
+
+  Scenario: Puma is not listening
+    Given Puma has not answered for 5 seconds
+    When the person taps the mic
+    Then Puma opens, and the system's back link returns to the app they typed in
+
+  Scenario: No answer to a tap
+    Given Puma looked ready
+    When a tap gets no answer within a second
+    Then Puma opens
+
+  Scenario: The notetaker has the microphone
+    Given the notetaker is running
+    When the person taps the mic
+    Then the keyboard says Puma is busy and starts nothing
+
+  Scenario: Text is never lost
+    Given the keyboard that asked is gone, or does not say it put the text in within a second
+    Then the text is on the clipboard and Puma says "Copied. Paste to add it"

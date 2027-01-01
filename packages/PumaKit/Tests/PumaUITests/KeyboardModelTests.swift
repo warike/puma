@@ -1,0 +1,116 @@
+import Foundation
+import PumaCore
+import PumaMocks
+@testable import PumaUI
+import Testing
+
+/// The keyboard's side: one text, once, only for its own ask; a closed app is opened, not waited for.
+@MainActor @Suite struct KeyboardModelTests {
+    @Test func theTextForItsAskGoesInOnce() {
+        let link = HandApp(), keyboard = KeyboardModel(link: link)
+        var inserted: [String] = []
+        keyboard.onInsert = { inserted.append($0) }
+        link.say(.ready(until: Date().addingTimeInterval(200)))
+        keyboard.tapMic()
+        let id = try! #require(link.asks.last?.id)
+        link.say(.text(id: id, "Move the design review."))
+        link.say(.text(id: id, "Move the design review."))
+        #expect(inserted == ["Move the design review."])
+        #expect(link.asks.last?.inserted == id)
+    }
+
+    @Test func aTextForAnotherAskIsLeftAlone() {
+        let link = HandApp(), keyboard = KeyboardModel(link: link)
+        var inserted: [String] = []
+        keyboard.onInsert = { inserted.append($0) }
+        link.say(.ready(until: Date().addingTimeInterval(200)))
+        keyboard.tapMic()
+        link.say(.text(id: UUID(), "Someone else's words."))
+        #expect(inserted.isEmpty)
+    }
+
+    @Test func aClosedAppIsOpened() {
+        let link = HandApp(), keyboard = KeyboardModel(link: link)
+        link.say(.ready(until: Date().addingTimeInterval(200)), beat: Date().addingTimeInterval(-6))
+        #expect(keyboard.state == .closed)
+        keyboard.tapMic()
+        #expect(link.opened == 1)
+        #expect(link.asks.isEmpty)
+    }
+
+    @Test func theBeatRepeatsTheLastAct() {
+        let link = HandApp(), keyboard = KeyboardModel(link: link)
+        link.say(.ready(until: Date().addingTimeInterval(200)))
+        keyboard.tapMic()
+        keyboard.finish()
+        keyboard.beat()
+        #expect(link.asks.last?.act == .finish)
+    }
+
+    @Test func aSecondTapStartsNothing() {
+        let link = HandApp(), keyboard = KeyboardModel(link: link)
+        link.say(.ready(until: Date().addingTimeInterval(200)))
+        keyboard.tapMic()
+        keyboard.tapMic()
+        #expect(Set(link.asks.map(\.id)).count == 1)
+    }
+
+    @Test func noAnswerOpensTheApp() async {
+        let link = HandApp(), time = DrivenTime(), keyboard = KeyboardModel(link: link, time: time.time)
+        link.say(.ready(until: Date().addingTimeInterval(200)))
+        keyboard.tapMic()
+        #expect(link.opened == 0)
+        await keyboard.waiting?.value
+        #expect(link.opened == 1)
+        #expect(time.seconds == Link.askPatience)
+    }
+
+    @Test func anAnswerInTimeOpensNothing() async throws {
+        let link = HandApp(), time = DrivenTime(), keyboard = KeyboardModel(link: link, time: time.time)
+        link.say(.ready(until: Date().addingTimeInterval(200)))
+        keyboard.tapMic()
+        link.say(.listening(id: try #require(link.asks.last?.id), levels: [], words: ""))
+        await keyboard.waiting?.value
+        #expect(link.opened == 0)
+        #expect(time.seconds == Link.askPatience)
+    }
+
+    @Test func aClosedAnswerEndsTheAsk() {
+        let link = HandApp(), keyboard = KeyboardModel(link: link)
+        link.say(.ready(until: Date().addingTimeInterval(200)))
+        keyboard.tapMic()
+        link.say(.closed(.noMicrophone))
+        let asked = link.asks.count
+        keyboard.beat()
+        #expect(link.asks.count == asked)
+    }
+
+    @Test func readyAfterTheTickFreesTheMic() throws {
+        let link = HandApp(), keyboard = KeyboardModel(link: link), until = Date().addingTimeInterval(200)
+        link.say(.ready(until: until))
+        keyboard.tapMic()
+        let first = try #require(link.asks.last?.id)
+        link.say(.listening(id: first, levels: [], words: ""))
+        keyboard.finish()
+        link.say(.ready(until: until))
+        keyboard.tapMic()
+        #expect(link.asks.last?.act == .start)
+        #expect(link.asks.last?.id != first)
+    }
+
+    @Test func anOldReadyDoesNotDropAFreshTap() {
+        let link = HandApp(), keyboard = KeyboardModel(link: link), until = Date().addingTimeInterval(200)
+        link.say(.ready(until: until))
+        keyboard.tapMic()
+        link.say(.ready(until: until))
+        let asked = link.asks.count
+        keyboard.beat()
+        #expect(link.asks.count == asked + 1)
+    }
+
+    @Test func readyShowsItsEnd() {
+        let link = HandApp(), keyboard = KeyboardModel(link: link), end = Date().addingTimeInterval(200)
+        link.say(.ready(until: end))
+        #expect(keyboard.state == .ready(until: end))
+    }
+}
