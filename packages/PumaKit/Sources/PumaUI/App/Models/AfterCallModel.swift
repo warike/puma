@@ -37,7 +37,13 @@ import PumaCore
         self.service = service
     }
 
+    /// With nothing to read the voices are still told apart, for the transcript, without the steps of a summary.
     func finish(_ sitting: Sitting) {
+        guard notes.note(sitting.id)?.hasSomethingToRead == true else {
+            cancel(sitting.id)
+            jobs[sitting.id] = Task { await sortVoices(sitting) }
+            return
+        }
         begin(sitting.id, .speakers) { [self] in
             await sortVoices(sitting)
             if !Task.isCancelled { await writeSummary(sitting.id) }

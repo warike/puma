@@ -70,7 +70,7 @@ struct MeetingPage: View {
                     }
                 }
                 .buttonStyle(.capsule())
-                AskBar(hint: "Ask anything", canAsk: app.meetingTalk.hasSomethingToRead) { app.meetingTalk.ask($0) }
+                MeetingAsk(talk: app.meetingTalk)
             }
         }
         .padding(.horizontal, Space.xxl).padding(.top, Space.m).padding(.bottom, Space.xl)

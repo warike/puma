@@ -58,8 +58,19 @@ import Testing
     @Test func aMeetingOfTwelveWordsGetsNoSummaryByItself() async {
         let bench = await Bench(speech: ScriptedSpeech("Send the lantern order on Monday and the price list on Friday."))
         await chooseClaude(on: bench)
-        #expect(await bench.meet() != nil)
+        bench.app.notetaker.begin()
+        bench.app.notetaker.stop()
+        #expect(await bench.settle { bench.app.meeting.phase == .done })
+        #expect(bench.app.meeting.step == nil, "no step of a summary shows")
+        #expect(await bench.settle { bench.app.after.work.isEmpty })
         #expect(bench.writing.tasks.isEmpty)
+    }
+
+    /// Return and the arrow send the typed words, and only when there are some and something to read.
+    @Test func theAskBarSendsOnlyAQuestion() {
+        #expect(AskBar.question("  \n ", canAsk: true) == nil)
+        #expect(AskBar.question("What did I promise?", canAsk: false) == nil)
+        #expect(AskBar.question("  What did I promise? ", canAsk: true) == "What did I promise?")
     }
 
     @Test func aLibraryOfOnlyShortNotesIsNotAskedAbout() async {
