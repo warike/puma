@@ -90,6 +90,7 @@ import Testing
     /// later. Only on a Mac with a microphone.
     @Test(.enabled(if: AudioObjectID.usedMicrophone != nil)) func theDeviceMacOSMakesForThisAppIsNoMicrophone() async throws {
         let engine = AVAudioEngine(), own = "CADefaultDeviceAggregate-\(getpid())-"
+        defer { withExtendedLifetime(engine) {} }
         _ = engine.inputNode.outputFormat(forBus: 0)
         let isListed = {
             AVCaptureDevice.DiscoverySession(deviceTypes: [.microphone, .external], mediaType: .audio, position: .unspecified).devices
