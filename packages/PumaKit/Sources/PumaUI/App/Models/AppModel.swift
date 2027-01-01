@@ -51,8 +51,11 @@ import PumaCore
     public let meetingTalk: TalkModel
     public let libraryTalk: TalkModel
     public let connections: ConnectionsModel
+    public let keyboard: ShortcutsModel
     let notices: Notices
     let services: Services
+    /// Puma may paste where the cursor is. Otherwise the words stay on the clipboard, and Settings says how to turn it on.
+    public private(set) var canPaste: Bool
 
     @ObservationIgnored private var detector = CallDetector()
     @ObservationIgnored private var newcomers = MicrophoneDetector()
@@ -66,13 +69,16 @@ import PumaCore
 
     public init(services: Services, preferences: Preferences) {
         self.services = services
+        canPaste = services.access.canPaste
         self.preferences = preferences
         let notes = NotesModel(store: services.store), notices = Notices(), windows = WindowsModel(), agenda = AgendaModel(source: services.calendar)
         let recorder = Recorder(speech: services.speech, sorter: services.sorter, sounds: services.sounds, access: services.access, preferences: preferences, notices: notices)
-        let island = IslandModel(recorder: recorder, notices: notices, windows: windows, preferences: preferences, keys: services.keys)
+        let keyboard = ShortcutsModel(preferences: preferences, keys: services.keys, notes: notes, typer: services.typer, notices: notices)
         let after = AfterCallModel(notes: notes, preferences: preferences, sorter: services.sorter, service: services.writing)
         let meeting = MeetingModel(notes: notes, preferences: preferences, recorder: recorder, after: after)
+        let island = IslandModel(recorder: recorder, meeting: meeting, notices: notices, windows: windows, preferences: preferences, keyboard: keyboard)
         self.notes = notes
+        self.keyboard = keyboard
         self.notices = notices
         self.windows = windows
         self.agenda = agenda
@@ -90,6 +96,7 @@ import PumaCore
         connections = ConnectionsModel(tool: services.signIn, preferences: preferences, access: services.access)
         connections.onConnect = { [weak self] in self?.connected($0) }
         connections.onDisconnect = { [weak self] in if self?.preferences.writer == $0.writer { self?.choose(nil) } }
+        keyboard.beforeListening = { [dictation] in dictation.finish() }
         agenda.onSoon = { [weak self] in self?.offer($0) }
         agenda.onAnswer = { [weak windows] in windows?.showLast() }
     }
@@ -99,7 +106,10 @@ import PumaCore
     /// Asks for what the app needs, and begins to listen for keys, calls and meetings.
     public func start() {
         bindKeys()
-        services.access.askEarly { [weak self] in self?.bindKeys() }
+        services.access.askEarly { [weak self] in
+            self?.bindKeys()
+            self?.lookAgain()
+        }
         agenda.start()
         connections.refresh()
         watching = [Task { [weak self, calls = services.calls] in
@@ -121,11 +131,23 @@ import PumaCore
     }
 
     private func bindKeys() {
-        services.keys.bind(ShortcutActions(dictateDown: { [dictation] in dictation.keyDown() }, dictateUp: { [dictation] in dictation.keyUp() },
-                                           dictateChord: { [dictation] in dictation.keyChord() }, notetaker: { [notetaker] in notetaker.toggle() }))
+        keyboard.bind(ShortcutActions(down: { [weak self] in self?.pressed($0) }, up: { [dictation] in if $0 == .pushToTalk { dictation.keyUp() } },
+                                      chord: { [dictation] in dictation.keyChord() }, changed: { [keyboard] in keyboard.rebind() }))
     }
 
-    public var shortcuts: ShortcutNames { services.keys.names }
+    /// What each key does when it goes down.
+    func pressed(_ action: ShortcutAction) {
+        switch action {
+        case .pushToTalk: dictation.keyDown()
+        case .handsFree: if recorder.mode == .dictating { dictation.finish() } else if recorder.mode == .idle { dictation.begin() }
+        case .notetaker: notetaker.toggle()
+        case .cancel: dictation.cancel()
+        case .pasteLast: keyboard.pasteLast()
+        case .copyLast: keyboard.copyLast()
+        }
+    }
+
+    public var shortcuts: ShortcutNames { keyboard.names }
     /// The side of the pill. Another dictation app has its own on the left.
     public var side: Preferences.Side { preferences.side ?? (shortcuts.isShared ? .right : .left) }
     /// The version of the app that runs.
@@ -195,6 +217,8 @@ import PumaCore
             windows.hide(.meeting)
         case (.add(let code), true): if !preferences.languages.contains(code) { preferences.toggle(language: code) }
         case (.add, false): break
+        case (.paste, true): allowPasting()
+        case (.paste, false): break
         }
     }
 
@@ -264,5 +288,12 @@ import PumaCore
     }
 
     public func openAccounts() { services.access.open(.accounts) }
+    public func allowPasting() { services.access.open(.accessibility) }
+
+    /// Reads again what the person allows, when they come back from System Settings.
+    public func lookAgain() {
+        canPaste = services.access.canPaste
+        if canPaste, island.card == .question(.paste) { island.closeCard() }
+    }
     public func open(_ link: URL) { services.access.open(link) }
 }

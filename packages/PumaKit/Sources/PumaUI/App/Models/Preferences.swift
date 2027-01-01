@@ -9,7 +9,7 @@ import PumaCore
     public enum Place: String, CaseIterable, Sendable { case side, notch }
     public enum Side: String, Sendable { case left, right }
 
-    private enum Key: String { case languages, liveText, hearsMac, noticesCalls, microphone, theme, brain, connected, me, people, lastLanguage, place, side, height }
+    private enum Key: String { case languages, liveText, hearsMac, noticesCalls, microphone, theme, brain, connected, me, people, lastLanguage, place, side, height, shortcuts }
     /// What is kept once the person said that nobody may write.
     private static let nobody = "off"
 
@@ -38,6 +38,8 @@ import PumaCore
     public private(set) var height: Double { didSet { keep(height, .height) } }
     public var me: String { didSet { keep(me.isEmpty ? nil : me, .me) } }
     public var lastLanguage: String { didSet { keep(lastLanguage, .lastLanguage) } }
+    /// The keys the person chose; the defaults for the rest. Kept only for the actions they changed.
+    public var shortcuts: ShortcutMap { didSet { keep(shortcuts.stored.isEmpty ? nil : shortcuts.stored, .shortcuts) } }
 
     public init(store: UserDefaults, name: String = NSFullUserName()) {
         self.store = store
@@ -60,6 +62,7 @@ import PumaCore
         height = store.object(forKey: Key.height.rawValue) as? Double ?? 0.5
         me = text(.me) ?? name
         lastLanguage = text(.lastLanguage) ?? "en"
+        shortcuts = ShortcutMap(stored: store.dictionary(forKey: Key.shortcuts.rawValue))
         if list(.connected) == nil { keep(connected.map(\.rawValue).sorted(), .connected) }
     }
 

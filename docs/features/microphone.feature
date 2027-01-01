@@ -27,3 +27,8 @@ Feature: A microphone is connected
     Or it was away for less than a minute
     Or it is a phone nearby, the Mac's own, headphones in its jack, which macOS counts as its own, or one that another app made up
     Then no card shows
+
+  Scenario: Puma's own sound is no microphone
+    Given macOS made a device for Puma's own recording, seen by Puma only
+    Then it is neither in the microphones of Settings nor on a card
+    And a device a person made, as one that joins microphones, or one that loops sound back, stays in both

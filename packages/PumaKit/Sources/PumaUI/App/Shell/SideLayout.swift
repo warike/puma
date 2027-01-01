@@ -16,7 +16,7 @@ enum SideLayout {
     static func areas(wings: IslandModel.Wings, panel: IslandModel.Panel) -> [CGRect] {
         if case .card(let card) = panel { return [area(size(of: card), from: Metrics.Side.margin)] }
         let pill = area(pill(wings: wings, panel: panel), from: Metrics.Side.margin)
-        return panel == .talk ? [pill, area(Metrics.Side.talk, from: pill.maxX + Space.xs)] : [pill]
+        return panel == .talk ? [pill, area(Metrics.Side.talk, from: pill.maxX + Metrics.Side.gap)] : [pill]
     }
 
     private static func pill(wings: IslandModel.Wings, panel: IslandModel.Panel) -> CGSize {

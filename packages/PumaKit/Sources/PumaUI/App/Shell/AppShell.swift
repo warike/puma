@@ -9,6 +9,9 @@ import SwiftUI
     private let island: IslandWindow
     private var pages: [WindowsModel.Window: PageWindow] = [:]
     private var theme: Task<Void, Never>?
+    private var comingBack: Task<Void, Never>?
+    /// The menu bar shows the keys of the actions, so it is made again when they change.
+    private var menuKeys: Task<Void, Never>?
     /// The icons of each window and the shapes they sit in, measured only while unseen: none in the app itself.
     public let islandRoom: EdgeProbe?
     private let rooms: [WindowsModel.Window: EdgeProbe]
@@ -24,11 +27,18 @@ import SwiftUI
         islandRoom = isUnseen ? EdgeProbe() : nil
         rooms = isUnseen ? [.library: EdgeProbe(), .meeting: EdgeProbe()] : [:]
         island = IslandWindow(app: app, isUnseen: isUnseen, room: islandRoom)
-        if !isUnseen { NSApp.mainMenu = MainMenu.make(app: app) }
+        if !isUnseen {
+            menuKeys = Task { [app] in
+                for await _ in Observations({ app.keyboard.live }) { NSApp.mainMenu = MainMenu.make(app: app) }
+            }
+        }
         app.windows.onShow = { [weak self] in self?.show($0, focus: $1) }
         app.windows.onHide = { [weak self] in self?.pages[$0]?.orderOut(nil) }
         theme = Task { [app] in
             for await theme in Observations({ app.preferences.theme }) { NSApp.appearance = Self.appearance(theme) }
+        }
+        comingBack = Task { [app] in
+            for await _ in NotificationCenter.default.notifications(named: NSApplication.didBecomeActiveNotification).map({ _ in true }) { app.lookAgain() }
         }
     }
 

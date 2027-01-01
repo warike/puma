@@ -45,7 +45,7 @@ import PumaUI
         let services = Services(
             speech: SpeechEngine(models: Startup.models), sounds: sounds, sorter: VoiceSorting(models: Startup.models.appendingPathComponent("speakers")),
             writing: ScriptedWriting(summary: Self.summary, pause: .seconds(0.6)), store: NoteFolder(out.appendingPathComponent("notes-\(UUID().uuidString)")),
-            calendar: calendar, calls: ScriptedCalls(), typer: CursorTyper(board: board, canType: { false }), keys: keys, access: OpenAccess(),
+            calendar: calendar, calls: ScriptedCalls(), typer: CursorTyper(board: board, canType: { false }), keys: keys, access: OpenAccess(canPaste: false),
             signIn: signIn, meaning: MacMeaning())
         app = AppModel(services: services, preferences: preferences)
         shell = AppShell(app: app, isUnseen: true)
@@ -58,10 +58,12 @@ import PumaUI
         await emptyInsights()
         await notch()
         await side()
+        await liveWords()
         await dictation()
         await meeting()
         await twoVoices()
         await library()
+        await shortcuts()
         await loudspeaker()
         guard failed == 0 else { fail("\(failed) checks") }
         print("PASS")

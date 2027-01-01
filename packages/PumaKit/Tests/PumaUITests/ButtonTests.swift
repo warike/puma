@@ -9,9 +9,10 @@ import Testing
 @MainActor @Suite(.serialized) struct ButtonTests {
     enum Place: String, CaseIterable, Sendable {
         case home, notetaker, insights, emptyInsights, pointedNote, emptyNotetaker, noAccount, writtenNote, noteWithoutSummary, chosenWriter, recording, finishing
-        case sideChoices, notchChoices, sideDictating, notchDictating, sideNoting, notchNoting, call, meetingSoon, stopped, keep, language, microphone
-        case summaries, claudeWaiting, wrongCode, chatgptWaiting, toolMissing, noNetwork, connected
+        case sideChoices, notchChoices, sideDictating, notchDictating, sideNoting, notchNoting, call, meetingSoon, stopped, keep, language, paste, microphone
+        case noPaste, summaries, claudeWaiting, wrongCode, chatgptWaiting, toolMissing, noNetwork, connected
         case opening, tookTooLong, codeExpired, refused, signedOut, notChosen, macOff, macOffNote
+        case shortcuts, shortcutListening, shortcutConflict, shortcutSaved
     }
 
     /// Found, never pressed, and why.
@@ -83,6 +84,10 @@ import Testing
             print("menu: \(item.title)")
             #expect(item.action.map { NSApplication.shared.sendAction($0, to: item.target, from: item) } == true)
         }
+        // Dictate and Start Notetaker started something: it ends here, so nothing of it runs on into the next test.
+        bench.app.dictation.cancel()
+        bench.app.notetaker.stop()
+        _ = await bench.settle { bench.app.recorder.mode == .idle }
     }
 
     /// The suggestion of the ask bar fits the note, and keeps its whole words in the meeting window: the hint gives way.
@@ -122,7 +127,8 @@ struct Button: Hashable {
 
     init(_ place: ButtonTests.Place) async {
         self.place = place
-        bench = await Bench(notes: [.emptyNotetaker, .emptyInsights].contains(place) ? [] : Self.notes, writing: ScriptedWriting(ready: [.macOff, .macOffNote].contains(place) ? [] : [.mac]))
+        bench = await Bench(notes: [.emptyNotetaker, .emptyInsights].contains(place) ? [] : Self.notes, canType: ![.paste, .noPaste].contains(place),
+                            writing: ScriptedWriting(ready: [.macOff, .macOffNote].contains(place) ? [] : [.mac]))
         shell = AppShell(app: bench.app, isUnseen: true, laysMenusOpen: true)
         // SwiftUI names its buttons only while an app that reads the screen asks for it.
         _ = NSApplication.shared.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: true as NSNumber, with: "AXEnhancedUserInterface" as NSString)
@@ -173,9 +179,12 @@ struct Button: Hashable {
         case .stopped: app.island.show(.stopped)
         case .keep: app.island.show(.question(.keep(app.notes.saved[0].id)))
         case .language: app.island.show(.question(.add(language: "it")))
+        case .paste: app.island.show(.question(.paste))
+        case .noPaste: app.openLibrary(settings: .general)
         case .microphone: 
             bench.sounds.connect(Bench.headphones, isUsed: true)
             _ = await bench.settle { app.island.card != nil }
+        case .shortcuts, .shortcutListening, .shortcutConflict, .shortcutSaved: shortcuts()
         case .summaries, .claudeWaiting, .wrongCode, .chatgptWaiting, .toolMissing, .noNetwork, .connected, .opening, .tookTooLong, .codeExpired, .refused,
              .signedOut, .notChosen, .macOff:
             await signIn()
@@ -212,6 +221,20 @@ struct Button: Hashable {
             app.connections.refresh()
             let isOut = await bench.settle(within: .seconds(5)) { app.connections.step(.claude) == .failed(.signedOut) }
             #expect(isOut, "signedOut: the sign-in never saw it")
+        }
+    }
+
+    /// The sheet of shortcuts: as it opens, listening for a key, after a key another action has, and after a key was saved.
+    private func shortcuts() {
+        let app = bench.app, keyboard = app.keyboard
+        app.openLibrary(settings: .general)
+        keyboard.isShown = true
+        switch place {
+        case .shortcutListening: keyboard.listen(for: .init(.pushToTalk, .fn))
+        case .shortcutConflict, .shortcutSaved:
+            keyboard.listen(for: .init(.pasteLast, nil))
+            bench.keys.press(place == .shortcutConflict ? .code(Shortcut.m, "M", [.option]) : .code(35, "P", [.control, .option]))
+        default: break
         }
     }
 

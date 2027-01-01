@@ -71,6 +71,9 @@ public enum Metrics {
     public static let stepCard: CGFloat = 120
     public static let stepPicture = CGSize(width: 136, height: 76)
     public static let awayFromEnd: CGFloat = 60
+    /// A field that shows the keys of a shortcut, and the sheet of them.
+    public static let shortcutField: CGFloat = 240
+    public static let shortcutsSheet = CGSize(width: 680, height: 640)
 
     /// The pill at the side of the screen.
     public enum Side {
@@ -79,7 +82,7 @@ public enum Metrics {
         public static let margin: CGFloat = 6
         public static let width: CGFloat = 30
         public static let rest = CGSize(width: 8, height: 40)
-        /// Between buttons, and between a button and its name.
+        /// Between buttons, between a button and its name, and between the pill and what stands beside it.
         public static let gap: CGFloat = 4
         public static let microphone: CGFloat = 50
         /// Room for the bars and a round button at each end, `Space.edge` from them.

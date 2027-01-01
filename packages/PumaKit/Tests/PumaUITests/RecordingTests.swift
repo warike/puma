@@ -26,11 +26,32 @@ import Testing
         #expect(bench.sounds.sources[.room]?.isOn == false)
     }
 
-    @Test func whereItCannotTypeItSaysHowToPaste() async {
+    @Test func whereItCannotPasteItOffersToTurnPastingOn() async {
         let bench = await Bench(canType: false)
         bench.app.dictation.begin()
         bench.app.dictation.finish()
-        #expect(await bench.settle { bench.app.notices.text == "Copied. Cmd+V to paste" })
+        #expect(await bench.settle { bench.app.island.card == .question(.paste) })
+        #expect(bench.app.notices.text == nil)
+        #expect(!bench.app.canPaste)
+        bench.app.answer(.paste, isYes: true)
+        #expect(bench.access.panes == [.accessibility])
+    }
+
+    @Test func whereItPastesItSaysNothing() async {
+        let bench = await Bench()
+        bench.app.dictation.begin()
+        bench.app.dictation.finish()
+        #expect(await bench.settle { bench.typer.typed.count == 1 })
+        #expect(bench.app.notices.text == nil && bench.app.island.card == nil)
+    }
+
+    /// Turned on in System Settings: seen when the person comes back, and the question goes.
+    @Test func pastingTurnedOnIsSeenOnComingBack() async {
+        let bench = await Bench(canType: false)
+        bench.app.island.show(.question(.paste))
+        bench.access.canPaste = true
+        bench.app.lookAgain()
+        #expect(bench.app.canPaste && bench.app.island.card == nil)
     }
 
     @Test func aLanguageThatIsNotChosenIsOffered() async {

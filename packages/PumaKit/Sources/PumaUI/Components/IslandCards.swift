@@ -58,13 +58,16 @@ public struct QuestionCard: View {
     private let about: String
     private let no: String
     private let yes: String
+    private let tip: String?
     private let answer: (_ isYes: Bool) -> Void
 
-    public init(title: String, about: String, no: String, yes: String, answer: @escaping (_ isYes: Bool) -> Void) {
+    /// `tip`: what yes does, where its name does not say it all.
+    public init(title: String, about: String, no: String, yes: String, tip: String? = nil, answer: @escaping (_ isYes: Bool) -> Void) {
         self.title = title
         self.about = about
         self.no = no
         self.yes = yes
+        self.tip = tip
         self.answer = answer
     }
 
@@ -76,7 +79,7 @@ public struct QuestionCard: View {
             HStack(spacing: Space.s) {
                 Spacer()
                 IslandAction(no) { answer(false) }
-                IslandAction(yes, isMain: true) { answer(true) }
+                IslandAction(yes, isMain: true) { answer(true) }.help(tip ?? "")
             }
         }
         .padding(.horizontal, Space.l).padding(.top, Space.xs).padding(.bottom, Space.l)
@@ -113,22 +116,13 @@ public struct MicrophoneCard: View {
     }
 }
 
-/// What is being said, light on the black: "Listening…" until the first words.
+/// What is being said, light on the black. The island shows it only once there are words.
 public struct IslandTalkPane<Talk: View>: View {
-    private let isListening: Bool
-    private let talk: () -> Talk
+    private let talk: Talk
 
-    /// `talk` is made only once there are words.
-    public init(isListening: Bool, @ViewBuilder talk: @escaping () -> Talk) {
-        self.isListening = isListening
-        self.talk = talk
-    }
+    public init(@ViewBuilder talk: () -> Talk) { self.talk = talk() }
 
     public var body: some View {
-        Group {
-            if isListening { Text("Listening…").textStyle(.live, .islandSoft).frame(maxHeight: .infinity) }
-            else { talk().padding(.leading, Space.l) }
-        }
-        .environment(\.colorScheme, .dark)
+        talk.padding(.leading, Space.l).environment(\.colorScheme, .dark)
     }
 }
