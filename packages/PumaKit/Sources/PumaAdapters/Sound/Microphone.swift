@@ -24,8 +24,9 @@ public final class MacSound: SoundSources {
     }
 
     private nonisolated static var connected: [MicrophoneChoice] {
-        AVCaptureDevice.DiscoverySession(deviceTypes: [.microphone, .external], mediaType: .audio, position: .unspecified).devices
-            .map { MicrophoneChoice(id: $0.uniqueID, name: $0.localizedName, link: link(UInt32(bitPattern: $0.transportType))) }
+        let inputs = AVCaptureDevice.DiscoverySession(deviceTypes: [.microphone, .external], mediaType: .audio, position: .unspecified).devices
+            .map { SoundInput(MicrophoneChoice(id: $0.uniqueID, name: $0.localizedName, link: link(UInt32(bitPattern: $0.transportType))), kind: AudioObjectID.kind(of: $0.uniqueID)) }
+        return MicrophoneChoice.pickable(inputs, app: getpid())
     }
 
     private nonisolated static func link(_ transport: UInt32) -> MicrophoneChoice.Link {

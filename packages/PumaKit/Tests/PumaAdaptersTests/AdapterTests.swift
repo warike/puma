@@ -1,4 +1,5 @@
 import AppKit
+import AVFoundation
 import Foundation
 @testable import PumaAdapters
 import PumaCore
@@ -83,6 +84,15 @@ import Testing
         let sound = MacSound()
         var changes = sound.changes().makeAsyncIterator()
         #expect(await changes.next()?.all == sound.microphones)
+    }
+
+    /// Opening the microphone, not started, is enough for macOS to make its aggregate; it shows among the devices a moment later.
+    @Test func theDeviceMacOSMakesForThisAppIsNoMicrophone() async throws {
+        let engine = AVAudioEngine(), own = "CADefaultDeviceAggregate-\(getpid())-"
+        _ = engine.inputNode.outputFormat(forBus: 0)
+        let devices = { AVCaptureDevice.DiscoverySession(deviceTypes: [.microphone, .external], mediaType: .audio, position: .unspecified).devices }
+        for _ in 0..<50 where !devices().contains(where: { $0.uniqueID.hasPrefix(own) }) { try await Task.sleep(for: .milliseconds(100)) }
+        #expect(!MacSound().microphones.contains { $0.id.hasPrefix(own) })
     }
 
     @Test func aCalendarNobodyAllowedGivesNoMeetings() {
