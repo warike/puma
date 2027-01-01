@@ -24,6 +24,12 @@ import Testing
         #expect(ShortcutMap().names(on: noAccess).dictate == "Opt+D")
     }
 
+    /// Settings, Home and Insights say it in one short line, with the key of now.
+    @Test func theLineNamesTheKeyOfNow() {
+        #expect(ShortcutMap().names(on: here).holdAndSpeak == "Hold fn and speak")
+        #expect(ShortcutMap().names(on: shared).holdAndSpeak == "Hold Opt+D and speak")
+    }
+
     @Test func thePersonsPickWinsOverTheFallback() {
         var map = ShortcutMap()
         map.put(optK, in: .notetaker, replacing: optM, on: here)

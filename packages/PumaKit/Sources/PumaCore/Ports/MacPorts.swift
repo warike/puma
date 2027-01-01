@@ -89,6 +89,9 @@ public struct ShortcutNames: Sendable, Equatable {
         self.dictate = dictate
         self.notetaker = notetaker
     }
+
+    /// The one line that says how to dictate, such as "Hold fn and speak".
+    public var holdAndSpeak: String { "Hold \(dictate) and speak" }
 }
 
 @MainActor public struct ShortcutActions {

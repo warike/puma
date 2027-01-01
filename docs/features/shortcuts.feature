@@ -3,7 +3,8 @@ Feature: Shortcuts the person can change
     Given Settings is open on General
 
   Scenario: The row says the key
-    Then the Shortcuts row says "Hold fn and speak" with a Change button
+    Then the Shortcuts row says only "Hold fn and speak" with a Change button, the sheet saying the rest
+    And with another push-to-talk key in use instead of fn, such as Opt+D, it says "Hold Opt+D and speak"
     When the person clicks Change
     Then the Shortcuts sheet shows Push to talk, Hands-free, Start Notetaker, Cancel, Paste last transcript and Copy last transcript, each with its keys drawn as caps
 

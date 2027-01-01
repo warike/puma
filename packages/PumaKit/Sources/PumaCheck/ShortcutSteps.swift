@@ -14,6 +14,7 @@ extension Walk {
             app.preferences.theme = theme
             app.openLibrary(settings: .general)
             await pause(0.6)
+            check("the Shortcuts row is one short line with the key", app.shortcuts.holdAndSpeak == "Hold fn and speak")
             picture("50-shortcuts-row\(suffix)", .library)
             keyboard.isShown = true
             await pause(0.6)

@@ -72,8 +72,7 @@ struct SettingsSheet: View {
     // MARK: Pages
 
     @ViewBuilder private var general: some View {
-        let keys = app.shortcuts
-        SettingRow("Shortcuts", about: "Hold \(keys.dictate) and speak, or tap it to start and again to finish. \(keys.notetaker) starts the notetaker.") {
+        SettingRow("Shortcuts", about: app.shortcuts.holdAndSpeak) {
             Button("Change") { app.keyboard.isShown = true }.buttonStyle(.filled()).settingWidth()
         }
         if !app.canPaste {
