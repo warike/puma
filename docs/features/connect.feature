@@ -29,6 +29,7 @@ Feature: Connect Claude or ChatGPT
     And a provider that was connected and whose command line signed out says so, and Connect signs in again
     And choosing a signed-out provider signs in again; it does not become a writer that cannot write
     And Cancel stops it at every step
+    And a sign-in that waits for its code holds up nothing else: the other card, and every summary and answer, still hear their command line
 
   Scenario: Enabled means it writes
     When Claude or ChatGPT is connected, or This Mac is chosen

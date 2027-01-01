@@ -125,7 +125,28 @@ final class ToolRun: @unchecked Sendable {
         }
     }
 
-    var lines: AsyncLineSequence<FileHandle.AsyncBytes> { output.fileHandleForReading.bytes.lines }
+    /// Its lines as they come, each run on its own: `FileHandle.bytes` reads every handle of the app one after another,
+    /// each read holding a thread of the shared pool, so one command line that waits, as a sign-in waits for its code,
+    /// held up what every other one said, even one that had ended. Read once, as the lines end: \n, \r or \r\n.
+    var lines: AsyncThrowingStream<String, Error> {
+        let reading = output.fileHandleForReading
+        return AsyncThrowingStream { found in
+            let cutting = Cutting()
+            reading.readabilityHandler = { handle in
+                var chunk = [UInt8](repeating: 0, count: 65_536)
+                let count = read(handle.fileDescriptor, &chunk, chunk.count), error = errno
+                if count > 0 {
+                    for line in cutting.add(chunk[..<count]) { found.yield(line) }
+                    return
+                }
+                if count < 0, error == EINTR || error == EAGAIN { return }
+                handle.readabilityHandler = nil
+                if let last = cutting.rest() { found.yield(last) }
+                found.finish(throwing: count < 0 ? POSIXError(POSIXErrorCode(rawValue: error) ?? .EIO) : nil)
+            }
+            found.onTermination = { _ in reading.readabilityHandler = nil }
+        }
+    }
 
     /// Writes beside the reading, so a long text cannot block it. `end`: nothing more comes.
     func write(_ text: String, end: Bool) {
@@ -153,6 +174,32 @@ final class ToolRun: @unchecked Sendable {
             return (await run.exitStatus(), text)
         } onCancel: { run.stop() }
     }
+}
+
+/// Cuts what a run writes into lines. Told by one reading at a time; `lock` guards it all the same.
+final class Cutting: @unchecked Sendable {
+    private let lock = NSLock()
+    private var held: [UInt8] = []
+    private var afterReturn = false
+
+    /// The lines this piece ends.
+    func add(_ piece: ArraySlice<UInt8>) -> [String] {
+        lock.withLock {
+            var ended: [String] = []
+            for byte in piece {
+                defer { afterReturn = byte == 13 }
+                if byte == 10, afterReturn { continue }
+                if byte == 10 || byte == 13 {
+                    ended.append(String(decoding: held, as: UTF8.self))
+                    held = []
+                } else { held.append(byte) }
+            }
+            return ended
+        }
+    }
+
+    /// The last line, when it has no end.
+    func rest() -> String? { lock.withLock { held.isEmpty ? nil : String(decoding: held, as: UTF8.self) } }
 }
 
 /// How a run ended, once it did, and who waits for it. `lock` guards both.

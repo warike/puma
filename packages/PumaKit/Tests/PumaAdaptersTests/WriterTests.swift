@@ -210,6 +210,14 @@ struct FakeTools {
         #expect(fake.read("args.txt").isEmpty, "codex exec ran after the summary was stopped")
     }
 
+    @Test func aLineEndsOnceWhateverItsEndAndWhereverItIsCut() {
+        let cutting = Cutting()
+        #expect(cutting.add(Array("one\r".utf8)[...]) == ["one"])
+        #expect(cutting.add(Array("\ntwo\n\nthr".utf8)[...]) == ["two", ""])
+        #expect(cutting.add(Array("ee ✓".utf8).dropLast(1)) == [] && cutting.add(Array("✓".utf8).suffix(1)) == [])
+        #expect(cutting.rest() == "three ✓")
+    }
+
     @Test func aCodexNobodySignedInToSendsNothing() async throws {
         let fake = try FakeTools()
         defer { fake.remove() }
