@@ -16,10 +16,10 @@ import Testing
 
     private func sound(allowed: Bool = true) -> PhoneSound {
         let desk = desk
-        return PhoneSound(time: time.time, mayListen: { allowed }, center: center) { changed in
+        return PhoneSound(time: time.time, mayListen: { allowed }, center: center, desk: { changed in
             desk.changed = changed
             return desk
-        }
+        })
     }
 
     /// Opens the input and waits until it is on.

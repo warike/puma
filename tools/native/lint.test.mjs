@@ -321,6 +321,26 @@ test('a test never opens the real microphone nor asks for it', () => {
   assert.deepEqual(mic('#expect(bench.access.askedForMicrophone == 1)'), [], 'counting a double\'s questions asks nothing');
 });
 
+test('the room\'s source of a PhoneSound the test handed a desk is let through; any other stays found', () => {
+  const mic = (source) => tests.microphoneUse([{ path: TEST, source }]).map(({ rule, line }) => `${rule}:${line}`);
+  const file = (helper, body) => `@MainActor @Suite struct PhoneSoundTests {\n    ${helper}\n    @Test func itOpens() async throws {\n        ${body}\n    }\n}`;
+  const handed = 'PhoneSound(time: .system, mayListen: { true }, desk: { changed in HandDesk() })';
+  const helper = `private func sound() -> PhoneSound {\n        ${handed}\n    }`;
+  const opens = 'let room = try sound.source(for: .room, microphone: nil)';
+  assert.deepEqual(mic(file(helper, `let sound = sound()\n        ${opens}`)), [], 'built by a function of the file that hands it a desk');
+  assert.deepEqual(mic(file('', `let sound = ${handed}\n        ${opens}`)), [], 'built here with a desk');
+  assert.deepEqual(mic(file(helper, `let sound = sound()\n        #expect(throws: (any Error).self) { try sound.source(for: .room, microphone: nil) }`)), [], 'in a closure of the same test');
+  assert.deepEqual(mic(file('', `let sound = PhoneSound()\n        ${opens}`)), ['test-no-mic:5'], 'built without a desk: the real one');
+  assert.deepEqual(mic(file('', `let sound = PhoneSound(time: .system, mayListen: { true }, desk: { EngineDesk(onChange: $0) })\n        ${opens}`)), ['test-no-mic:5'], 'handed the real desk');
+  assert.deepEqual(mic(file('', `let sound = PhoneSound(time: .system, mayListen: { true }) { changed in HandDesk() }\n        ${opens}`)), ['test-no-mic:5'], 'a desk the label does not name');
+  assert.deepEqual(mic(file('', `let sound = PhoneSound(time: .system, mayListen: { true }) // desk: { _ in HandDesk() }\n        ${opens}`)), ['test-no-mic:5'], 'a desk in a comment');
+  assert.deepEqual(mic(file('private func sound() -> PhoneSound {\n        PhoneSound()\n    }', `let sound = sound()\n        ${opens}`)), ['test-no-mic:7'], 'a function of the file that hands it none');
+  assert.deepEqual(mic(file('', `var sound = ${handed}\n        sound = PhoneSound()\n        ${opens}`)), ['test-no-mic:6'], 'a var may be built again');
+  assert.deepEqual(mic(file(`func other() {\n        let sound = ${handed}\n    }`, opens)), ['test-no-mic:6'], 'a binding whose scope has closed');
+  assert.deepEqual(mic(file(`private func listen(_ sound: PhoneSound) throws {\n        ${opens}\n    }`, `let sound = ${handed}\n        try listen(sound)`)), ['test-no-mic:3'], 'a parameter: who built it is not known here');
+  assert.deepEqual(mic(file('', `let sound = ${handed}\n        try sound.source(for: .room, microphone: nil)\n        try MacSound().source(for: .room, microphone: nil).start(onSound: { _, _ in }, onLost: {})`)), ['test-no-mic:6'], 'only that receiver is let through');
+});
+
 test('a test copies onto a board of its own, never one of a fixed name or the general one', () => {
   const boards = (line) => tests.sharedBoards([{ path: TEST, source: suite(line) }]).map(({ rule, line: at }) => `${rule}:${at}`);
   for (const shared of ['Clipboard.board = NSPasteboard(name: .init("puma-tests"))', 'let board = NSPasteboard(name: NSPasteboard.Name("puma-check"))',

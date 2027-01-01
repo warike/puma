@@ -101,12 +101,14 @@ import Testing
 
     #if targetEnvironment(simulator)
     /// The simulator's microphone is the Mac's own: nothing here asks for it or opens it, whatever the launch arguments.
-    @Test func theSimulatorNeverReachesTheMicrophone() async {
+    /// The test reads the gates and calls nothing behind them: were one open, the call would reach the Mac's microphone.
+    /// Behind the gates: `PhoneSound()` listens only where `microphoneIsAllowed()` says so (a shut `mayListen` throws
+    /// and opens nothing, `PhoneSoundTests.withoutTheMicrophoneAllowedNothingOpens`), and `askForMicrophone()` is
+    /// `false` in a simulator build, which the `sim-no-mic` lint keeps.
+    @Test func theSimulatorNeverReachesTheMicrophone() {
+        #expect(!PhoneSound.mayAskTheMicrophone)
+        #expect(!PhoneSound.microphoneIsAllowed())
         #expect(PhoneAccess().microphone == .denied)
-        #expect(await PhoneAccess().askForMicrophone() == false)
-        #expect(throws: (any Error).self) { try PhoneSound().source(for: .room, microphone: nil) }
-        PhoneSound().keepOn(until: Date().addingTimeInterval(60))
-        #expect(!PhoneSound().isOn)
     }
     #endif
 

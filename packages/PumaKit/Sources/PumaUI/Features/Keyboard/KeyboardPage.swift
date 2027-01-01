@@ -5,6 +5,8 @@ import SwiftUI
 /// the keys that type without Puma. As tall in every state.
 struct KeyboardPage: View {
     let keyboard: KeyboardModel
+    /// iOS draws no globe of its own under this keyboard, so it shows one: the host's to say.
+    let needsGlobe: Bool
 
     var body: some View {
         KeyboardGround {
@@ -18,7 +20,7 @@ struct KeyboardPage: View {
                 if case .ready(let until) = keyboard.state { ReadyMark(until: until) }
             }
             TypingKeys {
-                if keyboard.needsGlobe { TypingKey("Next keyboard", symbol: "globe") { keyboard.press(.next) } }
+                if needsGlobe { TypingKey("Next keyboard", symbol: "globe") { keyboard.press(.next) } }
                 TypingKey("Space", symbol: "space", isWide: true) { keyboard.press(.space) }
                 TypingKey("Delete", symbol: "delete.left") { keyboard.press(.delete) }
                 TypingKey("Return", symbol: "return") { keyboard.press(.newLine) }

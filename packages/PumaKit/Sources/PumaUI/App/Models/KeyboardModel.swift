@@ -9,8 +9,6 @@ import PumaCore
     public enum HostKey { case next, space, delete, newLine }
 
     public private(set) var state = State.closed
-    /// iOS draws no globe of its own under this keyboard (`needsInputModeSwitchKey`), so the keyboard shows one.
-    public var needsGlobe = true
     /// When the dictation on show began to be heard.
     public private(set) var since: Date?
     /// Puts the text into the field the person types in.
@@ -28,6 +26,8 @@ import PumaCore
     @ObservationIgnored private var inserted: UUID?
     /// The end of the ready time the app said last.
     @ObservationIgnored private var readyUntil: Date?
+    /// The keyboard is on screen: told to the app with each ask, which ends a dictation whose keyboard is gone. Whether
+    /// it shows is the host's to say (`show(_:)`), whatever step the dictation is at.
     @ObservationIgnored private var isShowing = true
     @ObservationIgnored private let time: Time
     /// Waits `Link.askPatience` for the app to say it listens; a test awaits it.

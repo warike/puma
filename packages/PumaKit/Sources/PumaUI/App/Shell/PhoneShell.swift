@@ -29,15 +29,18 @@ public struct PhoneShell: View {
 public struct KeyboardShell: View {
     @Environment(\.openURL) private var openURL
     private let keyboard: KeyboardModel
+    private let needsGlobe: Bool
     private let onOpen: @MainActor (OpenURLAction) -> Void
 
-    public init(keyboard: KeyboardModel, onOpen: @escaping @MainActor (OpenURLAction) -> Void) {
+    /// `needsGlobe`: iOS draws no globe of its own under this keyboard (`needsInputModeSwitchKey`).
+    public init(keyboard: KeyboardModel, needsGlobe: Bool, onOpen: @escaping @MainActor (OpenURLAction) -> Void) {
         self.keyboard = keyboard
+        self.needsGlobe = needsGlobe
         self.onOpen = onOpen
     }
 
     public var body: some View {
-        KeyboardPage(keyboard: keyboard).onAppear {
+        KeyboardPage(keyboard: keyboard, needsGlobe: needsGlobe).onAppear {
             Signposts.end(.keyboardLoad)
             onOpen(openURL)
         }

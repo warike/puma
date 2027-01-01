@@ -40,7 +40,7 @@ import SwiftUI
             }
             phone = nil
             self.keyboard = keyboard
-            content = AnyView(KeyboardPage(keyboard: keyboard))
+            content = AnyView(KeyboardPage(keyboard: keyboard, needsGlobe: true))
         default: return nil
         }
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 390, height: 844), styleMask: [.borderless], backing: .buffered, defer: false)

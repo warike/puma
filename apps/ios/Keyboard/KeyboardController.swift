@@ -35,7 +35,7 @@ final class KeyboardController: UIInputViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         // Where iOS draws its own globe under the keyboard, a second one would be one too many.
-        keyboard?.needsGlobe = needsInputModeSwitchKey
+        host?.needsGlobe = needsInputModeSwitchKey
         keyboard?.show(true)
     }
 
