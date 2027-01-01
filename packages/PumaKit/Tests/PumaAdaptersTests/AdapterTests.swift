@@ -79,6 +79,23 @@ import Testing
         #expect(keys.posted.map(\.flags) == [.maskCommand, .maskCommand])
     }
 
+    /// A second dictation while the first still waits for the keys: one paste, of the newer text, then the clipboard of before.
+    @Test func aSecondDictationWhileTheFirstWaitsPastesOnce() async {
+        let board = NSPasteboard(name: .init("puma-test-\(UUID().uuidString)")), keys = HeldKeys(.maskAlternate)
+        defer { board.releaseGlobally() }
+        board.clearContents()
+        board.setString("What was copied before", forType: .string)
+        let typer = CursorTyper(board: board, canType: { true }, keys: keys.keys)
+        defer { withExtendedLifetime(typer) {} }
+        #expect(typer.type("First words"))
+        #expect(typer.type("Second words"))
+        keys.held = []
+        #expect(await settle { board.string(forType: .string) == "What was copied before" })
+        try? await Task.sleep(for: .seconds(0.3))
+        #expect(keys.posted.count == 2)
+        #expect(board.string(forType: .string) == "What was copied before")
+    }
+
     private func settle(_ isDone: () -> Bool) async -> Bool {
         for _ in 0..<60 where !isDone() { try? await Task.sleep(for: .seconds(0.05)) }
         return isDone()

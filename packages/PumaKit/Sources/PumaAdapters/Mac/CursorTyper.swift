@@ -52,10 +52,14 @@ public final class CursorTyper: TextTyper {
         guard isPasting else { return false }
         board.setData(Data(), forType: Self.passing)
         loan = Loan(count: board.changeCount, old: old)
+        // A paste still waiting for the keys gives way: the clipboard holds the newer text now, and the loan carries the old one.
+        giving?.cancel()
         giving = Task { [weak self] in
             await self?.waitForHandsOff()
+            guard !Task.isCancelled else { return }
             self?.pressPaste()
             try? await Task.sleep(for: .seconds(0.7))
+            guard !Task.isCancelled else { return }
             self?.giveBack()
         }
         return true
@@ -63,7 +67,7 @@ public final class CursorTyper: TextTyper {
 
     private func waitForHandsOff() async {
         let until = Date().addingTimeInterval(Self.longestWait)
-        while !keys.held().intersection(Self.modifiers).isEmpty, Date() < until {
+        while !Task.isCancelled, !keys.held().intersection(Self.modifiers).isEmpty, Date() < until {
             try? await Task.sleep(for: .seconds(Self.look))
         }
     }
