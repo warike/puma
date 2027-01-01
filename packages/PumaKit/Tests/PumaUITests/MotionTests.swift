@@ -50,6 +50,11 @@ import Testing
         for arrival in every { #expect(arrival.leaves == Motion.leave, "\(arrival)") }
     }
 
+    @Test func aNameOfThePillHopsToTheNextButtonQuickly() {
+        #expect(Motion.hop < Motion.appear)
+        #expect(Motion.step(isStill: true) == nil)
+    }
+
     @Test func theSelectionSlidesUnlessMotionIsLess() {
         #expect(Motion.slide(isStill: false) == Motion.swing)
         #expect(Motion.slide(isStill: true) == nil)

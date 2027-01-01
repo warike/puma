@@ -17,7 +17,7 @@ public struct SideChoice: Identifiable {
 }
 
 /// The thin mark, which grows into its buttons when the pointer comes. One name stands beside the button under the
-/// pointer and travels to the next one; everything shuts at once.
+/// pointer and travels to the next one, words and label as one; everything shuts at once.
 public struct SideChoices: View {
     private let isOpen: Bool
     private let choices: [SideChoice]
@@ -43,7 +43,7 @@ public struct SideChoices: View {
             .background(alignment: .topLeading) { if isOpen { SideChoiceNames(choices: choices, pointed: pointed) } }
             if !isOpen { SideMark().arrives(.swell) }
         }
-        .animation(Motion.slide(isStill: isStill), value: pointed)
+        .animation(Motion.step(isStill: isStill), value: pointed)
         .onChange(of: isOpen) { if !isOpen { pointed = nil } }
     }
 
@@ -61,7 +61,7 @@ struct SideChoiceNames: View {
     @Environment(\.accessibilityReduceMotion) private var isStill
 
     var body: some View {
-        ZStack(alignment: .topLeading) { names }.animation(Motion.slide(isStill: isStill), value: pointed)
+        ZStack(alignment: .topLeading) { names }.animation(Motion.step(isStill: isStill), value: pointed)
     }
 
     @ViewBuilder private var names: some View {
@@ -69,9 +69,22 @@ struct SideChoiceNames: View {
         else if let pointed, choices.indices.contains(pointed) { name(choices[pointed], at: pointed).arrives(.behind) }
     }
 
-    /// Centred on the middle of its button.
+    /// Centred on the middle of its button. Its words and the width of its label change at once, so that the label is
+    /// always as wide as its words and no words are ever out of it; only where it stands travels, in `Motion.hop`.
     private func name(_ choice: SideChoice, at place: Int) -> some View {
-        SideName(choice.name).frame(height: 0).offset(y: SideChoices.middle(of: place, heights: choices.map(\.height)))
+        SideName(choice.name).transaction { $0.animation = nil }.frame(height: 0)
+            .modifier(Drop(y: SideChoices.middle(of: place, heights: choices.map(\.height))))
     }
 }
 
+/// Down by `y`, moved frame by frame here: the offset of a view whose own changes are not animated would jump.
+private struct Drop: GeometryEffect {
+    var y: CGFloat
+
+    var animatableData: CGFloat {
+        get { y }
+        set { y = newValue }
+    }
+
+    func effectValue(size: CGSize) -> ProjectionTransform { ProjectionTransform(CGAffineTransform(translationX: 0, y: y)) }
+}
