@@ -129,6 +129,21 @@ import Testing
         #expect(bench.app.recorder.mode == .idle)
     }
 
+    /// As after a dictation: the card that turns pasting on, not a line to press Cmd+V.
+    @Test func theLastDictationWhereItCannotPasteOffersToTurnPastingOn() async {
+        let bench = await Bench(notes: [Self.dictation], canType: false)
+        bench.keys.actions?.down(.pasteLast)
+        #expect(bench.typer.typed == [Self.dictation.text])
+        #expect(bench.app.island.card == .question(.paste) && bench.app.notices.text == nil)
+    }
+
+    @Test func theLastDictationWhereItPastesSaysNothing() async {
+        let bench = await Bench(notes: [Self.dictation])
+        bench.keys.actions?.down(.pasteLast)
+        #expect(bench.typer.typed == [Self.dictation.text])
+        #expect(bench.app.island.card == nil && bench.app.notices.text == nil)
+    }
+
     @Test func withNoDictationThereIsNothingToPaste() async {
         let bench = await Bench()
         bench.keys.actions?.down(.pasteLast)
