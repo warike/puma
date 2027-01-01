@@ -1,6 +1,6 @@
 // No implicit state machines: a flow is one enum, with its data in the cases and one place that moves it, not Bools and
 // optionals that can say two things at once. docs/native-conventions.md explains the rule and what it lets through.
-import { childOfType, descendants, lineOf, parser } from './swift-tree.mjs';
+import { argumentsOf, callee, childOfType, descendants, lineOf, parser } from './swift-tree.mjs';
 
 export const RULES = {
   'state-bools': 'A flow is one enum with its data in its cases, not stored Bools, or a Bool and an optional moved together',
@@ -52,34 +52,42 @@ function membersOf(type) {
   return { stored: stored.filter((binding) => binding.isVar && !binding.computed), all: stored, functions };
 }
 
-const isBool = ({ type, value }) => type?.text === 'Bool' || (!type && value?.type === 'boolean_literal');
+const BOOL = /^(?:Swift\.)?Bool$/;
+const isBool = ({ type, value }) => BOOL.test(type?.text ?? '')
+  || (!type && (value?.type === 'boolean_literal' || (value?.type === 'call_expression' && BOOL.test(callee(value).name))));
 /** An optional, but not a running `Task`: that is the handle that cancels work, not a step of the flow. */
 const isOptional = ({ type }) => (type?.type === 'optional_type' || /^Optional\s*</.test(type?.text ?? '')) && !/^(?:Optional\s*<\s*)?Task\b/.test(type.text);
 
-/** The call's name and what it is called on, as written: `set` and `store` in `store.set(...)`. */
-function calleeOf(call) {
-  const target = call.namedChild(0);
-  if (target?.type === 'simple_identifier') return { name: target.text, receiver: null };
-  if (target?.type !== 'navigation_expression') return { name: '', receiver: null };
-  const receiver = target.namedChild(0)?.text ?? '';
-  return { name: childOfType(target, 'navigation_suffix')?.namedChildren.at(-1)?.text ?? '', receiver };
-}
-
-const calls = (node) => [...descendants(node)].filter((child) => child.type === 'call_expression');
+const receiverOf = (call) => callee(call).receiver?.text.replace(/^self\./, '') ?? null;
+const argumentsIn = (call) => argumentsOf(call).map(({ value }) => value);
+/** The one statement of a body, when it is a call alone. */
+const onlyCall = (body) => {
+  const statements = childOfType(body, 'statements')?.namedChildren ?? [];
+  return statements.length === 1 && statements[0].type === 'call_expression' ? statements[0] : null;
+};
 
 /**
- * The settings: stored values the type keeps in its `UserDefaults` at every change. The `didSet` hands the value itself
- * to `store.set`, or to a function of the type that calls it. A setting is a person's own choice, read back at the next
- * start; it describes no step of a flow.
+ * The settings, in `Preferences` only, the one owner of the person's choices: stored values kept in its `UserDefaults`
+ * at every change. The `didSet` is one call and nothing else, which hands the value to `store.set`, or to a function of
+ * the type whose one statement hands its own parameter to `store.set`. A setting is read back at the next start and
+ * describes no step of a flow.
  */
-function settingsOf({ all, stored, functions }) {
+function settingsOf({ all, stored, functions }, typeName) {
   const stores = new Set(all.filter(({ type }) => type?.text === 'UserDefaults').map(({ name }) => name));
-  if (stores.size === 0) return new Set();
-  const writes = (call) => { const { name, receiver } = calleeOf(call); return name === 'set' && stores.has(receiver.replace(/^self\./, '')); };
-  const keepers = new Set(functions.filter((fn) => calls(fn).some(writes)).map((fn) => fn.childForFieldName('name')?.text));
-  const keeps = (call) => { const { name, receiver } = calleeOf(call); return writes(call) || (keepers.has(name) && (!receiver || receiver === 'self')); };
-  const mentions = (node, name) => [...descendants(node)].some((child) => child.type === 'simple_identifier' && child.text === name);
-  return new Set(stored.filter(({ name, didSet }) => didSet && calls(didSet).some((call) => keeps(call) && mentions(call, name))).map(({ name }) => name));
+  if (typeName !== 'Preferences' || stores.size === 0) return new Set();
+  const writes = (call, value) => callee(call).name === 'set' && stores.has(receiverOf(call)) && value(argumentsIn(call)[0]);
+  const keepers = new Set(functions.filter((fn) => {
+    const call = onlyCall(fn.childForFieldName('body')), parameters = fn.namedChildren.filter((child) => child.type === 'parameter')
+      .map((parameter) => parameter.childForFieldName('name')?.text);
+    return call && writes(call, (value) => value?.type === 'simple_identifier' && parameters.includes(value.text));
+  }).map((fn) => fn.childForFieldName('name')?.text));
+  const mentions = (node, name) => node != null && [...descendants(node)].some((child) => child.type === 'simple_identifier' && child.text === name);
+  return new Set(stored.filter(({ name, didSet }) => {
+    const call = didSet && onlyCall(didSet);
+    if (!call) return false;
+    const isKeeper = keepers.has(callee(call).name) && [null, 'self'].includes(callee(call).receiver?.text ?? null);
+    return (isKeeper && mentions(argumentsIn(call)[0], name)) || writes(call, (value) => mentions(value, name));
+  }).map(({ name }) => name));
 }
 
 /** The stored names one function sets: `x = …`, `self.x = …`, `x.toggle()`, also inside the closures it starts. */
@@ -87,7 +95,7 @@ function setBy(fn) {
   const names = new Set();
   for (const node of descendants(fn)) {
     const target = node.type === 'assignment' ? node.childForFieldName('target')?.text
-      : node.type === 'call_expression' && calleeOf(node).name === 'toggle' ? calleeOf(node).receiver : null;
+      : node.type === 'call_expression' && callee(node).name === 'toggle' ? callee(node).receiver?.text : null;
     const name = /^(?:self\.)?(\w+)$/.exec(target ?? '')?.[1];
     if (name) names.add(name);
   }
@@ -96,7 +104,7 @@ function setBy(fn) {
 
 /** The fields of one type that make an implicit machine, in the order they are declared; empty when there is none. */
 function machineOf(type) {
-  const members = membersOf(type), settings = settingsOf(members);
+  const members = membersOf(type), settings = settingsOf(members, type.childForFieldName('name')?.text);
   const state = members.stored.filter(({ name }) => !settings.has(name));
   const bools = state.filter(isBool), optionals = state.filter(isOptional), found = new Set();
   if (bools.length >= 2) for (const { name } of bools) found.add(name);
@@ -122,7 +130,7 @@ const same = (a, b) => a.length === b.length && a.every((name) => b.includes(nam
 /** The implicit machines in PumaUI's models that `debt` does not name as they are, and entries of `debt` that match none. */
 export async function stateBools(files, debt = DEBT) {
   const parse = await parser(), findings = [], used = new Set();
-  for (const { path, source } of files.filter(({ path }) => path.startsWith(UI))) {
+  for (const { path, source } of files.filter(({ path, source }) => path.startsWith(MODELS) || (path.startsWith(UI) && source.includes('@Observable')))) {
     for (const type of readTypes(parse.parse(source), path)) {
       const name = type.childForFieldName('name')?.text, { fields, line } = machineOf(type);
       if (fields.length === 0) continue;

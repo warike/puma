@@ -314,6 +314,7 @@ const machines = async (source, path = MODELS, debt = []) => (await state.stateB
 test('two stored Bools of one type are one machine, written or inferred', async () => {
   assert.deepEqual(await machines(model('    var isBusy = false\n    private(set) var hasAnswer: Bool')), ['state-bools:2 isBusy, hasAnswer']);
   assert.deepEqual(await machines(model('    var isBusy = false, wasAsked = true')), ['state-bools:2 isBusy, wasAsked']);
+  assert.deepEqual(await machines(model('    var isBusy: Swift.Bool\n    var hasAnswer = Bool(false)')), ['state-bools:2 isBusy, hasAnswer']);
   assert.deepEqual(await machines(model('    var isBusy = false', '@MainActor final class TalkModel')), [], 'one Bool is no machine');
 });
 
@@ -325,8 +326,13 @@ test('a Bool derived from an enum, a constant, a static and a setting kept in th
   assert.deepEqual(await machines(model(settings, 'final class Preferences')), [], 'each is the person\'s own choice, kept as it changes');
   const unkept = '    var liveText: Bool { didSet { keep(liveText, .liveText) } }\n    var hearsMac: Bool { didSet { keep(hearsMac, .hearsMac) } }';
   assert.deepEqual(await machines(model(unkept, 'final class Preferences')), ['state-bools:2 liveText, hearsMac'], 'no store, no setting');
+  assert.deepEqual(await machines(model(settings, 'final class TalkModel')), ['state-bools:3 liveText, hearsMac'], 'Preferences owns the settings; a flow kept in the store is a flow');
+  const more = '    private let store: UserDefaults\n    var isBusy = false { didSet { store.set(isBusy, forKey: "b"); start() } }\n    var hasAnswer: Bool { didSet { self.store.set(hasAnswer, forKey: "a") } }\n    var wasAsked = false';
+  assert.deepEqual(await machines(model(more, 'final class Preferences')), ['state-bools:3 isBusy, wasAsked'], 'a didSet that also starts work keeps no setting');
+  const other = '    private let store: UserDefaults\n    var isBusy = false { didSet { note(isBusy) } }\n    var hasAnswer = false\n    private func note(_ value: Any?) { store.set(0, forKey: "n") }';
+  assert.deepEqual(await machines(model(other, 'final class Preferences')), ['state-bools:3 isBusy, hasAnswer'], 'a function that keeps something else keeps no setting');
   const told = '    private let store: UserDefaults\n    var isBusy = false { didSet { log(isBusy) } }\n    var hasAnswer = false\n    private func keep(_ value: Any?, _ key: Key) { store.set(value, forKey: key.rawValue) }';
-  assert.deepEqual(await machines(model(told)), ['state-bools:3 isBusy, hasAnswer'], 'a didSet that does not keep the value is no setting');
+  assert.deepEqual(await machines(model(told, 'final class Preferences')), ['state-bools:3 isBusy, hasAnswer'], 'a didSet that does not keep the value is no setting');
 });
 
 test('a Bool and an optional that one function moves together are one machine', async () => {
