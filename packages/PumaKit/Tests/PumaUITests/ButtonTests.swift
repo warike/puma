@@ -105,17 +105,18 @@ import Testing
     /// A choice in Settings is Puma's own dropdown: a button that says the choice, and a list that comes up when it is
     /// pressed and goes when a line is picked. No control of macOS is behind it.
     @Test func aDropdownSaysItsChoiceAndPicksFromItsList() async {
-        let stage = await Stage(.settings), theme = Button(name: "Theme", number: 0), dark = Button(name: "Dark", number: 0)
+        // Not Theme: the title bar has a button named Light or Dark too.
+        let stage = await Stage(.settings), controls = Button(name: "Controls", number: 0), notch = Button(name: "Notch", number: 0)
         defer { stage.leave() }
         #expect(!stage.hasSystemChoices, "a pop-up or a radio button of macOS is behind a choice in Settings")
-        #expect(stage.value(of: theme) == "System")
-        #expect(!stage.buttons().contains(dark), "the list lies open before its dropdown is pressed")
-        await stage.press(theme)
-        #expect(stage.buttons().contains(dark), "pressing the dropdown opens no list")
-        await stage.press(dark)
-        #expect(stage.app.preferences.theme == .dark)
-        #expect(!stage.buttons().contains(dark), "the list stays open after a pick")
-        #expect(stage.value(of: theme) == "Dark")
+        #expect(stage.value(of: controls) == "Side of the screen")
+        #expect(!stage.buttons().contains(notch), "the list lies open before its dropdown is pressed")
+        await stage.press(controls)
+        #expect(stage.buttons().contains(notch), "pressing the dropdown opens no list")
+        await stage.press(notch)
+        #expect(stage.app.preferences.place == .notch)
+        #expect(!stage.buttons().contains(notch), "the list stays open after a pick")
+        #expect(stage.value(of: controls) == "Notch")
     }
 
     /// Escape closes an open list, and nothing is chosen.
@@ -144,13 +145,13 @@ import Testing
 
     /// A list whose page goes stays closed when the page comes back.
     @Test func aListClosesWithItsPage() async {
-        let stage = await Stage(.settings), dark = Button(name: "Dark", number: 0)
+        let stage = await Stage(.settings), list = Button(name: "Close the list", number: 0)
         defer { stage.leave() }
         await stage.press(Button(name: "Theme", number: 0))
-        #expect(stage.buttons().contains(dark), "pressing the dropdown opens no list")
+        #expect(stage.buttons().contains(list), "pressing the dropdown opens no list")
         await stage.show(.summaries)
         await stage.show(.general)
-        #expect(!stage.buttons().contains(dark), "the list of Theme opened again by itself")
+        #expect(!stage.buttons().contains(list), "the list of Theme opened again by itself")
     }
 
     /// A long name is cut: its dropdown stays as wide as the others, and says the whole name to VoiceOver.
