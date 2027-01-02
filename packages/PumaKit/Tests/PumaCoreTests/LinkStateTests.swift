@@ -13,18 +13,27 @@ import Testing
         "asking": .asking(id, readyUntil: soon), "done": .done(id, readyUntil: soon),
     ]
     static let events: [String: LinkState.Event] = [
-        "wake": .wake, "start": .start(id), "start another": .start(other), "settle": .settle(id), "settle another": .settle(other),
+        "make ready": .makeReady(.fiveMinutes), "make ready until stopped": .makeReady(.untilStopped), "end ready": .endReady,
+        "start": .start(id), "start another": .start(other), "settle": .settle(id, .fiveMinutes),
+        "settle until stopped": .settle(id, .untilStopped), "settle another": .settle(other, .fiveMinutes),
     ]
 
-    /// Each allowed move and where it leads: a wake never shortens the ready time; an ask starts once; only the open one ends.
+    /// Each allowed move and where it leads: making Puma ready never shortens the ready time, for the time chosen in
+    /// Settings; ending it ends it now, once; an ask starts once; only the open one ends, and Puma stays ready after it
+    /// for the time chosen.
     static let allowed: [String: LinkState] = [
-        "closed + wake": .ready(until: woken), "ready soon + wake": .ready(until: woken), "ready far + wake": .ready(until: far),
-        "asking + wake": .asking(id, readyUntil: woken), "done + wake": .done(id, readyUntil: woken),
+        "closed + make ready": .ready(until: woken), "ready soon + make ready": .ready(until: woken), "ready far + make ready": .ready(until: far),
+        "asking + make ready": .asking(id, readyUntil: woken), "done + make ready": .done(id, readyUntil: woken),
+        "closed + make ready until stopped": .ready(until: .distantFuture), "ready soon + make ready until stopped": .ready(until: .distantFuture),
+        "ready far + make ready until stopped": .ready(until: .distantFuture), "asking + make ready until stopped": .asking(id, readyUntil: .distantFuture),
+        "done + make ready until stopped": .done(id, readyUntil: .distantFuture),
+        "ready soon + end ready": .ready(until: now), "ready far + end ready": .ready(until: now),
+        "asking + end ready": .asking(id, readyUntil: now), "done + end ready": .done(id, readyUntil: now),
         "closed + start": .asking(id, readyUntil: .distantPast), "closed + start another": .asking(other, readyUntil: .distantPast),
         "ready soon + start": .asking(id, readyUntil: soon), "ready soon + start another": .asking(other, readyUntil: soon),
         "ready far + start": .asking(id, readyUntil: far), "ready far + start another": .asking(other, readyUntil: far),
         "done + start another": .asking(other, readyUntil: soon),
-        "asking + settle": .done(id, readyUntil: woken),
+        "asking + settle": .done(id, readyUntil: woken), "asking + settle until stopped": .done(id, readyUntil: .distantFuture),
     ]
 
     static let moves = states.keys.sorted().flatMap { state in events.keys.sorted().map { "\(state) + \($0)" } }

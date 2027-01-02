@@ -21,6 +21,17 @@ Feature: Settings and the first start on the iPhone and the iPad
     And the iPad shows the list and the chosen note side by side, with the list's own search field
     And a page that takes the whole screen hides the tabs at the foot while it is open
 
+  Scenario: The first start, once
+    When Puma starts for the first time
+    Then it shows four steps: the microphone, add the Puma keyboard, Allow Full Access, and a try
+    And it begins at the first step whose permission is missing: at the microphone until it is allowed
+    And it passes the keyboard's steps only when the keyboard talked to Puma in the last 10 minutes, never from ahead, since its old file
+      stays when Full Access is turned off
+    And "Allow the microphone" asks for it, "Open Settings" opens Puma's page in Settings, and Done ends it for good
+    And the Full Access step says "Full Access lets the keyboard talk to Puma. Nothing leaves this phone."
+    And when iOS closes Puma in the middle, as it may when something changes in its Settings, Puma opens again on the
+      same step, or further on when what the step asks for came true meanwhile
+
   Scenario: A welcome step
     When Puma starts for the first time
     Then each step shows a glyph on a round tile, a title, a few words, a picture, one wide button and the dots of the steps

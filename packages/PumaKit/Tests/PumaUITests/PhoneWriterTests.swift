@@ -55,7 +55,7 @@ import Testing
         let bench = await Bench()
         var input = PhoneInput.opening
         let line = HandKeyboard(), phone = PhoneApp(app: bench.app, line: line, input: { input })
-        phone.wake()
+        phone.makeReady()
         #expect(!line.answers.contains { if case .ready = $0 { true } else { false } })
         input = .on
         let told = line.answers.count

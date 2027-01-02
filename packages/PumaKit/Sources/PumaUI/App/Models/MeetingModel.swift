@@ -112,6 +112,14 @@ import PumaCore
     public var hears: Bool { recorder.hears }
     public var turns: [Turn] { phase == .done ? note.shownTurns : live }
 
+    /// What the summary page shows, by the same rule on the Mac and on the phone.
+    public var summaryStage: SummaryStage {
+        if step != nil, preferences.writer != nil { return .writing(draft: summaryDraft) }
+        if phase == .recording { return .afterTheMeeting }
+        if let summary = note.summary { return .written(summary) }
+        return step == nil ? .missing(trouble: trouble) : .waiting
+    }
+
     public var step: AfterCallModel.Step? { phase == .finishing ? .transcript : work?.step }
     public var summaryDraft: String { work?.draft ?? "" }
     public var trouble: String? { id.flatMap { after.troubles[$0] } }

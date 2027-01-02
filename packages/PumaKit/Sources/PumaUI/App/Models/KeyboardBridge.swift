@@ -12,6 +12,9 @@ import PumaCore
     public var readyUntil: Date { state.readyUntil }
     /// The keyboard has written to the shared folder at least once, which it can only do with Full Access.
     public var hasHeardTheKeyboard: Bool { line.lastAsk != nil }
+    /// The keyboard wrote lately, so it has Full Access now: its file stays when Full Access is turned off, so only a
+    /// recent ask counts. The first start decides by this.
+    public func hasHeardTheKeyboardLately(at now: Date = Date()) -> Bool { Link.isHeardLately(line.lastAsk, at: now) }
 
     /// Where the phone's input stands: iOS lets no app start it from the background, so only while it is on can the
     /// keyboard start a dictation, and while it opens the keyboard shows Puma getting ready.
@@ -42,21 +45,28 @@ import PumaCore
             line.finishing = ask.id
             answer(at: now)
         case .finish:
-            guard move(.settle(ask.id), at: now) else { return }
+            guard move(.settle(ask.id, app.preferences.readyTime), at: now) else { return }
             line.finishing = ask.id
             app.dictation.finish()
         case .cancel:
-            guard move(.settle(ask.id), at: now) else { return }
+            guard move(.settle(ask.id, app.preferences.readyTime), at: now) else { return }
             line.finishing = nil
             app.dictation.cancel()
             answer(at: now)
         }
     }
 
-    /// Puma was opened: the keyboard may start dictations from any app for `Link.ready`.
-    public func wake(at now: Date = Date()) {
-        move(.wake, at: now)
+    /// The person made Puma ready, by the Dictation page's round button or the keyboard's own link: the keyboard may
+    /// start dictations from any app for the time chosen in Settings. Opening Puma alone does not.
+    public func makeReady(at now: Date = Date()) {
+        move(.makeReady(app.preferences.readyTime), at: now)
         answer(at: now)
+    }
+
+    /// The person ended the ready time from Puma: the keyboard's next tap opens Puma. A dictation already open goes on.
+    public func endReady(at now: Date = Date()) {
+        guard move(.endReady, at: now) else { return }
+        if state.asking == nil, line.finishing == nil { line.answer(.closed(.timedOut)) }
     }
 
     /// Every `Link.beat`: reads the keyboard's file again, in case a bell was missed, and says what it shows.
@@ -64,7 +74,7 @@ import PumaCore
         if let ask = line.lastAsk { take(ask, at: now) } else if let asking = state.asking { end(asking, at: now) }
         // The dictation ended without its tick, when the microphone went away: its text is on the way all the same, to
         // the keyboard marked as finishing since the start.
-        if let asking = state.asking, app.recorder.mode != .dictating { move(.settle(asking), at: now) }
+        if let asking = state.asking, app.recorder.mode != .dictating { move(.settle(asking, app.preferences.readyTime), at: now) }
         answer(at: now)
     }
 
@@ -77,7 +87,7 @@ import PumaCore
 
     /// The keyboard that asked is gone: its dictation is thrown away, nothing saved.
     private func end(_ id: UUID, at now: Date) {
-        guard move(.settle(id), at: now) else { return }
+        guard move(.settle(id, app.preferences.readyTime), at: now) else { return }
         line.finishing = nil
         app.dictation.cancel()
         answer(at: now)

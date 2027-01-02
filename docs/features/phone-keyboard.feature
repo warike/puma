@@ -50,10 +50,11 @@ Feature: The Puma keyboard on the iPhone and the iPad
     Then Puma asks for the microphone, and while it opens it the keyboard says "Getting ready…"
     And once it is on, the keyboard's mic starts a dictation
     And when the microphone is refused or does not open, the keyboard stops saying "Getting ready…" and its mic opens Puma
+    And Puma stays ready for the time chosen in Settings, as after the Dictation page's round button
 
   Scenario: Another link only wakes Puma
     When Puma is opened by any link but the keyboard's own
-    Then Puma comes to the front and asks for nothing
+    Then Puma comes to the front, asks for nothing and makes nothing ready
 
   Scenario: No answer to a tap
     Given Puma looked ready

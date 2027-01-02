@@ -152,6 +152,58 @@ public struct RecordingBar: View {
     }
 }
 
+/// The green dot that says Puma is ready, on the Dictation page's black bar.
+public struct ReadyDot: View {
+    public init() {}
+
+    public var body: some View { Circle().fill(Palette.hearing).frame(width: Space.s, height: Space.s).accessibilityHidden(true) }
+}
+
+/// The black bar that says Puma is ready in the background, where the Dictation page's round button stood: a green dot,
+/// the words, the minutes left, and at its end the round ✕ that ends the ready time, the part the recording's bar stops
+/// with. It covers nothing, and a press beside the ✕ does nothing.
+public struct ReadyBar: View {
+    private let until: Date
+    private let end: () -> Void
+
+    /// `until`: the end of the ready time; `distantFuture`, until the person ends it.
+    public init(until: Date, end: @escaping () -> Void) {
+        self.until = until
+        self.end = end
+    }
+
+    /// The minutes left at `date`, a started minute counted whole; nil with no end.
+    static func minutes(until: Date, at date: Date) -> Int? {
+        guard until != .distantFuture else { return nil }
+        return max(1, Int((until.timeIntervalSince(date) / 60).rounded(.up)))
+    }
+
+    /// When the minutes left draw again: on the minutes counted back from the end, so the first date the timeline hands
+    /// is the moment it shows, not the start of the clock's minute.
+    static func schedule(until: Date) -> PeriodicTimelineSchedule { .periodic(from: until.addingTimeInterval(-Self.day), by: 60) }
+
+    /// A whole number of minutes, longer than any ready time with an end.
+    private static let day: TimeInterval = 86_400
+
+    public var body: some View {
+        TimelineView(Self.schedule(until: until)) { context in
+            let minutes = Self.minutes(until: until, at: context.date)
+            SideCapsule(.lying) {
+                ReadyDot()
+                // At the largest text sizes the words wrap rather than leave the bar.
+                HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
+                    Text("Puma is ready").textStyle(.body, .island)
+                    if let minutes { Text("· \(minutes) min").textStyle(.body, .islandSoft) }
+                }
+                .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine).accessibilityValue(minutes.map { "\($0) minutes left" } ?? "")
+                RoundButton(.symbol("xmark"), "End the ready time", tone: .dark, size: .key, act: end)
+            }
+            .frame(maxWidth: Metrics.Phone.pillWidth).accessibilityElement(children: .contain).accessibilityIdentifier("Ready bar")
+        }
+    }
+}
+
 /// The black label beside the pill: a name, a hint, or the words as they are heard. Its words read left to right, and it
 /// stands against the pill on either side.
 public struct SideLabel<Words: View>: View {

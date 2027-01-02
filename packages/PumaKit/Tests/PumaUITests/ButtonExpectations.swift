@@ -65,6 +65,16 @@ extension ButtonTests {
         // The iPhone's and the iPad's app.
         "phoneNotes: Start Notetaker": .changes([.recording]),
         "phoneRecording: Stop": .changes([.recording]),
+        // The phone's tabs, the Dictation page and its Settings.
+        "Back": .changes([.page]), "Make Puma ready": .changes([.panel]), "End the ready time": .changes([.panel]),
+        // On the Mac, where the phone's pages run only in tests, a dropdown's list is drawn by a window's layer, and the
+        // phone's shell has none: the system's menu opens it on the phone, shown by the walk's pictures.
+        "Ready in the background": .nothing(because: "its list is the system's menu on the phone, drawn by no layer on the Mac"),
+        // The Dictation tab, where it is found behind another press: after Stop, or after the Notetaker's tab.
+        "Built-in microphone": .changes([.setting]), "Dictation": .changes([.page]),
+        "For one dictation": .leaves(or: [.panel]) { $0.preferences.readyTime == .oneDictation }, "5 minutes": .leaves(or: [.panel]) { $0.preferences.readyTime == .fiveMinutes },
+        "15 minutes": .leaves(or: [.panel]) { $0.preferences.readyTime == .fifteenMinutes }, "1 hour": .leaves(or: [.panel]) { $0.preferences.readyTime == .hour },
+        "Until I stop it": .leaves(or: [.panel]) { $0.preferences.readyTime == .untilStopped },
         // The black bar brings the sheet back, as does the note's own line while it is recorded.
         "phoneBar: Untitled": .changes([.panel]), "phoneBar: Untitled, Recording": .changes([.panel]),
         "Stop recording": .changes([.recording]), "phoneRecording: Untitled": .nothing(because: "the sheet it brings back is up"),
@@ -74,6 +84,8 @@ extension ButtonTests {
         "phoneMeetings: Supplier call, Now": .changes([.recording]),
         "Fold the calendar card": .changes([.setting]),
         "phoneMistake: Keep": .changes([.panel]), "phoneMistake: Discard": .changes([.note]),
+        // The first start: each step on, Settings opened where the keyboard is turned on, and Done at the end.
+        "Skip": .changes([.page]), "Allow the microphone": .changes([.page]), "Open Settings": .changes([.opened]), "phoneWelcomeTry: Done": .changes([.page]),
         // The Puma keyboard asks the app, which plays it here by hand; its keys type into the field without Puma.
         "keyboardReady: Dictate": .changes([.asked]), "keyboardEmail: Dictate": .changes([.asked]), "keyboardDigits: Dictate": .changes([.asked]),
         "keyboardBusy: Dictate": .changes([.asked]),
@@ -84,11 +96,15 @@ extension ButtonTests {
         "Space": .changes([.typed]), "Delete": .changes([.typed]), "Return": .changes([.typed]), "Next keyboard": .changes([.typed]),
         "Shift": .changes([.typed]), "Numbers": .changes([.typed]), "Letters": .changes([.typed]), "Symbols": .changes([.typed]),
     ].merging(phonePlaces.flatMap { place in
-        // Settings and Search come with their own pages; each line of the notes, named by its time, opens its note.
-        ["Settings", "Search"].map { ("\(place.rawValue): \($0)", Expected.nothing(because: "its page comes with it")) }
+        // Settings open over the tab's page; Search opens its search, where it is not open already; the other tab shows.
+        // Each line of the notes, named by its time, opens its note.
+        [("\(place.rawValue): Settings", Expected.changes([.page])), ("\(place.rawValue): Search", search(in: place))] + tabs(in: place)
             + Stage.notes.map { ("\(place.rawValue): \($0.shortTitle), \($0.date.time)", noteLine(in: place)) }
     }) { first, _ in first }
         .merging(Self.keysThatType.map { ($0, .changes([.typed])) }) { first, _ in first }
+        .merging(found) { first, _ in first }
+        // A line of the notes where they show behind another press, as the Notetaker's tab.
+        .merging(Stage.notes.map { ("\($0.shortTitle), \($0.date.time)", Expected.changes([.page])) }) { first, _ in first }
 
     private static let phonePlaces = ButtonTests.Place.allCases.filter { $0.rawValue.hasPrefix("phone") }
 
@@ -109,6 +125,26 @@ extension ButtonTests {
             if case .text(let text) = $0.key { text } else { nil }
         })
     }()
+
+    /// The tab on show stays; the other one shows.
+    private static func tabs(in place: ButtonTests.Place) -> [(String, Expected)] {
+        let isDictation = [.phoneDictation, .phoneDictationReady, .phoneSettings].contains(place)
+        return [("\(place.rawValue): Notetaker", isDictation ? .changes([.page]) : .nothing(because: "the tab on show")),
+                ("\(place.rawValue): Dictation", isDictation ? .nothing(because: "the tab on show") : .changes([.page]))]
+    }
+
+    /// The header's Search opens the search of its page.
+    private static func search(in place: ButtonTests.Place) -> Expected {
+        [.phoneSearchEmpty, .phoneSearchResults].contains(place) ? .nothing(because: "the search is open already") : .changes([.panel])
+    }
+
+    /// Each note the phone's search finds opens, named by its day and the words around what was searched for.
+    private static var found: [String: Expected] {
+        let search = MeetingSearch(Stage.searched)
+        return Dictionary(uniqueKeysWithValues: search.found(Stage.notes).map { found in
+            ("\(found.note.shortTitle), \(NoteRow.Stage.found(day: found.note.date.dayTitle, glimpse: found.glimpse).words)", Expected.changes([.page]))
+        })
+    }
 }
 
 /// What a person sees change, or what a port of the app is asked to do.

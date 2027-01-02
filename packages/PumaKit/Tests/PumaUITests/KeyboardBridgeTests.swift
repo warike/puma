@@ -169,7 +169,7 @@ import Testing
         let bench = await Bench()
         var isOn = false
         let line = HandKeyboard(), bridge = KeyboardBridge(app: bench.app, line: line, input: { isOn ? .on : .off })
-        bridge.wake()
+        bridge.makeReady()
         bridge.beat()
         #expect(!line.answers.contains { if case .ready = $0 { true } else { false } })
         isOn = true
@@ -182,7 +182,7 @@ import Testing
         let bench = await Bench()
         var input = PhoneInput.opening
         let line = HandKeyboard(), bridge = KeyboardBridge(app: bench.app, line: line, input: { input })
-        bridge.wake()
+        bridge.makeReady()
         #expect(line.answers.last == .gettingReady)
         input = .on
         bridge.beat()
@@ -194,7 +194,7 @@ import Testing
         let bench = await Bench()
         var input = PhoneInput.opening
         let line = HandKeyboard(), bridge = KeyboardBridge(app: bench.app, line: line, input: { input })
-        bridge.wake()
+        bridge.makeReady()
         #expect(line.answers.last == .gettingReady)
         input = .failed(.notAllowed)
         bridge.beat()
@@ -215,7 +215,7 @@ import Testing
         let bench = await Bench()
         let (bridge, line) = bridge(bench)
         let id = UUID()
-        bridge.wake()
+        bridge.makeReady()
         line.ask(KeyboardAsk(id: id, act: .start, isShowing: true, beat: Date()))
         #expect(bridge.state.asking == id)
         line.ask(KeyboardAsk(id: id, act: .cancel, isShowing: true, beat: Date()))

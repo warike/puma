@@ -3,7 +3,7 @@ import Foundation
 /// The app's side of the link to the Puma keyboard (ADR 0005), one state at a time: closed, ready until a time, a
 /// dictation asked by one ask, or that ask done. `after(_:at:)` says where a move leads; `KeyboardBridge` alone moves it.
 public enum LinkState: Equatable, Sendable {
-    /// Puma has not been woken: it takes an ask all the same, but says no ready time.
+    /// Puma has not been made ready: it takes an ask all the same, but says no ready time.
     case closed
     case ready(until: Date)
     /// The dictation of this ask is open.
@@ -12,25 +12,31 @@ public enum LinkState: Equatable, Sendable {
     case done(UUID, readyUntil: Date)
 
     public enum Event: Equatable, Sendable {
-        /// Puma came to the front: the keyboard may start dictations for `Link.ready` from now.
-        case wake
+        /// The person made Puma ready, by the Dictation page's round button or the keyboard's own link: the keyboard may
+        /// start dictations for the time chosen in Settings. Opening Puma alone does not.
+        case makeReady(ReadyTime)
+        /// The person ended the ready time from Puma: the keyboard's next tap opens Puma. A dictation already open goes on.
+        case endReady
         /// A dictation started for this ask.
         case start(UUID)
-        /// This ask's dictation ended: ✓, ✕, its keyboard gone, or the microphone lost.
-        case settle(UUID)
+        /// This ask's dictation ended: ✓, ✕, its keyboard gone, or the microphone lost. Puma stays ready for the time
+        /// chosen in Settings after it.
+        case settle(UUID, ReadyTime)
     }
 
-    /// Where `event` leads at `now`, or nil where it is refused: a second start, a start of an ask that is done, or an
-    /// end of an ask that is not the one open.
+    /// Where `event` leads at `now`, or nil where it is refused: a second start, a start of an ask that is done, an end
+    /// of an ask that is not the one open, or an end of a ready time that is over.
     public func after(_ event: Event, at now: Date) -> LinkState? {
-        let woken = max(readyUntil, now.addingTimeInterval(Link.ready))
         switch (self, event) {
-        case (.closed, .wake), (.ready, .wake): return .ready(until: woken)
-        case (.asking(let id, _), .wake): return .asking(id, readyUntil: woken)
-        case (.done(let id, _), .wake): return .done(id, readyUntil: woken)
+        case (.closed, .makeReady(let time)), (.ready, .makeReady(let time)): return .ready(until: max(readyUntil, time.untilAfterPress(at: now)))
+        case (.asking(let id, _), .makeReady(let time)): return .asking(id, readyUntil: max(readyUntil, time.untilAfterPress(at: now)))
+        case (.done(let id, _), .makeReady(let time)): return .done(id, readyUntil: max(readyUntil, time.untilAfterPress(at: now)))
+        case (.ready(let until), .endReady) where until > now: return .ready(until: now)
+        case (.asking(let id, let until), .endReady) where until > now: return .asking(id, readyUntil: now)
+        case (.done(let id, let until), .endReady) where until > now: return .done(id, readyUntil: now)
         case (.closed, .start(let id)), (.ready, .start(let id)): return .asking(id, readyUntil: readyUntil)
         case (.done(let last, _), .start(let id)) where id != last: return .asking(id, readyUntil: readyUntil)
-        case (.asking(let id, _), .settle(let ended)) where id == ended: return .done(id, readyUntil: now.addingTimeInterval(Link.ready))
+        case (.asking(let id, _), .settle(let ended, let time)) where id == ended: return .done(id, readyUntil: time.untilAfterDictation(at: now))
         default: return nil
         }
     }

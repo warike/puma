@@ -17,7 +17,10 @@ import Testing
         case noPaste, summaries, claudeWaiting, wrongCode, chatgptWaiting, toolMissing, noNetwork, connected
         case opening, tookTooLong, codeExpired, refused, signedOut, notChosen, macOff, macOffNote
         case shortcuts, shortcutListening, shortcutConflict, shortcutSaved
-        case phoneNotes, phoneFreshNotes, phoneRecording, keyboardReady, keyboardGettingReady, keyboardListening, keyboardWriting, keyboardEmail, keyboardDigits, keyboardBusy
+        case phoneNotes, phoneFreshNotes, phoneRecording, phoneDictation, phoneDictationReady, phoneSettings
+        case keyboardReady, keyboardGettingReady, keyboardListening, keyboardWriting, keyboardEmail, keyboardDigits, keyboardBusy
+        case phoneWelcomeMicrophone, phoneWelcomeKeyboard, phoneWelcomeFullAccess, phoneWelcomeTry
+        case phoneNoteThoughts, phoneNoteTranscript, phoneNoteSummary, phoneSearchEmpty, phoneSearchResults, phoneSearchList
         case phoneBar, phoneMistake, phoneFolded, phoneAllSet, phoneMeetings
         case toastWindow, toastStack, notchToast, assigning, answer, homeSettings
     }
@@ -291,6 +294,7 @@ struct Button: Hashable {
     init(_ place: ButtonTests.Place) async {
         self.place = place
         bench = await Bench(notes: [.emptyNotetaker, .emptyInsights, .phoneFreshNotes].contains(place) ? [] : Self.notes, canType: ![.paste, .noPaste].contains(place),
+                            microphone: place == .phoneWelcomeMicrophone ? .notAsked : .granted,
                             writing: ScriptedWriting(ready: [.macOff, .macOffNote].contains(place) ? [] : [.mac]))
         shell = AppShell(app: bench.app, isUnseen: true, laysMenusOpen: true)
         handheld = Handheld(place, app: bench.app)
@@ -298,6 +302,9 @@ struct Button: Hashable {
         await enter()
         await draw()
     }
+
+    /// What the phone's search is given where it shows what it finds.
+    static let searched = "pricing"
 
     /// Made once: a line of the phone's notes says its time, so every stage shows the same names.
     static let notes: [Note] = {
@@ -386,7 +393,10 @@ struct Button: Hashable {
         case .phoneAllSet: bench.calendar.show([])
         case .phoneMeetings: bench.calendar.show([MeetingEvent(id: "b", title: "Supplier call", start: soon.addingTimeInterval(-600), end: soon.addingTimeInterval(1_800))])
         case .phoneNotes, .phoneFreshNotes, .phoneRecording, .phoneBar, .phoneMistake, .phoneFolded, .keyboardReady, .keyboardGettingReady, .keyboardListening,
-             .keyboardWriting, .keyboardEmail, .keyboardDigits, .keyboardBusy: break  // see Handheld
+             .keyboardWriting, .keyboardEmail, .keyboardDigits, .keyboardBusy, .phoneNoteThoughts, .phoneNoteTranscript, .phoneNoteSummary,
+             .phoneSearchEmpty, .phoneSearchResults, .phoneSearchList, .phoneDictation, .phoneDictationReady, .phoneSettings,
+             .phoneWelcomeMicrophone, .phoneWelcomeKeyboard, .phoneWelcomeFullAccess, .phoneWelcomeTry:
+            await handheld?.settle()  // see Handheld
         }
     }
 

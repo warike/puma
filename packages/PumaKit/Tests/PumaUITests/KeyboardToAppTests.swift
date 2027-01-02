@@ -7,13 +7,13 @@ import Testing
 /// ADR 0005 from end to end: the keyboard's own model asks, and the app's `PhoneApp` answers through its bridge, on one
 /// line that hands each side's words to the other at once, as the shared folder and its bell do.
 @MainActor @Suite struct KeyboardToAppTests {
-    /// A tap on the keyboard's mic, while Puma is ready, starts one dictation, which one speech reader hears: however
+    /// A tap on the keyboard's mic, while Puma is made ready, starts one dictation, which one speech reader hears: however
     /// often each side beats, and when Puma is brought to the front by the keyboard's link meanwhile.
     @Test func aStartFromTheKeyboardStartsOneDictationAndOneReader() async throws {
         let speech = CountedSpeech()
         let bench = await Bench(speech: speech)
         let wire = Wire(), phone = PhoneApp(app: bench.app, line: wire), keyboard = KeyboardModel(link: wire)
-        phone.wake()
+        phone.makeReady()
         guard case .idle(readyUntil: .some) = keyboard.dictation else { Issue.record("not ready: \(keyboard.dictation)"); return }
         keyboard.tapMic()
         #expect(keyboard.dictation.isListening)

@@ -3,18 +3,35 @@ import XCTest
 /// The phone walk: every screen and button, in the app and in the Puma keyboard over a host field, with sound from a file.
 /// Pictures go to the test's attachments; `tools/native/phone-walk.sh` copies them out.
 @MainActor final class PhoneWalkTests: XCTestCase {
-    private func apps(hearing clip: String = PhoneWalk.clip, lostAfter: Int? = nil) -> (app: XCUIApplication, host: XCUIApplication) {
+    /// `firstStart`: the first start shows; else it counts as finished, whatever the fresh case left behind, so a case
+    /// never depends on another.
+    func apps(hearing clip: String = PhoneWalk.clip, lostAfter: Int? = nil, firstStart: Bool = false) -> (app: XCUIApplication, host: XCUIApplication) {
         continueAfterFailure = false
         let app = XCUIApplication(bundleIdentifier: PhoneWalk.app)
         app.launchArguments = ["-PumaSoundFile", clip] + (lostAfter.map { ["-PumaSoundLostAfter", "\($0)"] } ?? [])
+            + (firstStart ? [] : ["-welcomeFinished", "YES"])
         return (app, XCUIApplication(bundleIdentifier: PhoneWalk.host))
     }
 
-    private func picture(_ name: String, of target: XCUIApplication) {
+    func picture(_ name: String, of target: XCUIApplication) {
         let shot = XCTAttachment(screenshot: target.screenshot())
         shot.name = name
         shot.lifetime = .keepAlways
         add(shot)
+    }
+
+    /// Opens a tab by its name: at the foot of the iPhone, at the top of the iPad.
+    func tab(_ name: String, in app: XCUIApplication) {
+        let tab = app.buttons.matching(identifier: name).firstMatch
+        XCTAssertTrue(tab.waitForExistence(timeout: 10), "no tab \(name)")
+        tab.tap()
+    }
+
+    /// Opening Puma makes nothing ready: the Dictation page's round button does, and the bar says so.
+    private func makeReady(_ app: XCUIApplication) {
+        tab("Dictation", in: app)
+        app.buttons["Make Puma ready"].tap()
+        XCTAssertTrue(app.buttons["End the ready time"].waitForExistence(timeout: 10))
     }
 
     /// Waits until the recording's words show live in `target`: the event itself, not a fixed time.
@@ -31,9 +48,20 @@ import XCTest
     }
 
     /// `tools/native/phone-walk.sh` runs this one alone, right after a fresh install: the keyboard has never talked to Puma.
+    /// The first start comes first, each step skipped; with no recording to hear, the simulator's microphone is not
+    /// allowed, so it begins at the microphone's step. Then the notes explain Full Access.
     func testAFreshInstallExplainsFullAccess() {
-        let (app, _) = apps()
+        let (app, _) = apps(hearing: "", firstStart: true)
         app.launch()
+        for (page, title) in ["Puma listens when you ask", "Add the Puma keyboard", "Allow Full Access"].enumerated() {
+            XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 10), title)
+            picture("R20-welcome-\(page + 1)", of: app)
+            app.buttons["Skip"].tap()
+        }
+        XCTAssertTrue(app.staticTexts["Try it"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Skip"].exists)
+        picture("R20-welcome-4", of: app)
+        app.buttons["Done"].tap()
         XCTAssertTrue(app.staticTexts[PhoneWalk.fullAccess].waitForExistence(timeout: 10))
         picture("R5-0-full-access", of: app)
     }
@@ -64,10 +92,35 @@ import XCTest
         XCTAssertTrue(app.buttons["Stop"].waitForExistence(timeout: 5))
         picture("R18-4-back", of: app)
         app.buttons["Stop"].tap()
-        // Headers stand in small capitals, which is what the label says.
-        let header = app.staticTexts.matching(NSPredicate(format: "label ==[c] 'Summary' OR label ==[c] 'Transcript'")).firstMatch
+        // The note opens on its pages: the segmented control names them.
+        let header = app.buttons.matching(NSPredicate(format: "label ==[c] 'Summary' OR label ==[c] 'Transcript'")).firstMatch
         XCTAssertTrue(header.waitForExistence(timeout: 30))
         picture("R18-5-note", of: app)
+        noteAndSearch(in: app)
+    }
+
+    /// The note's three pages and its menu, then the search: its picture, and the note it finds by a word that was said.
+    private func noteAndSearch(in app: XCUIApplication) {
+        for (index, page) in ["Transcript", "Summary", "My thoughts"].enumerated() {
+            app.buttons[page].tap()
+            picture("R19-\(index + 1)-note-\(page.lowercased().replacingOccurrences(of: " ", with: "-"))", of: app)
+        }
+        app.buttons["More"].tap()
+        XCTAssertTrue(app.buttons["Copy transcript"].waitForExistence(timeout: 5))
+        picture("R19-4-note-more", of: app)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.92)).tap()
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.buttons["Search"].tap()
+        let empty = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'Find your notes'")).firstMatch
+        XCTAssertTrue(empty.waitForExistence(timeout: 5))
+        picture("R19-5-search-empty", of: app)
+        let field = app.searchFields.firstMatch
+        field.tap()
+        field.typeText(PhoneWalk.words)
+        // The dictations of the keyboard's cases may have the word too: one result or more.
+        let found = app.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES[c] '[0-9]+ results?'")).firstMatch
+        XCTAssertTrue(found.waitForExistence(timeout: 10))
+        picture("R19-6-search-results", of: app)
     }
 
     /// Only a few words: the page asks whether the note was started by mistake, and Keep keeps it.
@@ -86,39 +139,11 @@ import XCTest
         gone(app.staticTexts["Started by mistake?"])
     }
 
-    /// The host app's field with the Puma keyboard up.
-    private func pumaKeyboard(in host: XCUIApplication) -> (field: XCUIElement, keyboard: XCUIElement) {
-        let field = host.textFields.firstMatch
-        // A second tap on a field that has the keyboard opens the edit menu over it.
-        if !((field.value(forKey: "hasKeyboardFocus") as? Bool) ?? false) { field.tap() }
-        // The test runner may bring its own keyboard first: the globe goes round to the Puma keyboard.
-        let keyboard = host.otherElements["Puma keyboard"]
-        let globe = host.buttons.matching(NSPredicate(format: "label ==[c] 'Next keyboard' OR identifier ==[c] 'Next keyboard'")).firstMatch
-        for _ in 0..<3 where !keyboard.waitForExistence(timeout: 5) {
-            add(XCTAttachment(string: host.debugDescription))
-            if globe.exists { globe.tap() }
-        }
-        XCTAssertTrue(keyboard.buttons["Dictate"].waitForExistence(timeout: 10))
-        return (field, keyboard)
-    }
-
-    /// ✓ is on once Puma says it listens: the walk taps it then, not as soon as it shows.
-    private func finish(in host: XCUIApplication) {
-        let tick = host.buttons["Finish and paste"]
-        expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: tick)
-        waitForExpectations(timeout: 10)
-        tick.tap()
-    }
-
-    private func fieldGets(_ words: String, _ field: XCUIElement) {
-        expectation(for: NSPredicate(format: "value CONTAINS[c] %@", words), evaluatedWith: field)
-        waitForExpectations(timeout: 30)
-    }
-
     /// ✓ after silence puts nothing in, and the mic starts the next dictation.
     func testNothingHeardLeavesTheMicReady() {
         let (app, host) = apps(hearing: PhoneWalk.silence)
         app.launch()
+        makeReady(app)
         host.launch()
         let (field, keyboard) = pumaKeyboard(in: host)
         keyboard.buttons["Dictate"].tap()
@@ -136,6 +161,7 @@ import XCTest
     func testALostMicrophoneStillPutsTheWordsIn() {
         let (app, host) = apps(lostAfter: 3)
         app.launch()
+        makeReady(app)
         host.launch()
         let (field, keyboard) = pumaKeyboard(in: host)
         keyboard.buttons["Dictate"].tap()
@@ -148,6 +174,7 @@ import XCTest
     func testTheKeyboardLeavingEndsItsDictation() {
         let (app, host) = apps()
         app.launch()
+        makeReady(app)
         host.launch()
         var (field, keyboard) = pumaKeyboard(in: host)
         keyboard.buttons["Dictate"].tap()
@@ -183,6 +210,7 @@ import XCTest
     func testTheKeyboardPutsTheWordsInTheField() {
         let (app, host) = apps()
         app.launch()
+        makeReady(app)
         host.launch()
         let (field, keyboard) = pumaKeyboard(in: host)
         let mic = keyboard.buttons["Dictate"]
@@ -202,6 +230,7 @@ import XCTest
         picture("keyboard-pasted", of: host)
         // The keyboard has talked to Puma, so it has Full Access: the notes no longer explain it.
         app.activate()
+        tab("Notetaker", in: app)
         XCTAssertTrue(app.buttons["Start Notetaker"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts[PhoneWalk.fullAccess].exists)
     }
@@ -228,6 +257,7 @@ import XCTest
     func testTheKeyboardsMoments() {
         let (app, host) = apps()
         app.launch()
+        makeReady(app)
         host.launch()
         for _ in 0..<5 {
             let (_, keyboard) = pumaKeyboard(in: host)

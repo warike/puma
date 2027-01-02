@@ -82,6 +82,48 @@ import Testing
         #expect(took < .seconds(5))
     }
 
+    /// The phone's search lists only the notes with a word of what was typed, the best first, and nothing for no words.
+    @Test func theSearchFindsOnlyNotesWithTheWord() {
+        var notes = Self.filler(12, summary: 100)
+        notes[3].title = "Pricing page review"
+        notes[7].write([Turn(who: "Them", sentences: ["First the posters, then pricing, if there is time."])])
+        let found = MeetingSearch("pricing").found(notes)
+        #expect(Set(found.map(\.note.id)) == [notes[3].id, notes[7].id])
+        #expect(found.map(\.note.id) == MeetingSearch("pricing").ranked(notes).prefix(2).map(\.id))
+        #expect(found.map(\.glimpse) == found.map { MeetingSearch("pricing").glimpse(of: $0.note) })
+        #expect(MeetingSearch("zeppelin").found(notes).isEmpty)
+        #expect(MeetingSearch("  ").found(notes).isEmpty)
+    }
+
+    /// A search that newer typing replaced stops between notes, and finds nothing.
+    @Test func aCancelledSearchStops() async {
+        let notes = Self.filler(60, summary: 1_000)
+        let found = await Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return MeetingSearch("plan").found(notes).count
+        }.value
+        #expect(found == 0)
+        #expect(!MeetingSearch("plan").found(notes).isEmpty)
+    }
+
+    /// A result says where the word was said: a few words around it, cut with "…"; a note whose title alone has it, nothing.
+    @Test func aGlimpseShowsTheWordsAroundIt() {
+        var said = Self.meeting(0, summary: "The pricing page goes out on Tuesday.")
+        said.write([Turn(who: "Them", sentences: ["We look at the posters first and then pricing, if there is time left today."])])
+        var summed = Self.meeting(1, summary: "The pricing page goes out on Tuesday.")
+        summed.write([Turn(who: "You", sentences: ["Nothing about money here."])])
+        let titled = Self.meeting(2, summary: "Nothing here.")
+        let search = MeetingSearch("Pricing")
+        #expect(search.glimpse(of: said) == "…and then pricing, if there is time…")
+        #expect(search.glimpse(of: summed) == "The pricing page goes out on…")
+        #expect(MeetingSearch("meeting").glimpse(of: titled) == nil)
+        // The word that opens a turn shows without the name of who said it.
+        #expect(MeetingSearch("posters").glimpse(of: said) == "…at the posters first and then pricing,…")
+        var opening = Self.meeting(3, summary: "Nothing here.")
+        opening.write([Turn(who: "Them", sentences: ["Pricing comes last."])])
+        #expect(search.glimpse(of: opening) == "Pricing comes last.")
+    }
+
     // MARK: Invented meetings
 
     static func meeting(_ index: Int, summary: String) -> Note {
