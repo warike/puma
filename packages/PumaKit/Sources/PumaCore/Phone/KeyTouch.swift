@@ -1,7 +1,7 @@
 /// A finger on the Puma keyboard, from touching down to lifting, one state at a time: a key pressed, a held letter
 /// showing its accents, a held delete repeating, or the held space moving the cursor. `take(_:)` alone moves it; the
-/// keys do what comes back, and time the holds and the repeats. It follows the newest finger: one that lands while
-/// another is down ends that one's touch as a lift would, so two thumbs typing fast lose no key.
+/// keys do what comes back, and time the holds and the repeats. A finger that lands while another is down is refused
+/// here: the keys' model lifts the other first, then lands the new one on the keys as they are then (`TypingModel.send`).
 public enum KeyTouch: Equatable, Sendable {
     case idle
     /// On a key: it counts when the finger lifts, and a letter shows over it meanwhile.
@@ -80,10 +80,8 @@ public enum KeyTouch: Equatable, Sendable {
         case (.deleting, .up), (.moving, .up), (.pressing, .cancel), (.choosing, .cancel), (.deleting, .cancel), (.moving, .cancel):
             self = .idle
             return []
-        // A second finger lands while the first is down: the first counts as lifted, and the touch follows the second.
-        case (.pressing, .down), (.choosing, .down), (.deleting, .down), (.moving, .down):
-            return take(.up) + take(event)
-        // Refused: a hold of a key without one, a slide or a tick out of place, a lift or a cancel with no finger.
+        // Refused: a second finger while one is down, a hold of a key without one, a slide or a tick out of place, a lift
+        // or a cancel with no finger.
         default: return []
         }
     }

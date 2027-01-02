@@ -56,9 +56,8 @@ import PumaCore
         if next != before { touch = next }
         for effect in effects { take(effect) }
         if edits { Signposts.end(.keyPress) }
-        // A finger that lands waits its own hold, even on the key the last one held: "ee" typed fast, or delete again.
-        let landed = if case .down = event { true } else { false }
-        if next != before || landed { schedule(touch, after: before) }
+        // Every finger lands from no touch, so it waits its own hold, even on the key the last one held: "ee" typed fast.
+        if next != before { schedule(touch, after: before) }
     }
 
     /// The keys went away, or the touch was taken from them: a held key neither types nor repeats any more.
@@ -78,7 +77,7 @@ import PumaCore
     /// A held key waits for its hold, a held delete repeats; any other state waits for nothing. A delete's own repeat
     /// leaves its timer running; a delete touched again starts its wait over.
     private func schedule(_ touch: KeyTouch, after before: KeyTouch) {
-        if case .deleting(let repeats) = touch, repeats > 0, case .deleting = before { return }
+        if case .deleting = touch, case .deleting = before { return }
         hold?.cancel()
         hold = switch touch {
         case .pressing: Task { [weak self, time] in

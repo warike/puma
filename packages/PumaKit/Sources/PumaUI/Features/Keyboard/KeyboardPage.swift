@@ -15,8 +15,17 @@ struct KeyboardPage: View {
             KeyboardLetters(typing: typing, needsGlobe: needsGlobe)
         } listening: {
             let heard = dictation.heard
-            ListeningKeys(levels: heard.levels, words: heard.words, microphone: heard.microphone, isWriting: dictation.open?.act == .finish,
+            ListeningKeys(levels: heard.levels, words: heard.words, microphone: heard.microphone, step: Self.step(dictation),
                           cancel: keyboard.cancel, finish: keyboard.finish)
+        }
+    }
+
+    /// What the listening pane's buttons can do: ✓ only once Puma said it listens, and neither while it writes.
+    static func step(_ dictation: KeyboardDictation) -> ListeningKeys.Step {
+        switch dictation {
+        case .listening(_, heard: nil): .waiting
+        case .writing: .writing
+        case .idle, .gettingReady, .listening, .inserted, .failed: .listening
         }
     }
 

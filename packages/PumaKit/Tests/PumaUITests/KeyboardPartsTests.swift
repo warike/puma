@@ -91,6 +91,18 @@ import UIKit
         #expect(LetterKeys.event(for: .cancelled, touch: .deleting(repeats: 3), spots: spots, width: 400) == .cancel)
     }
 
+    /// ✓ does something only once Puma said it listens, as the dictation lets it: before, it is off and ✕ still goes;
+    /// while Puma writes the words down, neither does more.
+    @Test func theTickIsOnOnlyWhilePumaListens() {
+        let ask = KeyboardDictation.Ask(id: UUID(), readyUntil: Date()), heard = KeyboardDictation.Heard(words: "Move", levels: [])
+        #expect(KeyboardPage.step(.listening(ask, heard: nil)) == .waiting)
+        #expect(KeyboardPage.step(.listening(ask, heard: heard)) == .listening)
+        #expect(KeyboardPage.step(.writing(ask, heard: heard)) == .writing)
+        #expect(!ListeningKeys.Step.waiting.canFinish && ListeningKeys.Step.waiting.canCancel)
+        #expect(ListeningKeys.Step.listening.canFinish && ListeningKeys.Step.listening.canCancel)
+        #expect(!ListeningKeys.Step.writing.canFinish && !ListeningKeys.Step.writing.canCancel)
+    }
+
     /// The bar says why a tap started nothing: Puma taking notes, or no microphone; and Puma getting ready.
     @Test func theBarSaysWhyTheMicStartedNothing() {
         #expect(KeyboardPage.mic(.failed(.closed(.busy))) == .busy)

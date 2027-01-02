@@ -32,19 +32,7 @@ import Testing
         "deleting + up": (.idle, []), "moving + up": (.idle, []),
         "on e + cancel": (.idle, []), "on q + cancel": (.idle, []), "on space + cancel": (.idle, []), "on shift + cancel": (.idle, []),
         "choosing + cancel": (.idle, []), "deleting + cancel": (.idle, []), "moving + cancel": (.idle, []),
-        // A second finger lands while the first is down: the first counts as lifted, and the touch follows the second.
-        "on e + down on w": (.pressing(.text("w")), [.press(.text("e")), .click]),
-        "on q + down on w": (.pressing(.text("w")), [.press(.text("q")), .click]),
-        "on space + down on w": (.pressing(.text("w")), [.press(.space), .click]),
-        "on shift + down on w": (.pressing(.text("w")), [.press(.shift), .click]),
-        "on e + down on delete": (.deleting(repeats: 0), [.press(.text("e")), .click, .delete(repeats: 0)]),
-        "on q + down on delete": (.deleting(repeats: 0), [.press(.text("q")), .click, .delete(repeats: 0)]),
-        "on space + down on delete": (.deleting(repeats: 0), [.press(.space), .click, .delete(repeats: 0)]),
-        "on shift + down on delete": (.deleting(repeats: 0), [.press(.shift), .click, .delete(repeats: 0)]),
-        "choosing + down on w": (.pressing(.text("w")), [.type("è"), .click]),
-        "choosing + down on delete": (.deleting(repeats: 0), [.type("è"), .click, .delete(repeats: 0)]),
-        "deleting + down on w": (.pressing(.text("w")), [.click]), "deleting + down on delete": (.deleting(repeats: 0), [.click, .delete(repeats: 0)]),
-        "moving + down on w": (.pressing(.text("w")), [.click]), "moving + down on delete": (.deleting(repeats: 0), [.click, .delete(repeats: 0)]),
+        // A second finger while one is down is refused: the keys' model lifts the first before it lands (TypingModelTests).
     ]
 
     static let moves = states.keys.sorted().flatMap { state in events.keys.sorted().map { "\(state) + \($0)" } }

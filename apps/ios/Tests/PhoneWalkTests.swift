@@ -63,6 +63,14 @@ import XCTest
         return (field, keyboard)
     }
 
+    /// ✓ is on once Puma says it listens: the walk taps it then, not as soon as it shows.
+    private func finish(in host: XCUIApplication) {
+        let tick = host.buttons["Finish and paste"]
+        expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: tick)
+        waitForExpectations(timeout: 10)
+        tick.tap()
+    }
+
     private func fieldGets(_ words: String, _ field: XCUIElement) {
         expectation(for: NSPredicate(format: "value CONTAINS[c] %@", words), evaluatedWith: field)
         waitForExpectations(timeout: 30)
@@ -76,7 +84,7 @@ import XCTest
         let (field, keyboard) = pumaKeyboard(in: host)
         keyboard.buttons["Dictate"].tap()
         XCTAssertTrue(host.buttons["Finish and paste"].waitForExistence(timeout: 10))
-        host.buttons["Finish and paste"].tap()
+        finish(in: host)
         XCTAssertTrue(keyboard.buttons["Dictate"].waitForExistence(timeout: 15))
         XCTAssertFalse((field.value as? String ?? "").localizedCaseInsensitiveContains("the"))
         keyboard.buttons["Dictate"].tap()
@@ -114,7 +122,7 @@ import XCTest
         keyboard.buttons["Dictate"].tap()
         XCTAssertTrue(host.buttons["Finish and paste"].waitForExistence(timeout: 10))
         hears(PhoneWalk.words, in: host)
-        host.buttons["Finish and paste"].tap()
+        finish(in: host)
         fieldGets(PhoneWalk.words, field)
     }
 
@@ -149,7 +157,7 @@ import XCTest
         hears(PhoneWalk.words, in: host)
         XCTAssertEqual(keyboard.frame.height, height, accuracy: 0.5)
         picture("keyboard-words", of: host)
-        host.buttons["Finish and paste"].tap()
+        finish(in: host)
         fieldGets(PhoneWalk.words, field)
         XCTAssertEqual(keyboard.frame.height, height, accuracy: 0.5)
         picture("keyboard-pasted", of: host)

@@ -22,7 +22,7 @@ Feature: The Puma keyboard on the iPhone and the iPad
     Then the text is in the field and kept as a note
     And asking again puts nothing more in
     And the mic is back at once, ready until the time Puma last said, or, past it, a tap opens Puma
-    And a tick before Puma says it listens does nothing, and the dictation still begins
+    And before Puma says it listens the tick is off, for VoiceOver too, the cross still throws the ask away, and the dictation still begins
 
   Scenario: The cross throws it away
     When the person taps the cross

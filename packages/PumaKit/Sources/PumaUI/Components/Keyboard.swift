@@ -88,17 +88,25 @@ public struct ListeningKeys: View {
     private let levels: [Double]
     private let words: String
     private let microphone: String
-    private let isWriting: Bool
+    private let step: Step
     private let cancel: () -> Void
     private let finish: () -> Void
     @Environment(\.keyboardFit) private var fit
 
-    /// `isWriting`: ✓ was tapped and Puma writes the words down, so neither button does anything more.
-    public init(levels: [Double], words: String, microphone: String, isWriting: Bool = false, cancel: @escaping () -> Void, finish: @escaping () -> Void) {
+    /// Where the dictation stands, for the two buttons: Puma has not said it listens yet, so ✕ goes but ✓ has nothing
+    /// to finish; it listens, and both go; or ✓ was tapped and Puma writes the words down, so neither does more.
+    public enum Step: Sendable, Equatable {
+        case waiting, listening, writing
+
+        var canCancel: Bool { self != .writing }
+        var canFinish: Bool { self == .listening }
+    }
+
+    public init(levels: [Double], words: String, microphone: String, step: Step = .listening, cancel: @escaping () -> Void, finish: @escaping () -> Void) {
         self.levels = levels
         self.words = words
         self.microphone = microphone
-        self.isWriting = isWriting
+        self.step = step
         self.cancel = cancel
         self.finish = finish
     }
@@ -106,11 +114,10 @@ public struct ListeningKeys: View {
     public var body: some View {
         VStack(spacing: Space.s) {
             HStack {
-                RoundButton(.symbol("xmark"), "Cancel", size: fit.dot, act: cancel)
+                RoundButton(.symbol("xmark"), "Cancel", size: fit.dot, act: cancel).disabled(!step.canCancel)
                 Spacer(minLength: 0)
-                RoundButton(.symbol("checkmark"), "Finish and paste", tone: .main, size: fit.dot, act: finish)
+                RoundButton(.symbol("checkmark"), "Finish and paste", tone: .main, size: fit.dot, act: finish).disabled(!step.canFinish)
             }
-            .disabled(isWriting)
             .frame(height: fit.bar).dynamicTypeSize(...KeyboardFit.largestBar)
             Spacer(minLength: 0)
             SoundBars(levels.suffix(Metrics.Keys.soundBars), look: .keys).frame(height: Metrics.Keys.quietBar + Metrics.Keys.loudBar)
