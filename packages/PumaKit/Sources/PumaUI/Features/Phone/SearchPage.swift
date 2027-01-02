@@ -15,7 +15,7 @@ struct SearchPage: View {
         return PageScroll {
             VStack(alignment: .leading, spacing: Space.m) {
                 if !search.hasWords {
-                    EmptyPicture("Find your notes", words: "Search the titles and every word that was said.").padding(.top, Space.xxl + Space.xxl)
+                    EmptyPicture("Find your notes", words: "Search the titles and every word that was said.").padding(.top, Space.xxl + Space.xxl + Space.xxl)
                 } else if !found.isEmpty {
                     SectionHeader(found.count == 1 ? "1 result" : "\(found.count) results")
                     ForEach(found) { item in
@@ -25,7 +25,7 @@ struct SearchPage: View {
                     Text("Nothing with “\(search.text)”").textStyle(.body, .soft)
                 }
             }
-            .padding(.horizontal, Space.page).padding(.vertical, Space.l).frame(maxWidth: Metrics.Phone.page, alignment: .leading).frame(maxWidth: .infinity)
+            .padding(.horizontal, Space.l).padding(.vertical, Space.l).frame(maxWidth: Metrics.Phone.page, alignment: .leading).frame(maxWidth: .infinity)
         }
     }
 

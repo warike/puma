@@ -21,7 +21,7 @@ struct NotePage: View {
             PartTabs("Pages of the note", selection: $meeting.tab, parts: [(.thoughts, "My thoughts"), (.transcript, "Transcript"), (.summary, "Summary")])
             PageSwitch(meeting.tab) { page }
         }
-        .padding(.horizontal, Space.page).padding(.top, Space.l)
+        .padding(.horizontal, Space.l).padding(.top, Space.l)
         .frame(maxWidth: Metrics.Phone.page, maxHeight: .infinity, alignment: .topLeading).frame(maxWidth: .infinity)
         .barMenu {
             NoteMenuItems(transcript: { meeting.transcript }, hasTranscript: !meeting.turns.isEmpty, summary: meeting.note.summary, share: meeting.shared,

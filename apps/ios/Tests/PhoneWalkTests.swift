@@ -63,7 +63,9 @@ import XCTest
         let empty = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'Find your notes'")).firstMatch
         XCTAssertTrue(empty.waitForExistence(timeout: 5))
         picture("R19-5-search-empty", of: app)
-        app.searchFields.firstMatch.typeText(PhoneWalk.words)
+        let field = app.searchFields.firstMatch
+        field.tap()
+        field.typeText(PhoneWalk.words)
         let found = app.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] '1 result'")).firstMatch
         XCTAssertTrue(found.waitForExistence(timeout: 10))
         picture("R19-6-search-results", of: app)
