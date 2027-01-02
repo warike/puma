@@ -13,9 +13,7 @@ public struct EmptyPicture: View {
 
     public var body: some View {
         VStack(spacing: Space.m) {
-            // The welcome step's tile, with Puma's mark where the step has a glyph.
-            BrandMark().scaleEffect(Metrics.Phone.tileSymbol / Metrics.brand)
-                .frame(width: Metrics.Phone.tile, height: Metrics.Phone.tile).background(Palette.edge, in: .circle).accessibilityHidden(true)
+            RoundTile(.mark, name: title)
             Text(title).textStyle(.strong).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
             Text(words).textStyle(.detail, .soft).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
         }

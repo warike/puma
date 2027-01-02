@@ -1,14 +1,15 @@
 import PumaCore
 import SwiftUI
 
-/// The app on the iPhone and the iPad: the Notetaker, the note that is read, and one sheet over them: the recording's, or
-/// on the iPhone the search of the notes. On the iPad the search is the list's own field, and what it finds takes the
-/// list's place. Settings come with their own page.
+/// The app on the iPhone and the iPad: the first start until it is finished; then the Notetaker's and the Dictation's
+/// tabs, each with its Settings over it, the note that is read over the notes, and one sheet over them all: the
+/// recording's, or on the iPhone the search of the notes. On the iPad the search is the list's own field, and what it
+/// finds takes the list's place.
 public struct PhoneShell: View {
     /// The sheet that is up: never two at once, as the system shows one sheet at a time.
     private enum Sheet: Equatable { case recording, search }
 
-    private let phone: PhoneApp
+    @Bindable private var phone: PhoneApp
     /// Where the search stands when a test says so; nil: as wide as the screen is.
     private let placed: SearchPlace?
     /// The last sheet that was up, so a sheet that goes keeps what it showed until it is gone.
@@ -41,9 +42,25 @@ public struct PhoneShell: View {
     }
 
     public var body: some View {
+        if let welcome = phone.welcome, welcome.step != .finished {
+            WelcomePage(welcome: welcome).frame(maxWidth: .infinity, maxHeight: .infinity).pane(.page)
+                .onAppear { Signposts.end(.launchToPage) }
+        } else {
+            pages
+        }
+    }
+
+    /// The tabs, and the one sheet over them.
+    private var pages: some View {
         let sheet = sheet
-        ZStack {
-            notes
+        return ZStack {
+            PageTabs(selection: $phone.page, items: [.init(.notetaker, "Notetaker", symbol: "waveform"), .init(.dictation, "Dictation", symbol: "mic")]) { page in
+                switch page {
+                case .notetaker: notetaker
+                case .dictation: dictation
+                }
+            }
+            .onAppear { Signposts.end(.launchToPage) }
             SheetLayer(isShown: sheet != nil, close: { close(sheet) }) {
                 switch sheet ?? shown {
                 case .recording: RecordingPage(phone: phone).halfSheet()
@@ -68,28 +85,36 @@ public struct PhoneShell: View {
         }
     }
 
-    /// A note opens over the notes, with iOS's own back button to them.
-    private var notes: some View {
-        NavigationStack {
-            list.navigationDestination(isPresented: Bindable(phone).isReading) {
-                NotePage(phone: phone).frame(maxWidth: .infinity, maxHeight: .infinity).pane(.page)
-            }
+    /// A note, or Settings, opens over the notes, with iOS's own back button to them.
+    private var notetaker: some View {
+        let isSet = phone.settingsOver == .notetaker
+        return PushStack(isPushed: isSet || phone.isReading, back: { if isSet { phone.showSettings(false, over: .notetaker) } else { phone.closeNote() } }) {
+            list
+        } pushed: {
+            Group { if isSet { PhoneSettingsPage(preferences: phone.app.preferences) } else { NotePage(phone: phone) } }
+                .frame(maxWidth: .infinity, maxHeight: .infinity).pane(.page)
         }
     }
 
     /// The notes, or on the iPad what its list's own field finds in their place.
     @ViewBuilder private var list: some View {
         let search = phone.search
-        let notes = NotesPage(phone: phone, openSettings: {}, openSearch: { search.open() })
         if place == .list {
-            Group { if search.isOpen { SearchPage(phone: phone, place: .list) } else { notes } }
+            Group { if search.isOpen { SearchPage(phone: phone, place: .list) } else { NotesPage(phone: phone) } }
                 .frame(maxWidth: .infinity, maxHeight: .infinity).pane(.page)
-                .onAppear { Signposts.end(.launchToPage) }
                 .pageSearch("Titles and words", text: search.text, place: .list, isOpen: search.isOpen) { isUp in
                     if isUp { search.open() } else { search.close() }
                 } edit: { search.type($0) }
         } else {
-            notes.frame(maxWidth: .infinity, maxHeight: .infinity).pane(.page).onAppear { Signposts.end(.launchToPage) }
+            NotesPage(phone: phone).frame(maxWidth: .infinity, maxHeight: .infinity).pane(.page)
+        }
+    }
+
+    private var dictation: some View {
+        PushStack(isPushed: phone.settingsOver == .dictation, back: { phone.showSettings(false, over: .dictation) }) {
+            DictationPage(phone: phone).frame(maxWidth: .infinity, maxHeight: .infinity).pane(.page)
+        } pushed: {
+            PhoneSettingsPage(preferences: phone.app.preferences).frame(maxWidth: .infinity, maxHeight: .infinity).pane(.page)
         }
     }
 }

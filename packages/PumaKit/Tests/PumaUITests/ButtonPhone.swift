@@ -22,7 +22,8 @@ import Testing
         self.link = link
         switch place {
         case .phoneNotes, .phoneFreshNotes, .phoneRecording, .phoneBar, .phoneMistake, .phoneFolded, .phoneAllSet, .phoneMeetings, .phoneNoteThoughts,
-             .phoneNoteTranscript, .phoneNoteSummary, .phoneSearchEmpty, .phoneSearchResults, .phoneSearchList:
+             .phoneNoteTranscript, .phoneNoteSummary, .phoneSearchEmpty, .phoneSearchResults, .phoneSearchList, .phoneDictation, .phoneDictationReady,
+             .phoneSettings:
             let line = HandKeyboard(), phone = PhoneApp(app: app, line: line)
             // The keyboard has written once, so it has Full Access; a fresh phone has not heard it yet.
             if place != .phoneFreshNotes {
@@ -42,6 +43,13 @@ import Testing
             case .phoneNoteThoughts, .phoneNoteTranscript, .phoneNoteSummary:
                 if let note = app.notes.saved.first(where: { $0.title == "Weekly design call" }) { phone.read(note) } else { Issue.record("\(place.rawValue): no note to open") }
                 app.meeting.tab = [.phoneNoteThoughts: .thoughts, .phoneNoteTranscript: .transcript][place] ?? .summary
+            case .phoneDictation: phone.page = .dictation
+            case .phoneDictationReady:
+                phone.page = .dictation
+                phone.makeReady()
+            case .phoneSettings:
+                phone.page = .dictation
+                phone.showSettings(true, over: .dictation)
             case .phoneSearchEmpty: phone.search.open()
             case .phoneSearchResults, .phoneSearchList:
                 phone.search.open()
@@ -52,6 +60,16 @@ import Testing
             keyboard = nil
             // The note's menu lies open, so its lines are pressed too; the iPad's search stands in the list.
             content = AnyView(PhoneShell(phone: phone, place: place == .phoneSearchList ? .list : nil).environment(\.laysMenusOpen, true))
+        case .phoneWelcomeMicrophone, .phoneWelcomeKeyboard, .phoneWelcomeFullAccess, .phoneWelcomeTry:
+            // A store of this stage's own: a first start that finished in another test must not hide this one.
+            let suite = "tech.warike.puma.tests.\(UUID().uuidString)", defaults = UserDefaults(suiteName: suite) ?? .standard
+            defaults.removePersistentDomain(forName: suite)
+            let phone = PhoneApp(app: app, line: HandKeyboard(), welcome: defaults)
+            // Granted, it begins at the keyboard; each Skip is a step on.
+            for _ in 0..<[.phoneWelcomeFullAccess: 1, .phoneWelcomeTry: 2][place, default: 0] { phone.welcome?.skip() }
+            self.phone = phone
+            keyboard = nil
+            content = AnyView(PhoneShell(phone: phone))
         case .keyboardReady, .keyboardListening:
             let keyboard = KeyboardModel(link: link)
             link.say(.ready(until: Date().addingTimeInterval(200)))
@@ -73,10 +91,11 @@ import Testing
         window.orderFront(nil)
     }
 
-    /// What a press here can change besides the app: the note that is read, the recording sheet and the search, the keyboard's
-    /// asks and its keys.
+    /// What a press here can change besides the app: the tab, the note or the Settings on show, the recording sheet, the
+    /// searches and the ready time, the keyboard's asks and its keys.
     func look() -> [Change: String] {
-        [.page: "\(String(describing: phone?.reading))", .panel: "\(String(describing: phone?.recording)) \(String(describing: phone?.search.stage))",
+        [.page: "\(String(describing: phone?.reading)) \(String(describing: phone?.page)) \(String(describing: phone?.settingsOver)) \(String(describing: phone?.welcome?.step))",
+         .panel: "\(String(describing: phone?.recording)) \(String(describing: phone?.search.stage)) \(String(describing: phone?.dictationSearch)) \(phone?.readyUntil != nil)",
          .asked: "\(link.asks.map(\.act)) \(link.opened)", .typed: "\(typed)"]
     }
 

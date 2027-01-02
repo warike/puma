@@ -17,7 +17,8 @@ import Testing
         case noPaste, summaries, claudeWaiting, wrongCode, chatgptWaiting, toolMissing, noNetwork, connected
         case opening, tookTooLong, codeExpired, refused, signedOut, notChosen, macOff, macOffNote
         case shortcuts, shortcutListening, shortcutConflict, shortcutSaved
-        case phoneNotes, phoneFreshNotes, phoneRecording, keyboardReady, keyboardListening
+        case phoneNotes, phoneFreshNotes, phoneRecording, phoneDictation, phoneDictationReady, phoneSettings, keyboardReady, keyboardListening
+        case phoneWelcomeMicrophone, phoneWelcomeKeyboard, phoneWelcomeFullAccess, phoneWelcomeTry
         case phoneNoteThoughts, phoneNoteTranscript, phoneNoteSummary, phoneSearchEmpty, phoneSearchResults, phoneSearchList
         case phoneBar, phoneMistake, phoneFolded, phoneAllSet, phoneMeetings
         case toastWindow, toastStack, notchToast, assigning, answer, homeSettings
@@ -292,6 +293,7 @@ struct Button: Hashable {
     init(_ place: ButtonTests.Place) async {
         self.place = place
         bench = await Bench(notes: [.emptyNotetaker, .emptyInsights, .phoneFreshNotes].contains(place) ? [] : Self.notes, canType: ![.paste, .noPaste].contains(place),
+                            microphone: place == .phoneWelcomeMicrophone ? .notAsked : .granted,
                             writing: ScriptedWriting(ready: [.macOff, .macOffNote].contains(place) ? [] : [.mac]))
         shell = AppShell(app: bench.app, isUnseen: true, laysMenusOpen: true)
         handheld = Handheld(place, app: bench.app)
@@ -390,7 +392,8 @@ struct Button: Hashable {
         case .phoneAllSet: bench.calendar.show([])
         case .phoneMeetings: bench.calendar.show([MeetingEvent(id: "b", title: "Supplier call", start: soon.addingTimeInterval(-600), end: soon.addingTimeInterval(1_800))])
         case .phoneNotes, .phoneFreshNotes, .phoneRecording, .phoneBar, .phoneMistake, .phoneFolded, .keyboardReady, .keyboardListening, .phoneNoteThoughts,
-             .phoneNoteTranscript, .phoneNoteSummary, .phoneSearchEmpty, .phoneSearchResults, .phoneSearchList:
+             .phoneNoteTranscript, .phoneNoteSummary, .phoneSearchEmpty, .phoneSearchResults, .phoneSearchList, .phoneDictation, .phoneDictationReady, .phoneSettings,
+             .phoneWelcomeMicrophone, .phoneWelcomeKeyboard, .phoneWelcomeFullAccess, .phoneWelcomeTry:
             await handheld?.settle()  // see Handheld
         }
     }

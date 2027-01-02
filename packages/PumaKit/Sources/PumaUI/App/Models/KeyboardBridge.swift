@@ -14,6 +14,9 @@ import PumaCore
     public private(set) var readyUntil = Date.distantPast
     /// The keyboard has written to the shared folder at least once, which it can only do with Full Access.
     public var hasHeardTheKeyboard: Bool { line.lastAsk != nil }
+    /// The keyboard wrote lately, so it has Full Access now: its file stays when Full Access is turned off, so only a
+    /// recent ask counts. The first start decides by this.
+    public func hasHeardTheKeyboardLately(at now: Date = Date()) -> Bool { Link.isHeardLately(line.lastAsk, at: now) }
 
     /// The phone's input is on: iOS lets no app start it from the background, so only then can the keyboard start one.
     private let inputIsOn: @MainActor () -> Bool
@@ -52,10 +55,18 @@ import PumaCore
         }
     }
 
-    /// Puma was opened: the keyboard may start dictations from any app for `Link.ready`.
-    public func wake(at now: Date = Date()) {
-        readyUntil = max(readyUntil, now.addingTimeInterval(Link.ready))
+    /// The person made Puma ready, by the Dictation page's round button or the keyboard's own link: the keyboard may
+    /// start dictations from any app for the time chosen in Settings. Opening Puma alone does not.
+    public func makeReady(at now: Date = Date()) {
+        readyUntil = max(readyUntil, app.preferences.readyTime.untilAfterPress(at: now))
         answer(at: now)
+    }
+
+    /// The person ended the ready time from Puma: the keyboard's next tap opens Puma. A dictation already open goes on.
+    public func endReady(at now: Date = Date()) {
+        guard readyUntil > now else { return }
+        readyUntil = now
+        if asking == nil, line.finishing == nil { line.answer(.closed(.timedOut)) }
     }
 
     /// Every `Link.beat`: reads the keyboard's file again, in case a bell was missed, and says what it shows.
@@ -80,7 +91,7 @@ import PumaCore
     private func settle(_ id: UUID, at now: Date) {
         asking = nil
         done = id
-        readyUntil = now.addingTimeInterval(Link.ready)
+        readyUntil = app.preferences.readyTime.untilAfterDictation(at: now)
     }
 
     /// A finished dictation waits for its keyboard: each beat says again that Puma writes it down, or its text, so the

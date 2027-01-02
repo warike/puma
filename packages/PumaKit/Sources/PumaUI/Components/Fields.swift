@@ -42,16 +42,18 @@ public enum SearchPlace: Sendable { case page, list }
 extension View {
     /// The system's search field on a page of the iPhone and the iPad, which a page hands what is typed. The Mac's pages
     /// draw `SearchField` in their header instead. It reports what was typed; the owner keeps it. With `isOpen`, the owner
-    /// also keeps whether the field is in use: `turn` hears the system open or close it, with its cancel or a swipe.
+    /// also keeps whether the search is open: the field shows only then, as after the header's Search, and `turn` hears
+    /// the system close it, with its Cancel or a swipe. Without it the field is always out, as in the search's own sheet.
     @ViewBuilder public func pageSearch(_ prompt: String, text: String, place: SearchPlace = .page, isOpen: Bool? = nil,
                                         turn: @escaping @MainActor (Bool) -> Void = { _ in }, edit: @escaping @MainActor (String) -> Void) -> some View {
         #if os(iOS)
         let typed = Binding(reading: text, edit: edit), words = Text(prompt)
         let placement: SearchFieldPlacement = place == .page ? .navigationBarDrawer(displayMode: .always) : .sidebar
-        if let isOpen {
-            searchable(text: typed, isPresented: .choice(isOpen, choose: turn), placement: placement, prompt: words)
-        } else {
-            searchable(text: typed, placement: placement, prompt: words)
+        switch isOpen {
+        case nil: searchable(text: typed, placement: placement, prompt: words)
+        // Only while open: the system would otherwise keep the field under the header for good.
+        case true?: searchable(text: typed, isPresented: .choice(true, choose: turn), placement: placement, prompt: words)
+        case false?: self
         }
         #else
         // The Mac's pages draw their own SearchField.
@@ -78,20 +80,29 @@ public struct TitleField: View {
     }
 }
 
-/// Room to write as much as one wants.
+/// Room to write as much as one wants. `prompt`: shown in grey while nothing is written.
 public struct LongTextField: View {
     private let name: String
+    private let prompt: String?
     private let text: String
     private let edit: @MainActor (String) -> Void
 
-    public init(_ name: String, text: String, edit: @escaping @MainActor (String) -> Void) {
+    public init(_ name: String, prompt: String? = nil, text: String, edit: @escaping @MainActor (String) -> Void) {
         self.name = name
+        self.prompt = prompt
         self.text = text
         self.edit = edit
     }
 
     public var body: some View {
         TextEditor(text: Binding(reading: text, edit: edit)).textStyle(.reading).scrollContentBackground(.hidden).accessibilityLabel(name)
+            .overlay(alignment: .topLeading) {
+                if let prompt, text.isEmpty {
+                    // Where the editor puts its first letter, and no finger lands on it.
+                    Text(prompt).textStyle(.reading, .faint).padding(.horizontal, Space.xs).padding(.vertical, Space.s)
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
     }
 }
 

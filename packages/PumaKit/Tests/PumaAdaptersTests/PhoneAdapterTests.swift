@@ -86,6 +86,32 @@ import Testing
         #expect(clock.seconds == 2 * Link.ready)
     }
 
+    /// Never: the microphone stays on until the person ends it, with no wait that long.
+    @Test func aReadyTimeWithNoEndWaitsForNothing() async {
+        let clock = DrivenTime()
+        var stops = 0
+        let hold = MicrophoneHold(time: clock.time) { stops += 1 }
+        hold.keep(until: .distantFuture)
+        #expect(hold.waiting == nil)
+        hold.recording(true)
+        hold.recording(false)
+        #expect(stops == 0)
+        hold.keep(until: clock.time.now())
+        await hold.waiting?.value
+        #expect(stops == 1)
+    }
+
+    #if os(iOS)
+    /// While Puma is only ready, no call link to a headset: AirPods keep their full sound. Only a recording the person
+    /// gave the headset's microphone asks for it. What the sound is on a real phone is proven there, not here.
+    @Test func theSessionAsksTheSystemForTheCallLinkOnlyForAHeadsetsRecording() {
+        #expect(InputSession(for: .ready).systemOptions == [.mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP])
+        #expect(InputSession(for: .recording(builtIn: true)).systemOptions == [.mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP])
+        #expect(InputSession(for: .recording(builtIn: false)).systemOptions == [.mixWithOthers, .defaultToSpeaker, .allowBluetoothHFP])
+        #expect(InputSession(for: .file).systemOptions == [.mixWithOthers])
+    }
+    #endif
+
     @Test func aRecordedMicrophoneCanGoAway() async {
         let microphone = RecordedMicrophone(sound: [0.2, 0.2], lostAfter: .milliseconds(200))
         var isLost = false

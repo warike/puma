@@ -27,12 +27,26 @@ public struct PageTabs<Value: Hashable, Page: View>: View {
     }
 
     public var body: some View {
+        #if os(macOS)
+        // The phone's pages run on the Mac only in tests: the Mac's own tab titles over the chosen page, as a window
+        // without a title bar cannot hold the system's tabs with a page pushed in them.
+        VStack(spacing: 0) {
+            HStack(spacing: Space.s) {
+                ForEach(items) { item in TabTitle(item.name, isSelected: selection == item.id) { selection = item.id } }
+            }
+            .padding(Space.s)
+            page(selection).frame(maxHeight: .infinity)
+        }
+        #else
         TabView(selection: $selection) {
             ForEach(items) { item in
                 // lint:allow edge-icon the system draws the tab bar, and the glyphs on it
                 Tab(item.name, systemImage: item.symbol, value: item.id) { page(item.id) }
             }
         }
+        // The chosen tab in Puma's ink, not the system's blue.
+        .tint(Palette.ink)
+        #endif
     }
 }
 
@@ -136,5 +150,92 @@ public struct PageDots: View {
         }
         .animation(Motion.fade(isStill: isStill), value: page)
         .accessibilityElement(children: .ignore).accessibilityLabel("Page \(min(max(page, 1), pages)) of \(pages)")
+    }
+}
+
+/// A round button at one end of a page's header on the iPhone and the iPad: its glyph, the name VoiceOver reads, and
+/// what it does.
+public struct BarButton {
+    let symbol: String
+    let name: String
+    let act: () -> Void
+
+    public init(_ symbol: String, _ name: String, act: @escaping () -> Void) {
+        self.symbol = symbol
+        self.name = name
+        self.act = act
+    }
+}
+
+extension View {
+    /// The header of a page on the iPhone and the iPad: a round button at each end and the title in the middle, as the
+    /// Notetaker and the Dictation pages have it. It is the system's own bar, whose buttons stand on its glass; a page
+    /// pushed over it gets the system's back button there. The Mac, where the phone's pages only run in tests, draws it
+    /// over the page.
+    @ViewBuilder public func pageBar(_ title: String, leading: BarButton? = nil, trailing: BarButton? = nil) -> some View {
+        #if os(iOS)
+        navigationTitle(title).navigationBarTitleDisplayMode(.inline).toolbar {
+            if let leading { ToolbarItem(placement: .topBarLeading) { BarButtonView(button: leading) } }
+            if let trailing { ToolbarItem(placement: .topBarTrailing) { BarButtonView(button: trailing) } }
+        }
+        #else
+        VStack(spacing: 0) {
+            HStack(spacing: Space.s) {
+                if let leading { BarButtonView(button: leading) }
+                Text(title).textStyle(.heading).frame(maxWidth: .infinity)
+                if let trailing { BarButtonView(button: trailing) }
+            }
+            .padding(Space.s)
+            self.frame(maxHeight: .infinity)
+        }
+        #endif
+    }
+}
+
+/// A `BarButton`, drawn.
+private struct BarButtonView: View {
+    let button: BarButton
+
+    var body: some View {
+        #if os(iOS)
+        // lint:allow edge-icon the system draws the bar's buttons, and the glyphs on them
+        Button(button.name, systemImage: button.symbol, action: button.act).labelStyle(.iconOnly)
+        #else
+        RoundButton(button.symbol, button.name, act: button.act)
+        #endif
+    }
+}
+
+/// A page, and the one pushed over it, as a note over the notes or Settings over the Dictation page. On the iPhone and
+/// the iPad it is the system's own stack, with its back button and swipe. The Mac, where the phone's pages run only in
+/// tests, in a window with no title bar, shows the pushed page in the first one's place, under a back button.
+public struct PushStack<Root: View, Pushed: View>: View {
+    private let isPushed: Bool
+    private let back: () -> Void
+    private let root: Root
+    private let pushed: Pushed
+
+    /// `back`: the pushed page goes, by the back button or the system's swipe.
+    public init(isPushed: Bool, back: @escaping () -> Void, @ViewBuilder root: () -> Root, @ViewBuilder pushed: () -> Pushed) {
+        self.isPushed = isPushed
+        self.back = back
+        self.root = root()
+        self.pushed = pushed()
+    }
+
+    public var body: some View {
+        #if os(iOS)
+        let back = back
+        NavigationStack { root.navigationDestination(isPresented: .choice(isPushed) { if !$0 { back() } }) { pushed } }
+        #else
+        if isPushed {
+            VStack(alignment: .leading, spacing: 0) {
+                IconButton("chevron.left", "Back", act: back).padding(Space.s)
+                pushed.frame(maxHeight: .infinity)
+            }
+        } else {
+            root
+        }
+        #endif
     }
 }

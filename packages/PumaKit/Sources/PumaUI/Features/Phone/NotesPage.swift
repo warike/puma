@@ -6,8 +6,6 @@ import SwiftUI
 /// page, over the notes, with Keep and Discard.
 struct NotesPage: View {
     let phone: PhoneApp
-    let openSettings: () -> Void
-    let openSearch: () -> Void
 
     var body: some View {
         PageScroll {
@@ -43,6 +41,7 @@ struct NotesPage: View {
             .padding(.horizontal, Space.l).padding(.bottom, Space.l).frame(maxWidth: Metrics.Phone.page).frame(maxWidth: .infinity)
         }
         .floatingFoot { NotesFoot(phone: phone) }
-        .centredBar("Notetaker", leading: BarButton("gearshape", "Settings", act: openSettings), trailing: BarButton("magnifyingglass", "Search", act: openSearch))
+        .pageBar("Notetaker", leading: BarButton("gearshape", "Settings") { phone.showSettings(true, over: .notetaker) },
+                 trailing: BarButton("magnifyingglass", "Search") { phone.search.open() })
     }
 }
