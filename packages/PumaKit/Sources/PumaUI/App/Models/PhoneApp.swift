@@ -10,6 +10,8 @@ import PumaCore
     public private(set) var reading: UUID?
     /// The Puma keyboard has Full Access: without it, it cannot write to the shared folder, so its first ask shows it.
     public private(set) var keyboardHasFullAccess = false
+    /// Where the notetaker's sheet stands; moved only in `move(_:)`.
+    public private(set) var recording = Recording.none
     @ObservationIgnored private let keepOn: @MainActor (Date) -> Void
     @ObservationIgnored private let readInput: @MainActor () -> PhoneInput
     @ObservationIgnored private var beating: Task<Void, Never>?
@@ -26,6 +28,7 @@ import PumaCore
         self.keepOn = keepOn
         readInput = input
         keyboard = KeyboardBridge(app: app, line: line) { input() == .on }
+        app.notetaker.onNews = { [weak self] in self?.heard($0) }
     }
 
     /// Where the microphone's input stands: the keyboard's "getting ready" follows from `opening`.
@@ -64,9 +67,48 @@ import PumaCore
         beat()
     }
 
+    /// The round record button: the note begins under its sheet, over the notes.
     public func startNotetaker() {
+        reading = nil
         app.notetaker.begin()
-        reading = app.meeting.id
+    }
+
+    public func stopNotetaker() { app.notetaker.stop() }
+
+    /// The sheet is pulled down into the black bar.
+    public func pullDown() { move(.pull) }
+
+    /// The black bar is tapped: the sheet comes back.
+    public func openSheet() { move(.open) }
+
+    /// Whether the recording sheet stands over the page; false pulls it down, as the system's swipe does.
+    public var isSheetUp: Bool {
+        get { if case .recording(_, .up) = recording { true } else { false } }
+        set { if !newValue { pullDown() } }
+    }
+
+    /// Keep or Discard, under "Started by mistake?": the Mac's answer to the same question.
+    public func keep(isYes: Bool) {
+        guard case .mistaken(let id) = recording else { return }
+        move(.answered)
+        app.answer(.keep(id), isYes: isYes)
+    }
+
+    /// The line under a note's name: it is being recorded, or it is written and summed up.
+    public func isRecording(_ id: UUID) -> Bool { if case .recording(id, _) = recording { true } else { false } }
+    public func isWriting(_ id: UUID) -> Bool { recording == .writing(id) || app.after.work[id] != nil }
+
+    /// What the notetaker says became of its note: a finished one opens, a short one asks on the notes.
+    private func heard(_ news: NotetakerModel.News) {
+        guard move(.news(news)) else { return }
+        if case .done(let id) = news { reading = id }
+    }
+
+    /// The one place the recording moves. False: the move was refused.
+    @discardableResult private func move(_ move: Recording.Move) -> Bool {
+        guard let next = recording.after(move) else { return false }
+        recording = next
+        return true
     }
 
     public func read(_ note: Note) {
@@ -83,7 +125,11 @@ import PumaCore
     }
 
     /// The notes, a day at a time, the newest first.
-    public var days: [NoteDay] { NoteDay.group(app.notes.saved) }
+    /// The note being recorded stands first, before it has words and is saved.
+    public var days: [NoteDay] {
+        let draft = app.notes.draft
+        return NoteDay.group((draft.map { [$0] } ?? []) + app.notes.saved.filter { $0.id != draft?.id })
+    }
 
     /// The microphone's input moved: the keyboard hears that Puma is ready, or no longer is, on the main actor's next turn,
     /// not at the next beat. Never inside the move: that may run inside the keyboard's own start, which would read the

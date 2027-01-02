@@ -62,14 +62,29 @@ extension ButtonTests {
         "Stop listening": .leaves { $0.keyboard.listening == nil }, "Remove shortcut": .changes([.setting]),
         "Reset to default": .leaves(or: [.setting]) { $0.preferences.shortcuts == ShortcutMap() },
         "Norwegian": .changes([.setting]), "Portuguese": .changes([.setting]), "Spanish": .changes([.setting]), "Swedish": .changes([.setting]),
-        // The iPhone's and the iPad's app; at the end, each line of its notes, named by its time, opens its note there.
-        "phoneNotes: Start Notetaker": .changes([.recording]), "phoneFreshNotes: Start Notetaker": .changes([.recording]),
+        // The iPhone's and the iPad's app.
+        "phoneNotes: Start Notetaker": .changes([.recording]),
         "phoneRecording: Stop": .changes([.recording]),
+        // The black bar brings the sheet back, as does the note's own line while it is recorded.
+        "phoneBar: Untitled": .changes([.panel]), "phoneBar: Untitled, Recording": .changes([.panel]),
+        "Stop recording": .changes([.recording]), "phoneRecording: Untitled": .nothing(because: "the sheet it brings back is up"),
+        // Right after Start Notetaker its sheet is up, so the bar and the note's line have nothing to bring back.
+        "Untitled, Recording": .nothing(because: "the sheet it brings back is up"), "Supplier call": .nothing(because: "the sheet it brings back is up"),
+        "Supplier call, Recording": .nothing(because: "the sheet it brings back is up"), "Untitled, Writing the summary…": .changes([.page]),
+        "phoneMeetings: Supplier call, Now": .changes([.recording]),
+        "Fold the calendar card": .changes([.setting]),
+        "phoneMistake: Keep": .changes([.panel]), "phoneMistake: Discard": .changes([.note]),
         // The Puma keyboard asks the app, which plays it here by hand; its keys type into the field without Puma.
         "keyboardReady: Dictate": .changes([.asked]), "keyboardListening: Finish and paste": .changes([.asked]),
         "keyboardListening: Cancel": .changes([.asked]),
         "Space": .changes([.typed]), "Delete": .changes([.typed]), "Return": .changes([.typed]), "Next keyboard": .changes([.typed]),
-    ].merging(Stage.notes.map { ("phoneNotes: \($0.shortTitle), \($0.date.time)", .changes([.page])) }) { first, _ in first }
+    ].merging(phonePlaces.flatMap { place in
+        // Settings and Search come with their own pages; each line of the notes, named by its time, opens its note.
+        ["Settings", "Search"].map { ("\(place.rawValue): \($0)", Expected.nothing(because: "its page comes with it")) }
+            + Stage.notes.map { ("\(place.rawValue): \($0.shortTitle), \($0.date.time)", Expected.changes([.page])) }
+    }) { first, _ in first }
+
+    private static let phonePlaces = ButtonTests.Place.allCases.filter { $0.rawValue.hasPrefix("phone") }
 }
 
 /// What a person sees change, or what a port of the app is asked to do.

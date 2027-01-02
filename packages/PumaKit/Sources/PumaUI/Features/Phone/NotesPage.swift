@@ -1,42 +1,51 @@
 import PumaCore
 import SwiftUI
 
-/// The phone's one screen: the notes, what the keyboard may do, and the round button that starts the notetaker.
+/// The Notetaker: Settings, its name and Search in the bar; what comes up today; the notes, a day at a time; and, floating
+/// over them, the round record button, or the black bar while a note is recorded. "Started by mistake?" stands in the
+/// page, over the notes, with Keep and Discard.
 struct NotesPage: View {
     let phone: PhoneApp
+    let openSettings: () -> Void
+    let openSearch: () -> Void
 
     var body: some View {
-        SpreadColumn(alignment: .leading, spacing: Space.l) {
-            PageScroll {
-                VStack(alignment: .leading, spacing: Space.l) {
-                    HStack(spacing: Space.s) {
-                        BrandMark()
-                        Title("Puma", .app)
-                    }
-                    if case .question(let question) = phone.app.island.card {
-                        let words = question.words
-                        QuestionCard(title: words.title, about: words.about, no: words.no, yes: words.yes, tip: words.tip) { phone.app.answer(question, isYes: $0) }
-                            .pane(.card)
-                    }
-                    ForEach(phone.days) { day in
-                        SectionHeader(day.day.dayTitle)
-                        ForEach(day.notes) { note in NoteRow(note.shortTitle, stage: .saved(time: note.date.time)) { phone.read(note) } }
+        PageScroll {
+            LazyVStack(alignment: .leading, spacing: Space.m) {
+                if case .mistaken(let id) = phone.recording {
+                    let words = IslandModel.Question.keep(id).words
+                    SoftNotice(words.about, title: words.title) {
+                        HStack(spacing: Space.s) {
+                            Button(words.yes) { phone.keep(isYes: true) }.buttonStyle(.filled())
+                            Button(words.no) { phone.keep(isYes: false) }.buttonStyle(.filled())
+                        }
                     }
                 }
-                .padding(Space.page).frame(maxWidth: Metrics.Phone.page).frame(maxWidth: .infinity)
-            }
-        } bottom: {
-            VStack(alignment: .leading, spacing: Space.l) {
-                // Until the keyboard has Full Access. In line with the button under it: as wide, with the same margins.
+                if case .question(let question) = phone.app.island.card {
+                    let words = question.words
+                    QuestionCard(title: words.title, about: words.about, no: words.no, yes: words.yes, tip: words.tip) { phone.app.answer(question, isYes: $0) }
+                        .pane(.card)
+                }
                 if !phone.keyboardHasFullAccess {
                     SoftNotice("Full Access lets the keyboard talk to Puma. Nothing leaves this phone.", symbol: "keyboard")
-                        .frame(maxWidth: Metrics.Phone.start, alignment: .leading).padding(.horizontal, Space.l).frame(maxWidth: .infinity)
                 }
-                SoftNotice("Hears the room, not the other side of a phone call.", symbol: "ear")
-                    .frame(maxWidth: Metrics.Phone.start).padding(.horizontal, Space.l).frame(maxWidth: .infinity)
-                NotetakerStart(isRecording: false) { phone.startNotetaker() }.frame(maxWidth: .infinity)
+                ComingUp(phone: phone)
+                ForEach(phone.days) { day in
+                    SectionHeader(day.day.dayTitle).padding(.top, Space.m)
+                    ForEach(day.notes) { note in
+                        // The note being recorded brings its sheet back.
+                        NoteRow(note.shortTitle, stage: stage(of: note)) { if phone.isRecording(note.id) { phone.openSheet() } else { phone.read(note) } }
+                    }
+                }
             }
-            .padding(.bottom, Space.xl)
+            .padding(.horizontal, Space.l).padding(.bottom, Space.l).frame(maxWidth: Metrics.Phone.page).frame(maxWidth: .infinity)
         }
+        .floatingFoot { NotesFoot(phone: phone) }
+        .centredBar("Notetaker", leading: BarButton("gearshape", "Settings", act: openSettings), trailing: BarButton("magnifyingglass", "Search", act: openSearch))
+    }
+
+    private func stage(of note: Note) -> NoteRow.Stage {
+        if phone.isRecording(note.id) { return .recording }
+        return phone.isWriting(note.id) ? .writing : .saved(time: note.date.time)
     }
 }

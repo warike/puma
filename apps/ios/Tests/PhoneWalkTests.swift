@@ -31,20 +31,30 @@ import XCTest
         picture("R5-0-full-access", of: app)
     }
 
+    /// The whole notetaker: the sheet rises, the words come, it pulls down into the black bar, comes back, stops, and the
+    /// note opens.
     func testTheNotetakerStartsFromOneButton() {
         let (app, _) = apps()
         app.launch()
-        XCTAssertTrue(app.staticTexts["Hears the room, not the other side of a phone call."].waitForExistence(timeout: 10))
-        picture("R5-1-notes", of: app)
+        XCTAssertTrue(app.buttons["Start Notetaker"].waitForExistence(timeout: 10))
+        picture("R18-1-notetaker", of: app)
         app.buttons["Start Notetaker"].tap()
         XCTAssertTrue(app.buttons["Stop"].waitForExistence(timeout: 5))
         hears(PhoneWalk.words, in: app)
-        picture("R5-2-notetaker", of: app)
+        picture("R18-2-sheet", of: app)
+        app.otherElements["Recording sheet"].firstMatch.swipeDown(velocity: .fast)
+        let bar = app.otherElements["Black bar"].firstMatch
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Stop"].exists, "the sheet went into the bar")
+        picture("R18-3-bar", of: app)
+        bar.tap()
+        XCTAssertTrue(app.buttons["Stop"].waitForExistence(timeout: 5))
+        picture("R18-4-back", of: app)
         app.buttons["Stop"].tap()
         // Headers stand in small capitals, which is what the label says.
         let header = app.staticTexts.matching(NSPredicate(format: "label ==[c] 'Summary' OR label ==[c] 'Transcript'")).firstMatch
         XCTAssertTrue(header.waitForExistence(timeout: 30))
-        picture("R5-3-note", of: app)
+        picture("R18-5-note", of: app)
     }
 
     /// The host app's field with the Puma keyboard up.
@@ -157,7 +167,7 @@ import XCTest
         for key in ["Space", "Delete", "Return"] { XCTAssertTrue(host.buttons[key].exists, key) }
         // The keyboard has talked to Puma, so it has Full Access: the notes no longer explain it.
         app.activate()
-        XCTAssertTrue(app.staticTexts["Hears the room, not the other side of a phone call."].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Start Notetaker"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts[PhoneWalk.fullAccess].exists)
     }
 }
