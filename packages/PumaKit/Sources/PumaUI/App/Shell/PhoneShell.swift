@@ -44,6 +44,7 @@ public struct PhoneShell: View {
     public var body: some View {
         if let welcome = phone.welcome, welcome.step != .finished {
             WelcomePage(welcome: welcome).frame(maxWidth: .infinity, maxHeight: .infinity).pane(.page)
+                .toastFoot { PhoneToasts(toasts: phone.app.toasts) }
                 .onAppear { Signposts.end(.launchToPage) }
         } else {
             pages
@@ -55,10 +56,14 @@ public struct PhoneShell: View {
         let sheet = sheet
         return ZStack {
             PageTabs(selection: $phone.page, items: [.init(.notetaker, "Notetaker", symbol: "waveform"), .init(.dictation, "Dictation", symbol: "mic")]) { page in
-                switch page {
-                case .notetaker: notetaker
-                case .dictation: dictation
+                // The toasts stand on every page of either tab, a note or Settings pushed over it too.
+                Group {
+                    switch page {
+                    case .notetaker: notetaker
+                    case .dictation: dictation
+                    }
                 }
+                .toastFoot { PhoneToasts(toasts: phone.app.toasts) }
             }
             .onAppear { Signposts.end(.launchToPage) }
             SheetLayer(isShown: sheet != nil, close: { close(sheet) }) {

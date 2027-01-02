@@ -7,6 +7,12 @@ extension View {
         safeAreaBar(edge: .bottom) { foot().padding(.bottom, Space.s) }.scrollEdgeEffectStyle(.soft, for: .bottom)
     }
 
+    /// Puma's toasts on the phone, at the foot of every page and over the tabs: the page, and what floats at its own foot,
+    /// stand above them, so they cover none of its buttons.
+    public func toastFoot<Stack: View>(@ViewBuilder _ stack: () -> Stack) -> some View {
+        safeAreaBar(edge: .bottom) { stack() }
+    }
+
     /// What a `SheetLayer` holds, as the recording's sheet: half high, as high as the screen with a swipe up. Its ground
     /// is nearly solid where the words stand and goes to the system's glass at its edges; solid with Reduce
     /// Transparency on. The Mac, where the tests look at it, shows it at the foot.
