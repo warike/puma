@@ -29,6 +29,8 @@ Feature: Settings and the first start on the iPhone and the iPad
       stays when Full Access is turned off
     And "Allow the microphone" asks for it, "Open Settings" opens Puma's page in Settings, and Done ends it for good
     And the Full Access step says "Full Access lets the keyboard talk to Puma. Nothing leaves this phone."
+    And when iOS closes Puma in the middle, as it may when something changes in its Settings, Puma opens again on the
+      same step, or further on when what the step asks for came true meanwhile
 
   Scenario: A welcome step
     When Puma starts for the first time

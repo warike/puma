@@ -37,6 +37,21 @@ import Testing
         #expect(phone.welcome?.step == .tryIt)
     }
 
+    /// iOS may close Puma when something changes in its Settings, as the keyboard's Full Access: the first start comes
+    /// back on the step it was on, not at its beginning.
+    @Test func aRestartInTheMiddleComesBackOnItsStep() async {
+        let bench = await Bench(microphone: .notAsked), kept = store()
+        let welcome = WelcomeModel(store: kept, access: bench.access) { false }
+        welcome.skip()
+        welcome.skip()
+        #expect(welcome.step == .fullAccess)
+        let again = WelcomeModel(store: kept, access: bench.access) { false }
+        #expect(again.step == .fullAccess)
+        // What came true meanwhile still counts: a keyboard heard lately passes its steps.
+        let heard = WelcomeModel(store: kept, access: bench.access) { true }
+        #expect(heard.step == .tryIt)
+    }
+
     @Test func theMicrophonesStepAsksForItThenGoesOn() async {
         let bench = await Bench(microphone: .notAsked)
         let welcome = WelcomeModel(store: store(), access: bench.access) { false }

@@ -48,6 +48,16 @@ import Testing
         #expect(Step.start(microphone: .granted, keyboardHeardLately: true) == .tryIt)
     }
 
+    /// After a restart it comes back on the step it was on, further on when that came true meanwhile, never back.
+    @Test func aRestartComesBackOnItsStep() {
+        #expect(Step.resume(nil, microphone: .notAsked, keyboardHeardLately: false) == .microphone)
+        #expect(Step.resume(.fullAccess, microphone: .notAsked, keyboardHeardLately: false) == .fullAccess)
+        #expect(Step.resume(.keyboard, microphone: .granted, keyboardHeardLately: true) == .tryIt)
+        #expect(Step.resume(.microphone, microphone: .granted, keyboardHeardLately: false) == .keyboard)
+        #expect(Step.resume(.tryIt, microphone: .denied, keyboardHeardLately: false) == .tryIt)
+        #expect(Step.resume(.finished, microphone: .notAsked, keyboardHeardLately: false) == .finished)
+    }
+
     @Test func eachStepHasItsPage() {
         #expect(Self.steps.map(\.page) == [1, 2, 3, 4, nil])
         #expect(Step.steps == 4)
