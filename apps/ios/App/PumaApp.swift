@@ -22,9 +22,10 @@ struct PumaApp: App {
     }
 
     /// `-PumaSoundFile <path>`: the simulator hears a recording instead of the room, whose microphone is the Mac's own.
+    /// An empty path: none, as for the walk's first start, which shows the microphone's step.
     private static var soundFile: URL? {
         #if DEBUG
-        UserDefaults.standard.string(forKey: "PumaSoundFile").map { URL(fileURLWithPath: $0) }
+        UserDefaults.standard.string(forKey: "PumaSoundFile").flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) }
         #else
         nil
         #endif

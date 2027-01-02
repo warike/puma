@@ -7,6 +7,18 @@ import Testing
     private let now = Date(timeIntervalSinceReferenceDate: 800_000_000)
     private let id = UUID()
 
+    /// The keyboard's file stays when Full Access is turned off: only a recent ask shows it has Full Access now.
+    @Test func onlyARecentAskShowsFullAccess() {
+        let now = Date(timeIntervalSinceReferenceDate: 100_000)
+        let ask = { (age: TimeInterval) in KeyboardAsk(id: UUID(), act: .finish, isShowing: false, beat: now.addingTimeInterval(-age)) }
+        #expect(!Link.isHeardLately(nil, at: now))
+        #expect(Link.isHeardLately(ask(0), at: now))
+        #expect(Link.isHeardLately(ask(Link.heardLately), at: now))
+        #expect(!Link.isHeardLately(ask(Link.heardLately + 1), at: now))
+        #expect(!Link.isHeardLately(ask(86_400), at: now))
+        #expect(!Link.isHeardLately(ask(-60), at: now))
+    }
+
     @Test func aLiveAnswerIsShownAsItIs() {
         let line = AppLine(answer: .listening(id: id, levels: [0.4], words: "Move the"), beat: now.addingTimeInterval(-1))
         #expect(line.shown(at: now) == .listening(id: id, levels: [0.4], words: "Move the"))

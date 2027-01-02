@@ -17,6 +17,8 @@ import PumaCore
     /// Until when the keyboard may start a dictation from any app, while the input is on; nil: Puma is not ready.
     public private(set) var readyUntil: Date?
     @ObservationIgnored public let keyboard: KeyboardBridge
+    /// The first start, until it is finished; nil where there is none, as in a test of the pages.
+    public let welcome: WelcomeModel?
     /// The note on the screen; nil: the notes.
     public private(set) var reading: UUID?
     /// The Puma keyboard has Full Access: without it, it cannot write to the shared folder, so its first ask shows it.
@@ -32,13 +34,16 @@ import PumaCore
 
     /// `keepOn`: keeps the microphone on until a time, so that the keyboard can start a dictation from the background;
     /// `input`: where the microphone's input stands now. The keyboard is told Puma is ready only while it is on.
+    /// `welcome`: where the first start keeps that it is finished; nil, no first start.
     public init(app: AppModel, line: any KeyboardLine, keepOn: @escaping @MainActor (Date) -> Void = { _ in },
-                input: @escaping @MainActor () -> PhoneInput = { .on }) {
+                input: @escaping @MainActor () -> PhoneInput = { .on }, welcome: UserDefaults? = nil) {
         Signposts.begin(.launchToPage)
         self.app = app
         self.keepOn = keepOn
         readInput = input
-        keyboard = KeyboardBridge(app: app, line: line) { input() == .on }
+        let keyboard = KeyboardBridge(app: app, line: line) { input() == .on }
+        self.keyboard = keyboard
+        self.welcome = welcome.map { WelcomeModel(store: $0, access: app.services.access) { keyboard.hasHeardTheKeyboardLately() } }
     }
 
     /// Where the microphone's input stands: the keyboard's "getting ready" follows from `opening`.
@@ -54,7 +59,10 @@ import PumaCore
 
     /// Puma came to the front, by itself or from any link: it looks at the keyboard again, and makes nothing ready, so
     /// the microphone stays off.
-    public func wake() { beat() }
+    public func wake() {
+        beat()
+        welcome?.look()
+    }
 
     /// The link the keyboard's mic opens, whole: no path, no query.
     public static let keyboardsLink = "puma://dictate"

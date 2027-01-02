@@ -12,6 +12,15 @@ public enum Link {
     public static let insertPatience: TimeInterval = 1
     /// How long the microphone stays on after the last dictation.
     public static let ready: TimeInterval = 300
+    /// A keyboard's ask this recent shows it has Full Access now; an older one may be from before it was turned off.
+    public static let heardLately: TimeInterval = 600
+
+    /// The keyboard's last ask is recent enough to show it has Full Access now, and not from the future.
+    public static func isHeardLately(_ ask: KeyboardAsk?, at now: Date) -> Bool {
+        guard let ask else { return false }
+        let age = now.timeIntervalSince(ask.beat)
+        return age >= -stale && age <= heardLately
+    }
 
     /// A beat counts when it is recent and not from the future.
     public static func isFresh(_ beat: Date, at now: Date) -> Bool { abs(now.timeIntervalSince(beat)) <= stale }

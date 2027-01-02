@@ -34,6 +34,16 @@ import SwiftUI
             self.phone = phone
             keyboard = nil
             content = AnyView(PhoneShell(phone: phone))
+        case .phoneWelcomeMicrophone, .phoneWelcomeKeyboard, .phoneWelcomeFullAccess, .phoneWelcomeTry:
+            // A store of this stage's own: a first start that finished in another test must not hide this one.
+            let suite = "tech.warike.puma.tests.\(UUID().uuidString)", defaults = UserDefaults(suiteName: suite) ?? .standard
+            defaults.removePersistentDomain(forName: suite)
+            let phone = PhoneApp(app: app, line: HandKeyboard(), welcome: defaults)
+            // Granted, it begins at the keyboard; each Skip is a step on.
+            for _ in 0..<[.phoneWelcomeFullAccess: 1, .phoneWelcomeTry: 2][place, default: 0] { phone.welcome?.skip() }
+            self.phone = phone
+            keyboard = nil
+            content = AnyView(PhoneShell(phone: phone))
         case .keyboardReady, .keyboardListening:
             let keyboard = KeyboardModel(link: link)
             link.say(.ready(until: Date().addingTimeInterval(200)))
@@ -57,7 +67,7 @@ import SwiftUI
 
     /// What a press here can change besides the app: the note that is read, the keyboard's asks and its keys.
     func look() -> [Change: String] {
-        [.page: "\(String(describing: phone?.reading)) \(String(describing: phone?.page)) \(String(describing: phone?.settingsOver))",
+        [.page: "\(String(describing: phone?.reading)) \(String(describing: phone?.page)) \(String(describing: phone?.settingsOver)) \(String(describing: phone?.welcome?.step))",
          .panel: "\(String(describing: phone?.dictationSearch)) \(phone?.readyUntil != nil)", .asked: "\(link.asks.map(\.act)) \(link.opened)", .typed: "\(typed)"]
     }
 }

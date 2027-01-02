@@ -14,6 +14,9 @@ import PumaCore
     public private(set) var readyUntil = Date.distantPast
     /// The keyboard has written to the shared folder at least once, which it can only do with Full Access.
     public var hasHeardTheKeyboard: Bool { line.lastAsk != nil }
+    /// The keyboard wrote lately, so it has Full Access now: its file stays when Full Access is turned off, so only a
+    /// recent ask counts. The first start decides by this.
+    public func hasHeardTheKeyboardLately(at now: Date = Date()) -> Bool { Link.isHeardLately(line.lastAsk, at: now) }
 
     /// The phone's input is on: iOS lets no app start it from the background, so only then can the keyboard start one.
     private let inputIsOn: @MainActor () -> Bool
