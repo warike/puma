@@ -70,3 +70,12 @@ xcrun xctrace export --input puma.trace --xpath '/trace-toc/run/data/table[@sche
 ```
 
 Compare runs of the same device only, the first interval after a fresh install apart from the rest: iOS loads the keyboard from disk the first time.
+
+## The phone's Notetaker: a long note and a long list
+
+`PhoneBenchTests` in `apps/ios/Tests` holds two budgets of the Notetaker. The walk skips them; they run by hand on a simulator, with `TEST_RUNNER_PUMA_BENCH=1` set for `xcodebuild test-without-building -only-testing:PumaWalkTests/PhoneBenchTests/<test>`. On a simulator they are only for comparing two builds of the same Mac.
+
+| Test | What it does | What to read, and the budget |
+| --- | --- | --- |
+| `testALongNote` | Starts a note that hears `PUMA_LONG`, a recording made with `say -o` from invented sentences (30 minutes), keeps the sheet up until `PUMA_LONG_END`, the recording's last word, shows, then stops and waits for the note | The app's footprint, read from outside it every 10 seconds (`footprint <pid>` on the Mac that runs the simulator): no more than 5 MB of growth after the first minute |
+| `testScrollingTheNotes` | With notes put in the app's folder before it starts (300 for the budget), swipes up and down fast, five times | The hitch time of `XCTOSSignpostMetric.scrollingAndDecelerationMetric`, in the result bundle: no more than 5 ms of hitches a second |
