@@ -88,7 +88,7 @@ import UIKit
 
     @Test func aNarrowBlackBarStaysInItsRoomAtThePillsHeight() {
         for width: CGFloat in [340, 220, 150] {
-            let bar = RecordingBar(name: "New note", time: "0:46", levels: [0.2, 0.6, 0.4], open: {}, stop: {})
+            let bar = RecordingBar(name: "New note", time: "0:46", levels: Array(repeating: 0.5, count: 12), open: {}, stop: {})
             #expect(fit(bar, width: width).width <= width)
             #expect(fit(bar, width: width).height == Metrics.Phone.pill)
         }
@@ -100,6 +100,14 @@ import UIKit
         #expect(folded >= Metrics.touch)
         #expect(folded < open)
         #expect(fit(NothingMore("All set for the day"), width: 360).height >= Metrics.touch)
+    }
+
+    @Test func aSoftNoticeThatAsksShowsItsAnswersAndNoCross() {
+        let telling = fit(SoftNotice("Only a few words were heard. Keep this note anyway?", title: "Started by mistake?"), width: 360).height
+        let asking = fit(SoftNotice("Only a few words were heard. Keep this note anyway?", title: "Started by mistake?") {
+            Button("Keep") {}.buttonStyle(.filled())
+        }, width: 360).height
+        #expect(asking >= telling + Metrics.control)
     }
 
     @Test func aLongSoftNoticeGrowsInsteadOfBeingCut() {
