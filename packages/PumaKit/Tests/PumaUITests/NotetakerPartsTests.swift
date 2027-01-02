@@ -35,7 +35,12 @@ import UIKit
         let largest = fit(row.environment(\.dynamicTypeSize, .accessibility5), width: 360).height
         #expect(usual >= Metrics.touch)
         #expect(usual >= Metrics.Phone.noteRow)
+        #if os(macOS)
+        // The Mac's text has one size.
+        #expect(largest == usual)
+        #else
         #expect(largest > usual)
+        #endif
     }
 
     @Test func aSmallButtonTakesAFingersRoomOnTouchAndKeepsItsSizeOnTheMac() {
