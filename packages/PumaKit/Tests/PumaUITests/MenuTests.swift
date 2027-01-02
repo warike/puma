@@ -55,9 +55,7 @@ import Testing
 
     /// The menu of the ••• in a view, filled as AppKit fills it right before it shows it. Nothing is shown.
     private static func opened(_ content: AnyView) async -> NSMenu? {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 200), styleMask: .borderless, backing: .buffered, defer: false)
-        window.alphaValue = 0
-        window.ignoresMouseEvents = true
+        let window = Unseen.window(size: CGSize(width: 600, height: 200))
         window.contentView = NSHostingView(rootView: content)
         window.orderFrontRegardless()
         defer { window.orderOut(nil) }

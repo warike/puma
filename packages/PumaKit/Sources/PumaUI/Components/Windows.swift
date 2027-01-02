@@ -16,11 +16,11 @@ public final class FloatingPanel: NSPanel {
         canHide = false  // hiding the app hides its windows; dictating goes on
         isReleasedWhenClosed = false
         ignoresMouseEvents = true
-        alphaValue = isUnseen ? 0 : 1
         let host = FirstClickHost(rootView: content)
         host.safeAreaRegions = []
         host.sizingOptions = []  // what is in it must not stretch the window, whose middle is where the pill stands
         contentView = host
+        if isUnseen { Unseen.hide(self) }
     }
 
     override public var canBecomeKey: Bool { false }
@@ -31,6 +31,38 @@ public final class FloatingPanel: NSPanel {
 /// Takes a click although its window is not the one in use.
 private final class FirstClickHost<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
+/// The one way to keep a window from the person at the Mac, for a test and the walk. What is in it is drawn and answers
+/// VoiceOver's questions, but it shows nowhere, takes no click, and stays out of Mission Control, the window cycle and
+/// the Window menu. A process that makes one is no app of the person's (`leaveTheDock`).
+@MainActor public enum Unseen {
+    /// A plain window for a test, of this size, off every screen. What it holds is its `contentView`.
+    public static func window(size: CGSize) -> NSWindow {
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        hide(window)
+        // Below and left of every screen. A borderless window is not pulled back onto one.
+        let screens = NSScreen.screens.reduce(NSRect.zero) { $0.union($1.frame) }
+        window.setFrameOrigin(NSPoint(x: screens.minX - size.width - Metrics.offScreen, y: screens.minY - size.height - Metrics.offScreen))
+        return window
+    }
+
+    /// A window that the app places itself. It stays where the app puts it, hidden there: the app measures its windows
+    /// against their screen, how tall a page may grow and where the island stands, and off every screen it has none.
+    static func hide(_ window: NSWindow) {
+        leaveTheDock()
+        window.alphaValue = 0
+        window.ignoresMouseEvents = true
+        window.collectionBehavior = [.transient, .ignoresCycle, .fullScreenNone]
+        window.isExcludedFromWindowsMenu = true
+    }
+
+    /// A process that runs the app unseen, a test or the walk, leaves the Dock and the app switcher, and never comes to the
+    /// front. One that is already out of them (a tool with no bundle starts so) stays as it is.
+    public static func leaveTheDock() {
+        if NSApplication.shared.activationPolicy() == .regular { NSApplication.shared.setActivationPolicy(.accessory) }
+    }
 }
 
 /// A window whose page has a bar of its own.
@@ -56,9 +88,8 @@ public final class PageWindow: NSWindow, NSWindowDelegate {
         toolbarStyle = .unified
         titlebarAppearsTransparent = true
         isReleasedWhenClosed = false
-        ignoresMouseEvents = isUnseen
-        alphaValue = isUnseen ? 0 : 1
         delegate = self
+        if isUnseen { Unseen.hide(self) }
     }
 
     /// Taller by so much, as far as the screen lets it. Its top stays where it is. Not while the person drags it smaller.

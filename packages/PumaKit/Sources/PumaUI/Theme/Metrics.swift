@@ -99,6 +99,8 @@ public enum Metrics {
     public static let meeting = CGSize(width: 500, height: 850)
     public static let meetingMinimum = CGSize(width: 460, height: 520)
     public static let screenMargin: CGFloat = 40
+    /// How far from every screen a window of a test stands, so not even its shadow reaches one.
+    static let offScreen: CGFloat = 1_000
     public static let assignSheet = CGSize(width: 452, height: 680)
     public static let answer: CGFloat = 260
     public static let fade: CGFloat = 22

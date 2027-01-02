@@ -238,8 +238,7 @@ import Testing
         var presses = 0
         let view = NSHostingView(rootView: FoldingButton("Search", symbol: "magnifyingglass") { presses += 1 }.frame(width: Metrics.control * 1.5))
         view.frame = CGRect(x: 0, y: 0, width: Metrics.control * 1.5, height: Metrics.control)
-        let window = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: true)
-        window.isReleasedWhenClosed = false
+        let window = Unseen.window(size: view.frame.size)
         window.contentView = view
         defer { window.close() }
         readTheScreen()

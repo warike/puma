@@ -366,6 +366,26 @@ test('the room\'s source of a PhoneSound the test handed a desk is let through; 
   assert.deepEqual(mic('@Suite struct EngineDeskTests {\n    @Test func itOpens() async throws {\n        try await EngineDesk(onChange: {}).open(Listener())\n    }\n}'), ['test-no-mic:3'], 'the real desk opened');
 });
 
+test('a test makes a window only through Unseen, and the app\'s own windows only unseen', () => {
+  const windows = (line) => tests.ownWindows([{ path: TEST, source: suite(line) }]).map(({ rule, line: at }) => `${rule}:${at}`);
+  for (const made of ['let window = NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: false)',
+    'let panel = NSPanel(contentRect: .zero, styleMask: [], backing: .buffered, defer: true)', 'let window = NSWindow.init(contentViewController: host)',
+    'let window: NSWindow = .init(contentRect: .zero, styleMask: [], backing: .buffered, defer: false)', 'let window = NSWindow()',
+    'let panel = FloatingPanel(size: room, isUnseen: false, content: Text(""))', 'let page = PageWindow(size: room, isUnseen: isUnseen, content: Text(""), onClose: {}, onKey: { _ in })',
+    'let shell = AppShell(app: bench.app)', 'let shell = AppShell(app: bench.app, isUnseen: false)', 'let island = IslandWindow(app: bench.app, isUnseen: false, room: nil)',
+    'print("\\(NSWindow())")', 'window = .init(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: false)',
+    'let window: NSWindow? = .init(contentRect: .zero, styleMask: [], backing: .buffered, defer: false)', 'final class Mine: NSWindow {}',
+    'final class Mine: NSObject, NSPanel {}', 'let window = AppKit.NSWindow()']) {
+    assert.deepEqual(windows(made), ['test-own-window:4'], made);
+  }
+  for (const unseen of ['let window = Unseen.window(size: CGSize(width: 390, height: 844))', 'let panel = FloatingPanel(size: room, isUnseen: true, content: Text(""))',
+    'let shell = AppShell(app: bench.app, isUnseen: true, laysMenusOpen: true)', 'let island = IslandWindow(app: bench.app, isUnseen: true, room: nil)',
+    'let windows: [NSWindow] = NSApp.windows', '// not NSWindow(contentRect: .zero)', 'print("NSPanel(")',
+    'let size = CGSize.init(width: 1, height: 1)', 'final class Stage: NSObject {}', 'func look(at window: NSWindow) {}']) {
+    assert.deepEqual(windows(unseen), [], unseen);
+  }
+});
+
 test('a test copies onto a board of its own, never one of a fixed name or the general one', () => {
   const boards = (line) => tests.sharedBoards([{ path: TEST, source: suite(line) }]).map(({ rule, line: at }) => `${rule}:${at}`);
   for (const shared of ['Clipboard.board = NSPasteboard(name: .init("puma-tests"))', 'let board = NSPasteboard(name: NSPasteboard.Name("puma-check"))',
