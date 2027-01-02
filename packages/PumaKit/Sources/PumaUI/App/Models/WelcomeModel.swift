@@ -15,14 +15,15 @@ import PumaCore
     /// Asks for the microphone, from the first step's button; a test awaits it.
     @ObservationIgnored private(set) var asking: Task<Void, Never>?
 
-    private static let finishedKey = "welcomeFinished", stepKey = "welcomeStep"
+    /// The one key: the step, `finished` once done.
+    private static let stepKey = "welcomeStep"
 
     /// `heardLately`: the Puma keyboard talked to Puma lately, so it is added and has Full Access.
     public init(store: UserDefaults, access: any MacAccess, heardLately: @escaping @MainActor () -> Bool) {
         self.store = store
         self.access = access
         self.heardLately = heardLately
-        let stored = store.bool(forKey: Self.finishedKey) ? .finished : store.string(forKey: Self.stepKey).flatMap(Onboarding.init)
+        let stored = store.string(forKey: Self.stepKey).flatMap(Onboarding.init)
         step = Onboarding.resume(stored, microphone: access.microphone, keyboardHeardLately: heardLately())
     }
 
@@ -65,6 +66,5 @@ import PumaCore
         guard let next = step.after(move) else { return }
         step = next
         store.set(next.rawValue, forKey: Self.stepKey)
-        if next == .finished { store.set(true, forKey: Self.finishedKey) }
     }
 }

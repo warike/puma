@@ -52,6 +52,20 @@ import Testing
         #expect(heard.step == .tryIt)
     }
 
+    /// The step alone is kept, finished too: no second key says the same thing.
+    @Test func theStepAloneIsKeptFinishedToo() async {
+        let bench = await Bench(microphone: .notAsked), kept = store()
+        let welcome = WelcomeModel(store: kept, access: bench.access) { false }
+        welcome.skip()
+        welcome.skip()
+        welcome.skip()
+        welcome.go()
+        #expect(welcome.step == .finished)
+        #expect(kept.string(forKey: "welcomeStep") == "finished")
+        #expect(kept.object(forKey: "welcomeFinished") == nil)
+        #expect(WelcomeModel(store: kept, access: bench.access) { false }.step == .finished)
+    }
+
     @Test func theMicrophonesStepAsksForItThenGoesOn() async {
         let bench = await Bench(microphone: .notAsked)
         let welcome = WelcomeModel(store: store(), access: bench.access) { false }
