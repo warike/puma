@@ -61,7 +61,13 @@ public struct NoteMenuItems: View {
     public var body: some View {
         MenuItem(.copyTranscript) { Clipboard.copy(transcript()) }.disabled(!hasTranscript)
         MenuItem(.copySummary) { Clipboard.copy(summary ?? "") }.disabled(summary == nil)
-        if let share { ShareLink(item: share) { Text("Share") }.disabled(!isFinished) }
+        if let share {
+            ShareLink(item: share) {
+                // lint:allow edge-icon the system draws the lines of a menu, and their signs
+                Label { Text("Share") } icon: { Image(systemName: "square.and.arrow.up") }
+            }
+            .disabled(!isFinished)
+        }
         Section { MenuItem(.moveToTrash, act: trash).disabled(!isFinished) }
     }
 }
