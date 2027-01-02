@@ -73,7 +73,10 @@ extension ButtonTests {
         "phoneDictation: Notetaker": .changes([.page]), "phoneDictationReady: Notetaker": .changes([.page]), "phoneSettings: Notetaker": .changes([.page]),
         "phoneDictation: Settings": .changes([.page]), "phoneDictationReady: Settings": .changes([.page]),
         "Back": .changes([.page]), "Make Puma ready": .changes([.panel]), "Puma is ready": .changes([.panel]),
-        "Ready in the background": .changes([.panel]), "Built-in microphone": .changes([.setting]),
+        // On the Mac, where the phone's pages run only in tests, a dropdown's list is drawn by a window's layer, and the
+        // phone's shell has none: the system's menu opens it on the phone, shown by the walk's pictures.
+        "Ready in the background": .nothing(because: "its list is the system's menu on the phone, drawn by no layer on the Mac"),
+        "Built-in microphone": .changes([.setting]), "phoneRecording: Dictation": .changes([.page]),
         "At once": .leaves(or: [.panel]) { $0.preferences.readyTime == .atOnce }, "5 minutes": .leaves(or: [.panel]) { $0.preferences.readyTime == .fiveMinutes },
         "15 minutes": .leaves(or: [.panel]) { $0.preferences.readyTime == .fifteenMinutes }, "1 hour": .leaves(or: [.panel]) { $0.preferences.readyTime == .hour },
         "Never": .leaves(or: [.panel]) { $0.preferences.readyTime == .never },
@@ -81,7 +84,9 @@ extension ButtonTests {
         "keyboardReady: Dictate": .changes([.asked]), "keyboardListening: Finish and paste": .changes([.asked]),
         "keyboardListening: Cancel": .changes([.asked]),
         "Space": .changes([.typed]), "Delete": .changes([.typed]), "Return": .changes([.typed]), "Next keyboard": .changes([.typed]),
-    ].merging(Stage.notes.map { ("phoneNotes: \($0.shortTitle), \($0.date.time)", .changes([.page])) }) { first, _ in first }
+    ].merging(["phoneNotes", "phoneDictation", "phoneDictationReady", "phoneSettings", "phoneRecording"].flatMap { place in
+        Stage.notes.map { ("\(place): \($0.shortTitle), \($0.date.time)", Expected.changes([.page])) }
+    }) { first, _ in first }
 }
 
 /// What a person sees change, or what a port of the app is asked to do.
