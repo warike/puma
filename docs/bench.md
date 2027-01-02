@@ -81,3 +81,16 @@ Compare runs of the same device only, the first interval after a fresh install a
 | --- | --- | --- |
 | `testALongNote` | Starts a note that hears `PUMA_LONG`, a recording made with `say -o` from invented sentences (30 minutes), keeps the sheet up until `PUMA_LONG_END`, the recording's last word, shows, then stops and waits for the note | The app's footprint, read from outside it every 10 seconds (`footprint <pid>` on the Mac that runs the simulator): no more than 5 MB of growth after the first minute |
 | `testScrollingTheNotes` | With notes put in the app's folder before it starts (300 for the budget), swipes up and down fast, five times | The hitch time of `XCTOSSignpostMetric.scrollingAndDecelerationMetric`, in the result bundle: no more than 5 ms of hitches a second |
+
+### A long transcript
+
+`LongTranscriptBench` in `PumaUITests` opens the Transcript's `Conversation` of an invented two-hour note, 18,000 words put into turns the way a recording is, in three shapes: with speakers (300 turns), with none (one turn), and said without a stop (one sentence). It lays the page out at an iPhone's size in a window nothing shows, and prints a `BENCH transcript` line a shape. Off unless `PUMA_TRANSCRIPT_BENCH` is set to the number of opens: `PUMA_TRANSCRIPT_BENCH=5 swift test --filter LongTranscriptBench` on the Mac, or `TEST_RUNNER_PUMA_TRANSCRIPT_BENCH=5` for `xcodebuild test -only-testing:PumaUITests/LongTranscriptBench` on an iPhone simulator.
+
+| Measure | How | Budget |
+| --- | --- | --- |
+| Open | From making the view to its first layout done, the median of the opens | 250 ms |
+| Lines laid out | The bubbles whose body ran, and their characters, counted in `Conversation` in a build for development | A few screens: 60 lines, 24,000 characters (`LongTranscriptTests`) |
+| Memory | The process's footprint after the first open, less before it | |
+| Hitches | Two seconds of scrolling up, 40 points a frame, each frame laid out at once: the time past each frame's 16.7 ms, a second | 5 ms a second |
+
+The hitches are the main thread's own, measured in the process; they are for comparing two builds of the same Mac, as `testScrollingTheNotes` is for the real scroll.

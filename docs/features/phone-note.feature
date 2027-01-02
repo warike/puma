@@ -10,6 +10,15 @@ Feature: A note and the search on the iPhone and the iPad
     And My thoughts is room to write, Transcript is who said what, and Summary is the Mac's: being written, written, or why it is not
     And without Apple Intelligence the summary says "Nothing on this phone can write a summary: it needs Apple Intelligence."
 
+  Scenario: A long transcript
+    Given a note of two hours, with speakers, with none, or said without a stop
+    When I open its Transcript
+    Then it opens at its end at once, and scrolls without a stutter, on the iPhone and on the Mac
+    And a sentence said without a stop stands in bubbles of at most 400 characters, cut between words
+    And the speaker's name stands over the first bubble of each turn, as before
+    And Copy transcript and Share write the words as they were said, not cut
+    And while it records, a new word changes only the bubble it lands in
+
   Scenario: What a note can do
     When I press the three dots on a note
     Then Copy transcript, Copy summary, Share and Move to Trash show, as on the Mac, each grey where it cannot be done

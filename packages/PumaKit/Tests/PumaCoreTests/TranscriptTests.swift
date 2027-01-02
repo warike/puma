@@ -42,6 +42,30 @@ func said(_ text: String, from start: Double = 0, by speaker: String? = nil) -> 
         #expect(joined[0].unsure == [0, 2])
     }
 
+    /// Said without a stop, a sentence stands in lines of at most `longestLine` characters, cut at spaces: joined by a
+    /// space they are the sentence, and the words that may still change stay at its end.
+    @Test func aSentenceWithNoEndIsCutAtSpaces() {
+        let heard = said(String(repeating: "we paint the acme fence blue and then ", count: 60) + "order the wood").enumerated().map { $1.marked(unsure: $0 >= 481) }
+        let turns = Transcript.turns(room: heard, call: []), lines = Transcript.lines(turns)
+        #expect(turns.map(\.sentences.count) == [1] && turns[0].sentences[0].count > 2_000)
+        #expect(lines.count > 5 && lines.allSatisfy { $0.text.count <= Transcript.longestLine && !$0.text.hasPrefix(" ") && !$0.text.hasSuffix(" ") })
+        #expect(lines.map(\.text).joined(separator: " ") == turns[0].sentences[0])
+        #expect(lines.map(\.id) == lines.indices.map { Transcript.Line.Place(turn: 0, line: $0) } && lines.map(\.startsTurn) == [true] + Array(repeating: false, count: lines.count - 1))
+        // The last two words, "the wood", may change.
+        #expect(lines.map(\.unsure) == Array(repeating: 0, count: lines.count - 1) + [9])
+    }
+
+    /// Words that may change over a cut are shared out to both lines; a short sentence is one line, as it was.
+    @Test func theWordsThatMayChangeSpanACut() {
+        let long = String(repeating: "abcd ", count: 100).dropLast(), turns = [Turn(who: "Them", sentences: ["Short one.", String(long)], unsure: [0, 12])]
+        let lines = Transcript.lines(turns)
+        #expect(lines.map(\.text.count) == [10, 399, 99])
+        #expect(lines.map(\.unsure) == [0, 0, 12])
+        let spanning = Transcript.lines([Turn(who: "Them", sentences: [String(long)], unsure: [104])])
+        #expect(spanning.map(\.unsure) == [4, 99])
+        #expect(Transcript.lines([Turn(who: "", sentences: [String(repeating: "x", count: 900)])]).map(\.text.count) == [900])
+    }
+
     @Test func aSearchCountsEverySentence() {
         let turns = [Turn(who: "You", sentences: ["The budget.", "Nothing."]), Turn(who: "Them", sentences: ["Budget again.", "And the budget."])]
         #expect(Transcript.hits(of: "budget", in: turns) == [0, 1, 1])

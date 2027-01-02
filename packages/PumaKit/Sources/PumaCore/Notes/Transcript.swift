@@ -90,6 +90,67 @@ public enum Transcript {
             .joined(separator: "\n\n")
     }
 
+    /// One bubble of a transcript: a sentence, or a piece of one too long for a bubble. A page lays out lines one by one, as
+    /// they come into view, so a long note with one speaker, or said without a stop, is not laid out whole.
+    public struct Line: Hashable, Sendable, Identifiable {
+        /// The turn it is in, and its place in that turn.
+        public struct Place: Hashable, Sendable {
+            public let turn: Int
+            public let line: Int
+
+            public init(turn: Int, line: Int) {
+                self.turn = turn
+                self.line = line
+            }
+        }
+
+        public let id: Place
+        public let who: String
+        public let text: String
+        /// How many characters at its end may still change.
+        public let unsure: Int
+        /// The first line of its turn carries the speaker's name.
+        public var startsTurn: Bool { id.line == 0 }
+    }
+
+    /// The most characters a line holds: a longer sentence, said without a stop or a long silence, is cut at a space.
+    public static let longestLine = 400
+
+    /// The turns as lines to show. Their words are the turns' own: the lines of a sentence, joined by a space, are it.
+    public static func lines(_ turns: [Turn]) -> [Line] {
+        var out: [Line] = []
+        for (turn, said) in turns.enumerated() {
+            var line = 0
+            for (sentence, text) in said.sentences.enumerated() {
+                for piece in pieces(text, unsure: said.unsure(at: sentence)) {
+                    out.append(Line(id: Line.Place(turn: turn, line: line), who: said.who, text: piece.text, unsure: piece.unsure))
+                    line += 1
+                }
+            }
+        }
+        return out
+    }
+
+    /// A sentence cut at the last space before `longestLine`, or the first after it, with the characters at the end of
+    /// the sentence that may change shared out to the pieces they are in.
+    static func pieces(_ sentence: String, unsure: Int) -> [(text: String, unsure: Int)] {
+        // A character is at least a byte, so a sentence of fewer bytes needs no counting.
+        guard sentence.utf8.count > longestLine else { return [(sentence, unsure)] }
+        var cut: [Substring] = [], rest = sentence[...]
+        while let most = rest.index(rest.startIndex, offsetBy: longestLine, limitedBy: rest.endIndex), most < rest.endIndex,
+              let space = rest[rest.index(after: rest.startIndex)...most].lastIndex(of: " ") ?? rest[most...].firstIndex(of: " ") {
+            cut.append(rest[..<space])
+            rest = rest[rest.index(after: space)...]
+        }
+        cut.append(rest)
+        var after = sentence.count
+        return cut.map { piece in
+            after -= piece.count
+            defer { after -= 1 }
+            return (String(piece), min(piece.count, max(0, unsure - after)))
+        }
+    }
+
     /// One conversation after another; the same speaker goes on in the same turn.
     public static func join(_ first: [Turn], _ second: [Turn]) -> [Turn] {
         guard let last = first.last, let next = second.first, last.who == next.who else { return first + second }
