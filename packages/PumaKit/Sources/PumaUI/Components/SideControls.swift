@@ -139,7 +139,7 @@ public struct RecordingBar: View {
     @ViewBuilder private var words: some View {
         if let since {
             TimelineView(.periodic(from: since, by: 1)) { now in
-                spoken(Duration.seconds(max(0, now.date.timeIntervalSince(since))).formatted(.time(pattern: .minuteSecond)))
+                spoken(max(0, now.date.timeIntervalSince(since)).clock)
             }
         } else {
             spoken(time)
