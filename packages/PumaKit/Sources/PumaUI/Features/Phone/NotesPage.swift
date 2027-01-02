@@ -9,9 +9,11 @@ struct NotesPage: View {
         SpreadColumn(alignment: .leading, spacing: Space.l) {
             PageScroll {
                 VStack(alignment: .leading, spacing: Space.l) {
-                    HStack(spacing: Space.s) {
+                    SpreadRow(spacing: Space.s) {
                         BrandMark()
                         Title("Puma", .app)
+                    } trailing: {
+                        IconButton("magnifyingglass", "Search notes") { phone.search.open() }
                     }
                     if case .question(let question) = phone.app.island.card {
                         let words = question.words

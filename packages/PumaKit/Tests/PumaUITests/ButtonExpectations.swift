@@ -65,11 +65,23 @@ extension ButtonTests {
         // The iPhone's and the iPad's app; at the end, each line of its notes, named by its time, opens its note there.
         "phoneNotes: Start Notetaker": .changes([.recording]), "phoneFreshNotes: Start Notetaker": .changes([.recording]),
         "phoneRecording: Stop": .changes([.recording]),
+        // Search opens the phone's search; where it is open already, it stays so. The note's menu sits in the bar the Mac's window has not.
+        "Search notes": .changes([.panel]), "phoneSearchEmpty: Search notes": .nothing(because: "the search is open already"),
+        "phoneSearchResults: Search notes": .nothing(because: "the search is open already"),
         // The Puma keyboard asks the app, which plays it here by hand; its keys type into the field without Puma.
         "keyboardReady: Dictate": .changes([.asked]), "keyboardListening: Finish and paste": .changes([.asked]),
         "keyboardListening: Cancel": .changes([.asked]),
         "Space": .changes([.typed]), "Delete": .changes([.typed]), "Return": .changes([.typed]), "Next keyboard": .changes([.typed]),
-    ].merging(Stage.notes.map { ("phoneNotes: \($0.shortTitle), \($0.date.time)", .changes([.page])) }) { first, _ in first }
+    ].merging(Stage.notes.map { ("\($0.shortTitle), \($0.date.time)", .changes([.page])) }) { first, _ in first }
+        .merging(found) { first, _ in first }
+
+    /// Each note the phone's search finds opens, named by its day and the words around what was searched for.
+    private static var found: [String: Expected] {
+        let search = MeetingSearch(Stage.searched)
+        return Dictionary(uniqueKeysWithValues: search.found(Stage.notes).map { note in
+            ("\(note.shortTitle), \(NoteRow.Stage.found(day: note.date.dayTitle, glimpse: search.glimpse(of: note)).words)", Expected.changes([.page]))
+        })
+    }
 }
 
 /// What a person sees change, or what a port of the app is asked to do.

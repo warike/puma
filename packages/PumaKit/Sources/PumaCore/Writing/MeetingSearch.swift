@@ -32,11 +32,45 @@ public struct MeetingSearch: Sendable {
     /// gets them as they came: the newest first.
     public func ranked(_ notes: [Note]) -> [Note] {
         guard !keys.isEmpty else { return notes }
+        return Self.order(scores(notes)).map { notes[$0] }
+    }
+
+    /// Only the notes that have a word of the question, the best match first: what the phone's search lists. A question
+    /// of no words finds nothing.
+    public func found(_ notes: [Note]) -> [Note] {
+        guard !keys.isEmpty else { return [] }
+        let scores = scores(notes)
+        return Self.order(scores).filter { scores[$0] > 0 }.map { notes[$0] }
+    }
+
+    /// A few words around the first word of the question in what was said, else in the summary: "…then pricing, if there
+    /// is time…". Nil when only the title or the guests have it.
+    public func glimpse(of note: Note) -> String? {
+        guard !keys.isEmpty else { return nil }
+        for text in note.shownTurns.lazy.flatMap(\.sentences) + [note.summary ?? ""] {
+            let words = text.split(whereSeparator: \.isWhitespace)
+            guard let at = words.firstIndex(where: has) else { continue }
+            let from = max(0, at - Self.glimpseBefore), to = min(words.count, at + Self.glimpseAfter + 1)
+            return (from > 0 ? "…" : "") + words[from..<to].joined(separator: " ") + (to < words.count ? "…" : "")
+        }
+        return nil
+    }
+
+    /// How many words a glimpse shows before the word found, and after it.
+    private static let glimpseBefore = 2, glimpseAfter = 4
+
+    /// The word is one of the question's.
+    private func has(_ word: Substring) -> Bool {
+        var isKey = false
+        Self.scan(String(word)) { isKey = isKey || keys.contains($0) }
+        return isKey
+    }
+
+    private func scores(_ notes: [Note]) -> [Double] {
         let counted = notes.map { note in
             count([note.title ?? "", (note.guests ?? []).joined(separator: ", "), note.summary ?? "", note.text])
         }
-        let scores = Self.bm25(counted, keys: keys.count)
-        return Self.order(scores).map { notes[$0] }
+        return Self.bm25(counted, keys: keys.count)
     }
 
     /// The `count` best. With `closeness`, how near each meeting is in meaning when it is in another language than the

@@ -26,6 +26,28 @@ private let runs = Int(ProcessInfo.processInfo.environment["PUMA_SEARCH_BENCH"] 
         }
     }
 
+    /// The phone's search of 300 of the same notes, against the Mac's for a question about them: the phone lists what it
+    /// finds with a glimpse of each; the Mac ranks them all and makes the material. Run where the phone runs, too.
+    @Test(.enabled(if: runs > 0)) func threeHundredNotes() {
+        let notes = Array(Self.library().prefix(300)), clock = ContinuousClock()
+        func median(_ work: () -> Int) -> (Double, Int) {
+            var times: [Double] = [], size = 0
+            for _ in 0..<runs {
+                let took = clock.measure { size = work() }
+                times.append(Double(took.components.attoseconds) / 1e15 + Double(took.components.seconds) * 1e3)
+            }
+            return (times.sorted()[times.count / 2], size)
+        }
+        print("BENCH notes \(notes.count) words \(notes.reduce(0) { $0 + $1.wordCount }) runs \(runs)")
+        for words in ["review", "Ilse", "Tobiah kiln deposit"] {
+            let search = MeetingSearch(words)
+            let (phone, found) = median { search.found(notes).map { search.glimpse(of: $0) ?? "" }.count }
+            let (ranked, _) = median { search.ranked(notes).count }
+            let (mac, _) = median { Material.allMeetings(notes, question: words).text.count }
+            print(String(format: "BENCH ms phone search %.1f (%d found)  Mac ranking %.1f  Mac question %.1f  %@", phone, found, ranked, mac, words))
+        }
+    }
+
     /// 990 half hours of about 4,500 words and ten two hours of about 18,000, newest first. Made of invented words, the same
     /// every time.
     static func library() -> [Note] {

@@ -42,10 +42,27 @@ enum Bars {
 }
 
 extension View {
-    /// A page that shows its own header: no bar over it, and its navigation title names the way back to it.
-    @ViewBuilder public func barHidden() -> some View {
+    /// A page that shows its own header: no bar over it, and its navigation title names the way back to it. `isHidden`
+    /// false keeps the bar, where the system's own search field stands in it, as on the iPad.
+    @ViewBuilder public func barHidden(_ isHidden: Bool = true) -> some View {
         #if os(iOS)
-        toolbar(.hidden, for: .navigationBar)
+        toolbar(Bars.visibility(isHidden: isHidden), for: .navigationBar)
+        #else
+        self
+        #endif
+    }
+
+    /// The bar of a sheet on the iPhone and the iPad: its title small in the middle, and the system's round cross that
+    /// closes it at the end. The Mac's sheets draw their own header.
+    @ViewBuilder public func sheetBar(_ title: String, close: @escaping () -> Void) -> some View {
+        #if os(iOS)
+        navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    // lint:allow edge-icon the system draws the bar's round buttons, and the glyphs on them
+                    Button("Close", systemImage: "xmark", role: .close, action: close)
+                }
+            }
         #else
         self
         #endif

@@ -20,14 +20,24 @@ import SwiftUI
         let content: AnyView, link = HandApp()
         self.link = link
         switch place {
-        case .phoneNotes, .phoneFreshNotes, .phoneRecording:
+        case .phoneNotes, .phoneFreshNotes, .phoneRecording, .phoneNoteThoughts, .phoneNoteTranscript, .phoneNoteSummary, .phoneSearchEmpty, .phoneSearchResults:
             let line = HandKeyboard(), phone = PhoneApp(app: app, line: line)
             // The keyboard has written once, so it has Full Access; a fresh phone has not heard it yet.
             if place != .phoneFreshNotes {
                 line.write(KeyboardAsk(id: UUID(), act: .finish, isShowing: true, beat: Date()))
                 phone.wake()
             }
-            if place == .phoneRecording { phone.startNotetaker() }
+            switch place {
+            case .phoneRecording: phone.startNotetaker()
+            case .phoneNoteThoughts, .phoneNoteTranscript, .phoneNoteSummary:
+                if let note = app.notes.saved.first(where: { $0.title == "Weekly design call" }) { phone.read(note) }
+                app.meeting.tab = [.phoneNoteThoughts: .thoughts, .phoneNoteTranscript: .transcript][place] ?? .summary
+            case .phoneSearchEmpty: phone.search.open()
+            case .phoneSearchResults:
+                phone.search.open()
+                phone.search.type(Stage.searched)
+            default: break
+            }
             self.phone = phone
             keyboard = nil
             content = AnyView(PhoneShell(phone: phone))
@@ -52,9 +62,13 @@ import SwiftUI
         window.orderFront(nil)
     }
 
-    /// What a press here can change besides the app: the note that is read, the keyboard's asks and its keys.
+    /// What a press here can change besides the app: the note that is read, the search, the keyboard's asks and its keys.
     func look() -> [Change: String] {
-        [.page: "\(String(describing: phone?.reading))", .asked: "\(link.asks.map(\.act)) \(link.opened)", .typed: "\(typed)"]
+        [.page: "\(String(describing: phone?.reading))", .panel: "\(String(describing: phone?.search.stage))",
+         .asked: "\(link.asks.map(\.act)) \(link.opened)", .typed: "\(typed)"]
     }
+
+    /// What the place started has come: the notes a search finds.
+    func settle() async { await phone?.search.finding?.value }
 }
 #endif
