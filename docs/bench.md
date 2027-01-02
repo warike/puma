@@ -75,7 +75,7 @@ Compare runs of the same device only, the first interval after a fresh install a
 
 ## The phone's Notetaker: a long note and a long list
 
-`PhoneBenchTests` in `apps/ios/Tests` holds two budgets of the Notetaker. The walk skips them; they run by hand on a simulator, with `TEST_RUNNER_PUMA_BENCH=1` set for `xcodebuild test-without-building -only-testing:PumaWalkTests/PhoneBenchTests/<test>`. On a simulator they are only for comparing two builds of the same Mac.
+`PhoneBenchTests` in `apps/ios/Tests` holds two budgets of the Notetaker. They start Puma as the walk does, through `PhoneWalk.puma`, with its first start finished. The walk skips them; they run by hand on a simulator, with `TEST_RUNNER_PUMA_BENCH=1` set for `xcodebuild test-without-building -only-testing:PumaWalkTests/PhoneBenchTests/<test>`. On a simulator they are only for comparing two builds of the same Mac.
 
 | Test | What it does | What to read, and the budget |
 | --- | --- | --- |

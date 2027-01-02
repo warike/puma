@@ -5,6 +5,7 @@ export const RULES = {
   'test-fixed-wait': 'A test drives time, or waits for something to happen with `settle`; it never sleeps a fixed time',
   'test-no-mic': 'A test never opens the real microphone nor asks for it: macOS would ask the person at the Mac. Feed it sound or a list',
   'test-shared-board': 'A test or the walk copies onto a pasteboard of its own, `NSPasteboard.withUniqueName()`: a fixed name, or the general board, is shared with every other run on the Mac and with the person at it',
+  'walk-launch': 'The phone walk and its bench start Puma in one place, `PhoneWalk.puma(hearing:)`, so every case launches it with the same arguments, the first start finished among them',
 };
 
 const TESTS = 'packages/PumaKit/Tests';
@@ -267,6 +268,22 @@ export function sharedBoards(files) {
   for (const { path, source } of files) {
     source.split('\n').forEach((text, index) => {
       if (!text.trim().startsWith('//') && (GENERAL.test(text) || (text.includes('NSPasteboard') && FIXED_NAME.test(text)))) findings.push({ path, line: index + 1, rule: 'test-shared-board', message: RULES['test-shared-board'] });
+    });
+  }
+  return findings;
+}
+
+/** The one file of the phone's walk that names Puma's launch arguments. */
+export const WALK_LAUNCH = 'apps/ios/Tests/PhoneWalk.swift';
+const LAUNCH = /\.launchArguments\b|XCUIApplication\s*\(\s*bundleIdentifier:\s*PhoneWalk\.app\b/;
+
+/** Puma started by a case of the walk or the bench on its own, with arguments of its own, past `PhoneWalk.puma`. */
+export function walkLaunches(files) {
+  const findings = [];
+  for (const { path, source } of files) {
+    if (path === WALK_LAUNCH) continue;
+    source.split('\n').forEach((text, index) => {
+      if (!text.trim().startsWith('//') && LAUNCH.test(text)) findings.push({ path, line: index + 1, rule: 'walk-launch', message: RULES['walk-launch'] });
     });
   }
   return findings;

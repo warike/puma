@@ -10,8 +10,7 @@ import XCTest
     func testALongNote() throws {
         try XCTSkipUnless(isBench, "a bench, run by hand")
         let env = ProcessInfo.processInfo.environment, end = env["PUMA_LONG_END"] ?? "goodbye"
-        let app = XCUIApplication(bundleIdentifier: PhoneWalk.app)
-        app.launchArguments = ["-PumaSoundFile", env["PUMA_LONG"] ?? ""]
+        let app = PhoneWalk.puma(hearing: env["PUMA_LONG"] ?? "")
         app.launch()
         XCTAssertTrue(app.buttons["Start Notetaker"].waitForExistence(timeout: 30))
         app.buttons["Start Notetaker"].tap()
@@ -25,8 +24,7 @@ import XCTest
     /// Notes put in the app's folder before it starts, scrolled through fast, up and down: the hitch time of each pass.
     func testScrollingTheNotes() throws {
         try XCTSkipUnless(isBench, "a bench, run by hand")
-        let app = XCUIApplication(bundleIdentifier: PhoneWalk.app)
-        app.launchArguments = ["-PumaSoundFile", PhoneWalk.clip]
+        let app = PhoneWalk.puma(hearing: PhoneWalk.clip)
         app.launch()
         XCTAssertTrue(app.buttons["Start Notetaker"].waitForExistence(timeout: 30))
         let options = XCTMeasureOptions()

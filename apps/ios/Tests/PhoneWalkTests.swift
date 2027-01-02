@@ -3,14 +3,10 @@ import XCTest
 /// The phone walk: every screen and button, in the app and in the Puma keyboard over a host field, with sound from a file.
 /// Pictures go to the test's attachments; `tools/native/phone-walk.sh` copies them out.
 @MainActor final class PhoneWalkTests: XCTestCase {
-    /// `firstStart`: the first start shows; else it counts as finished, whatever the fresh case left behind, so a case
-    /// never depends on another.
+    /// Puma as `PhoneWalk.puma` starts it, and the host app with its field.
     func apps(hearing clip: String = PhoneWalk.clip, lostAfter: Int? = nil, firstStart: Bool = false) -> (app: XCUIApplication, host: XCUIApplication) {
         continueAfterFailure = false
-        let app = XCUIApplication(bundleIdentifier: PhoneWalk.app)
-        app.launchArguments = ["-PumaSoundFile", clip] + (lostAfter.map { ["-PumaSoundLostAfter", "\($0)"] } ?? [])
-            + (firstStart ? [] : ["-welcomeStep", "finished"])
-        return (app, XCUIApplication(bundleIdentifier: PhoneWalk.host))
+        return (PhoneWalk.puma(hearing: clip, lostAfter: lostAfter, firstStart: firstStart), XCUIApplication(bundleIdentifier: PhoneWalk.host))
     }
 
     func picture(_ name: String, of target: XCUIApplication) {

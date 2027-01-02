@@ -1,4 +1,4 @@
-import Foundation
+import XCTest
 
 /// What the walk needs to know: the apps, and the recording it speaks with. `tools/native/phone-walk.sh` makes the
 /// recording with `say -o` and hands its path and words over as PUMA_CLIP and PUMA_WORDS.
@@ -14,4 +14,14 @@ enum PhoneWalk {
     static var words: String { ProcessInfo.processInfo.environment["PUMA_WORDS"] ?? "lunch" }
     /// The notes' line until the keyboard has talked to Puma.
     static let fullAccess = "Full Access lets the keyboard talk to Puma. Nothing leaves this phone."
+
+    /// Puma, not yet launched, the one way the walk and the bench start it: hearing `clip`, losing its sound after
+    /// `lostAfter` seconds when given. `firstStart`: the first start shows; else it counts as finished, as `WelcomeModel`
+    /// keeps it under `welcomeStep`, whatever the case before left behind, so a case never depends on another.
+    @MainActor static func puma(hearing clip: String, lostAfter: Int? = nil, firstStart: Bool = false) -> XCUIApplication {
+        let app = XCUIApplication(bundleIdentifier: Self.app)
+        app.launchArguments = ["-PumaSoundFile", clip] + (lostAfter.map { ["-PumaSoundLostAfter", "\($0)"] } ?? [])
+            + (firstStart ? [] : ["-welcomeStep", "finished"])
+        return app
+    }
 }
