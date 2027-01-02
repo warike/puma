@@ -65,6 +65,15 @@ extension ButtonTests {
         // The iPhone's and the iPad's app; at the end, each line of its notes, named by its time, opens its note there.
         "phoneNotes: Start Notetaker": .changes([.recording]), "phoneFreshNotes: Start Notetaker": .changes([.recording]),
         "phoneRecording: Stop": .changes([.recording]),
+        // The phone's tabs, the Dictation page and its Settings.
+        "phoneNotes: Dictation": .changes([.page]), "phoneFreshNotes: Dictation": .changes([.page]),
+        "phoneDictation: Notetaker": .changes([.page]), "phoneDictationReady: Notetaker": .changes([.page]), "phoneSettings: Notetaker": .changes([.page]),
+        "phoneDictation: Settings": .changes([.page]), "phoneDictationReady: Settings": .changes([.page]),
+        "Make Puma ready": .changes([.panel]), "Puma is ready": .changes([.panel]),
+        "Ready in the background": .changes([.panel]), "Built-in microphone": .changes([.setting]),
+        "At once": .leaves(or: [.panel]) { $0.preferences.readyTime == .atOnce }, "5 minutes": .leaves(or: [.panel]) { $0.preferences.readyTime == .fiveMinutes },
+        "15 minutes": .leaves(or: [.panel]) { $0.preferences.readyTime == .fifteenMinutes }, "1 hour": .leaves(or: [.panel]) { $0.preferences.readyTime == .hour },
+        "Never": .leaves(or: [.panel]) { $0.preferences.readyTime == .never },
         // The Puma keyboard asks the app, which plays it here by hand; its keys type into the field without Puma.
         "keyboardReady: Dictate": .changes([.asked]), "keyboardListening: Finish and paste": .changes([.asked]),
         "keyboardListening: Cancel": .changes([.asked]),

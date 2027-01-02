@@ -169,7 +169,7 @@ import Testing
         let bench = await Bench()
         var isOn = false
         let line = HandKeyboard(), bridge = KeyboardBridge(app: bench.app, line: line) { isOn }
-        bridge.wake()
+        bridge.makeReady()
         bridge.beat()
         #expect(!line.answers.contains { if case .ready = $0 { true } else { false } })
         isOn = true

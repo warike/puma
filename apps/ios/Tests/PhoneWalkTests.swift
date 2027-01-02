@@ -17,6 +17,20 @@ import XCTest
         add(shot)
     }
 
+    /// Opens a tab by its name: at the foot of the iPhone, at the top of the iPad.
+    private func tab(_ name: String, in app: XCUIApplication) {
+        let tab = app.buttons.matching(identifier: name).firstMatch
+        XCTAssertTrue(tab.waitForExistence(timeout: 10), "no tab \(name)")
+        tab.tap()
+    }
+
+    /// Opening Puma makes nothing ready: the Dictation page's round button does, and the bar says so.
+    private func makeReady(_ app: XCUIApplication) {
+        tab("Dictation", in: app)
+        app.buttons["Make Puma ready"].tap()
+        XCTAssertTrue(app.buttons["Puma is ready"].waitForExistence(timeout: 10))
+    }
+
     /// Waits until the recording's words show live in `target`: the event itself, not a fixed time.
     private func hears(_ words: String, in target: XCUIApplication) {
         let said = target.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", words)).firstMatch
@@ -47,6 +61,31 @@ import XCTest
         picture("R5-3-note", of: app)
     }
 
+    /// The dictations by day; the round button makes Puma ready, said by the bar in its place; Settings over it, with
+    /// the system's menu of how long Puma stays ready.
+    func testTheDictationPageAndItsSettings() {
+        let (app, _) = apps()
+        app.launch()
+        tab("Dictation", in: app)
+        XCTAssertTrue(app.buttons["Make Puma ready"].waitForExistence(timeout: 10))
+        picture("R20-1-dictation", of: app)
+        app.buttons["Make Puma ready"].tap()
+        XCTAssertTrue(app.buttons["Puma is ready"].waitForExistence(timeout: 10))
+        picture("R20-2-dictation-ready", of: app)
+        app.buttons["Puma is ready"].tap()
+        XCTAssertTrue(app.buttons["Make Puma ready"].waitForExistence(timeout: 10))
+        app.buttons["Settings"].tap()
+        let menu = app.buttons["Ready in the background"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 10))
+        picture("R20-3-settings", of: app)
+        menu.tap()
+        let choice = app.buttons["15 minutes"]
+        XCTAssertTrue(choice.waitForExistence(timeout: 5))
+        picture("R20-4-settings-menu", of: app)
+        choice.tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "value ==[c] '15 minutes'")).firstMatch.waitForExistence(timeout: 5))
+    }
+
     /// The host app's field with the Puma keyboard up.
     private func pumaKeyboard(in host: XCUIApplication) -> (field: XCUIElement, keyboard: XCUIElement) {
         let field = host.textFields.firstMatch
@@ -72,6 +111,7 @@ import XCTest
     func testNothingHeardLeavesTheMicReady() {
         let (app, host) = apps(hearing: PhoneWalk.silence)
         app.launch()
+        makeReady(app)
         host.launch()
         let (field, keyboard) = pumaKeyboard(in: host)
         keyboard.buttons["Dictate"].tap()
@@ -89,6 +129,7 @@ import XCTest
     func testALostMicrophoneStillPutsTheWordsIn() {
         let (app, host) = apps(lostAfter: 3)
         app.launch()
+        makeReady(app)
         host.launch()
         let (field, keyboard) = pumaKeyboard(in: host)
         keyboard.buttons["Dictate"].tap()
@@ -101,6 +142,7 @@ import XCTest
     func testTheKeyboardLeavingEndsItsDictation() {
         let (app, host) = apps()
         app.launch()
+        makeReady(app)
         host.launch()
         var (field, keyboard) = pumaKeyboard(in: host)
         keyboard.buttons["Dictate"].tap()
@@ -135,6 +177,7 @@ import XCTest
     func testTheKeyboardPutsTheWordsInTheField() {
         let (app, host) = apps()
         app.launch()
+        makeReady(app)
         host.launch()
         let (field, keyboard) = pumaKeyboard(in: host)
         let mic = keyboard.buttons["Dictate"]
@@ -157,6 +200,7 @@ import XCTest
         for key in ["Space", "Delete", "Return"] { XCTAssertTrue(host.buttons[key].exists, key) }
         // The keyboard has talked to Puma, so it has Full Access: the notes no longer explain it.
         app.activate()
+        tab("Notetaker", in: app)
         XCTAssertTrue(app.staticTexts["Hears the room, not the other side of a phone call."].waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts[PhoneWalk.fullAccess].exists)
     }

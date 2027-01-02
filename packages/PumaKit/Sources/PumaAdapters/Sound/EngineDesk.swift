@@ -4,8 +4,11 @@ import PumaCore
 
 /// Where the engine lives, so that nothing on the main actor waits for the sound system.
 protocol SoundDesk: Sendable {
-    /// Starts the input and hands what it hears to `listener`; already on, it does nothing.
-    func open(_ listener: Listener) async throws
+    /// Starts the input in `session` and hands what it hears to `listener`; already on, it does nothing.
+    func open(_ listener: Listener, in session: InputSession) async throws
+    /// Asks the running session for other options, as a recording that takes a headset's microphone does. The engine
+    /// stops itself when the route changes, and `PhoneSound` opens it again.
+    func change(to session: InputSession) async
     /// Plays silence at no volume, which keeps the app awake while a file stands in for the microphone.
     func silence() async throws
     /// Stops the engine, if it runs.
@@ -33,14 +36,13 @@ actor EngineDesk: SoundDesk {
 
     isolated deinit { NotificationCenter.default.removeObserver(observer) }
 
-    func open(_ listener: Listener) throws {
+    func open(_ listener: Listener, in session: InputSession) throws {
         #if targetEnvironment(simulator)
         throw PhoneSoundError(errorDescription: "The simulator never opens the microphone: it is the Mac's own")
         #else
         guard !engine.isRunning else { return }
-        let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.playAndRecord, mode: .measurement, options: [.mixWithOthers, .defaultToSpeaker, .allowBluetoothHFP])
-        try session.setActive(true)
+        try Self.apply(session)
+        try AVAudioSession.sharedInstance().setActive(true)
         sessionIsOn = true
         let input = engine.inputNode, format = input.outputFormat(forBus: 0)
         guard let resample = Resampler(from: format) else { throw PhoneSoundError(errorDescription: "No microphone found") }
@@ -52,9 +54,14 @@ actor EngineDesk: SoundDesk {
         #endif
     }
 
+    func change(to session: InputSession) {
+        guard sessionIsOn, isListening else { return }
+        try? Self.apply(session)
+    }
+
     func silence() throws {
         guard !engine.isRunning else { return }
-        try AVAudioSession.sharedInstance().setCategory(.playback, options: [.mixWithOthers])
+        try Self.apply(InputSession(for: .file))
         try AVAudioSession.sharedInstance().setActive(true)
         sessionIsOn = true
         let player = AVAudioPlayerNode(), format = AVAudioFormat(standardFormatWithSampleRate: Double(Sound.rate), channels: 1)
@@ -77,6 +84,23 @@ actor EngineDesk: SoundDesk {
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
+    /// Sets the shared session's category and options, and asks for the phone's own microphone when the session keeps
+    /// to it.
+    private static func apply(_ session: InputSession) throws {
+        let shared = AVAudioSession.sharedInstance()
+        switch session.category {
+        case .playsOnly: try shared.setCategory(.playback, options: session.systemOptions)
+        case .recordsAndPlays:
+            #if targetEnvironment(simulator)
+            throw PhoneSoundError(errorDescription: "The simulator never opens the microphone: it is the Mac's own")
+            #else
+            try shared.setCategory(.playAndRecord, mode: .measurement, options: session.systemOptions)
+            let builtIn = session.prefersBuiltInMicrophone ? shared.availableInputs?.first { $0.portType == .builtInMic } : nil
+            try shared.setPreferredInput(builtIn)
+            #endif
+        }
+    }
+
     /// For the test that proves the desk is off the main thread.
     func isOffTheMainThread() -> Bool { pthread_main_np() == 0 }
 
@@ -86,6 +110,20 @@ actor EngineDesk: SoundDesk {
             guard listener.isOn else { return }
             let sound = resample(buffer)
             if !sound.isEmpty { listener.hear(sound, Date(heard: when.isHostTimeValid ? when.hostTime : nil, frames: buffer.frameLength, rate: buffer.format.sampleRate)) }
+        }
+    }
+}
+
+extension InputSession {
+    /// The system's own options for this session's.
+    var systemOptions: AVAudioSession.CategoryOptions {
+        options.reduce(into: []) { options, option in
+            switch option {
+            case .mixesWithOthers: options.insert(.mixWithOthers)
+            case .speakerByDefault: options.insert(.defaultToSpeaker)
+            case .headsetMicrophone: options.insert(.allowBluetoothHFP)
+            case .headsetSound: options.insert(.allowBluetoothA2DP)
+            }
         }
     }
 }

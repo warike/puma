@@ -4,7 +4,18 @@ import PumaCore
 
 /// The Mac's app, on the iPhone and the iPad: the same models, with the keyboard's line and the phone's own writer.
 @MainActor @Observable public final class PhoneApp {
+    /// The pages of the tabs.
+    public enum Page: Hashable, Sendable { case notetaker, dictation }
+
     public let app: AppModel
+    /// The tab on show.
+    public var page = Page.notetaker
+    /// The tab whose Settings are open over its page; nil: none.
+    public private(set) var settingsOver: Page?
+    /// What is searched for among the dictations; nil: no search field.
+    public private(set) var dictationSearch: String?
+    /// Until when the keyboard may start a dictation from any app, while the input is on; nil: Puma is not ready.
+    public private(set) var readyUntil: Date?
     @ObservationIgnored public let keyboard: KeyboardBridge
     /// The note on the screen; nil: the notes.
     public private(set) var reading: UUID?
@@ -13,6 +24,8 @@ import PumaCore
     @ObservationIgnored private let keepOn: @MainActor (Date) -> Void
     @ObservationIgnored private let readInput: @MainActor () -> PhoneInput
     @ObservationIgnored private var beating: Task<Void, Never>?
+    /// Asks for the microphone, once the person made Puma ready; a test awaits it.
+    @ObservationIgnored private(set) var asking: Task<Void, Never>?
     /// Tells the keyboard that the input moved; a test awaits it.
     @ObservationIgnored private(set) var telling: Task<Void, Never>?
     @ObservationIgnored private var keptOn = Date.distantPast
@@ -35,15 +48,13 @@ import PumaCore
     public func start() {
         guard beating == nil else { return }
         if !app.preferences.hasChosenWriter, app.services.writing.isReady(.mac) { app.preferences.choose(.mac) }
-        wake()
+        beat()
         beating = every(Link.beat) { [weak self] in self?.beat() }
     }
 
-    /// Puma came to the front, by itself or from the keyboard.
-    public func wake() {
-        keyboard.wake()
-        beat()
-    }
+    /// Puma came to the front, by itself or from any link: it looks at the keyboard again, and makes nothing ready, so
+    /// the microphone stays off.
+    public func wake() { beat() }
 
     /// The link the keyboard's mic opens, whole: no path, no query.
     public static let keyboardsLink = "puma://dictate"
@@ -54,14 +65,51 @@ import PumaCore
         await openedByKeyboard()
     }
 
-    /// Opened by the keyboard's mic, pressed on purpose: the one time, besides a recording, that Puma asks for the
-    /// microphone. Once allowed, it goes on, so the keyboard can start dictations from the background.
+    /// Opened by the keyboard's mic, pressed on purpose: Puma is made ready, as by the Dictation page's round button.
     public func openedByKeyboard() async {
-        wake()
-        let access = app.services.access
-        guard access.microphone == .notAsked, await access.askForMicrophone() else { return }
-        keptOn = .distantPast
+        makeReady()
+        await asking?.value
+    }
+
+    /// The Dictation page's round button, or the keyboard's own link: besides a recording, the only ways Puma asks for
+    /// the microphone, and the only ways it is made ready. Once allowed, the input goes on for the time chosen in
+    /// Settings, so the keyboard can start dictations from the background.
+    public func makeReady() {
+        keyboard.makeReady()
         beat()
+        let access = app.services.access
+        guard access.microphone == .notAsked, asking == nil else { return }
+        asking = Task { [weak self] in
+            let isAllowed = await access.askForMicrophone()
+            guard let self else { return }
+            asking = nil
+            guard isAllowed else { return }
+            keptOn = .distantPast
+            beat()
+        }
+    }
+
+    /// The ready bar, pressed: Puma is no longer ready, and the microphone goes off.
+    public func endReady() {
+        keyboard.endReady()
+        beat()
+    }
+
+    /// The dictations, a day at a time, the newest first: those with the words searched for, while a search is open.
+    public var dictationDays: [NoteDay] {
+        let words = dictationSearch?.trimmingCharacters(in: .whitespaces) ?? ""
+        return NoteDay.group(app.notes.saved.filter { $0.kind == .dictation && (words.isEmpty || $0.text.localizedStandardContains(words)) })
+    }
+
+    /// Opens or closes the search among the dictations; closed, it forgets what was searched for.
+    public func searchDictations(_ isOpen: Bool) { dictationSearch = isOpen ? dictationSearch ?? "" : nil }
+
+    /// What is typed in the search among the dictations.
+    public func typeSearch(_ words: String) { dictationSearch = words }
+
+    /// Opens or closes Settings over the page of a tab.
+    public func showSettings(_ isShown: Bool, over page: Page) {
+        if isShown { settingsOver = page } else if settingsOver == page { settingsOver = nil }
     }
 
     public func startNotetaker() {
@@ -90,7 +138,10 @@ import PumaCore
     /// same ask again and start it twice.
     public func inputMoved() {
         telling?.cancel()
-        telling = Task { [weak self] in self?.keyboard.beat() }
+        telling = Task { [weak self] in
+            self?.keyboard.beat()
+            self?.lookReady()
+        }
     }
 
     /// The input first: it opens off the main thread, and says when it is on through `inputMoved()`.
@@ -100,11 +151,19 @@ import PumaCore
             keepOn(keptOn)
         }
         keyboard.beat()
+        lookReady()
         if !keyboardHasFullAccess, keyboard.hasHeardTheKeyboard { keyboardHasFullAccess = true }
+    }
+
+    /// Ready while the ready time runs and the input is on, as the keyboard is told.
+    private func lookReady(at now: Date = Date()) {
+        let until = keyboard.readyUntil > now && input == .on ? keyboard.readyUntil : nil
+        if until != readyUntil { readyUntil = until }
     }
 
     isolated deinit {
         beating?.cancel()
         telling?.cancel()
+        asking?.cancel()
     }
 }

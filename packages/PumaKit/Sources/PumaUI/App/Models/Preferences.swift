@@ -31,7 +31,7 @@ import PumaCore
         func after(choosing writer: Writer?) -> Self { writer.map(Self.writer) ?? .nobody }
     }
 
-    private enum Key: String { case languages, liveText, hearsMac, noticesCalls, microphone, theme, brain, connected, me, people, lastLanguage, place, side, height, shortcuts }
+    private enum Key: String { case languages, liveText, hearsMac, noticesCalls, microphone, theme, brain, connected, me, people, lastLanguage, place, side, height, shortcuts, readyTime, builtInMicrophone }
 
     @ObservationIgnored private let store: UserDefaults
 
@@ -58,6 +58,10 @@ import PumaCore
     public var lastLanguage: String { didSet { keep(lastLanguage, .lastLanguage) } }
     /// The keys the person chose; the defaults for the rest. Kept only for the actions they changed.
     public var shortcuts: ShortcutMap { didSet { keep(shortcuts.stored.isEmpty ? nil : shortcuts.stored, .shortcuts) } }
+    /// On the iPhone and the iPad: how long Puma stays ready in the background for the Puma keyboard.
+    public var readyTime: ReadyTime { didSet { keep(readyTime.rawValue, .readyTime) } }
+    /// On the iPhone and the iPad: a recording keeps to the phone's own microphone, even with a headset in.
+    public var builtInMicrophone: Bool { didSet { keep(builtInMicrophone, .builtInMicrophone) } }
 
     public var writer: Writer? { if case .writer(let writer) = summarizer { writer } else { nil } }
     /// False: nobody writes until the person said who may.
@@ -84,6 +88,8 @@ import PumaCore
         me = text(.me) ?? name
         lastLanguage = text(.lastLanguage) ?? "en"
         shortcuts = ShortcutMap(stored: store.dictionary(forKey: Key.shortcuts.rawValue))
+        readyTime = text(.readyTime).flatMap(ReadyTime.init) ?? .fiveMinutes
+        builtInMicrophone = isOn(.builtInMicrophone, true)
         if list(.connected) == nil { keep(connected.map(\.rawValue).sorted(), .connected) }
     }
 

@@ -14,6 +14,8 @@ public final class PhoneSound: SoundSources {
     private let listener = Listener()
     private let time: Time
     private let mayListen: @MainActor () -> Bool
+    /// A recording keeps to the phone's own microphone, even with a headset in: the person's choice in Settings.
+    private let keepsBuiltIn: @MainActor () -> Bool
     private let makeDesk: @MainActor (@escaping @MainActor @Sendable () -> Void) -> any SoundDesk
     private lazy var desk = makeDesk { [weak self] in self?.engineChanged() }
     /// Turns the input off at the end of the ready time, or when the recording that outlasted it ends.
@@ -34,21 +36,24 @@ public final class PhoneSound: SoundSources {
     #if DEBUG
     /// `file`: a recording that is heard instead of the room, for the simulator; `lostAfter`: when that microphone goes
     /// away. Only in a build for development: a release build has no stand-in.
-    public convenience init(file: URL? = nil, lostAfter: Duration? = nil) {
-        self.init(time: .system, mayListen: { file != nil || Self.microphoneIsAllowed() }, file: file, lostAfter: lostAfter)
+    /// `builtIn`: a recording keeps to the phone's own microphone.
+    public convenience init(file: URL? = nil, lostAfter: Duration? = nil, builtIn: @escaping @MainActor () -> Bool = { true }) {
+        self.init(time: .system, mayListen: { file != nil || Self.microphoneIsAllowed() }, builtIn: builtIn, file: file, lostAfter: lostAfter)
     }
     #else
-    public convenience init() {
-        self.init(time: .system, mayListen: Self.microphoneIsAllowed)
+    /// `builtIn`: a recording keeps to the phone's own microphone.
+    public convenience init(builtIn: @escaping @MainActor () -> Bool = { true }) {
+        self.init(time: .system, mayListen: Self.microphoneIsAllowed, builtIn: builtIn)
     }
     #endif
 
     /// `mayListen`: the person allowed the microphone; `center`: where the interruptions are told; `desk`: makes the
     /// place the engine lives, handed what to call when the engine's configuration changes.
-    init(time: Time, mayListen: @escaping @MainActor () -> Bool, file: URL? = nil, lostAfter: Duration? = nil, center: NotificationCenter = .default,
+    init(time: Time, mayListen: @escaping @MainActor () -> Bool, builtIn: @escaping @MainActor () -> Bool = { true }, file: URL? = nil, lostAfter: Duration? = nil, center: NotificationCenter = .default,
          desk: @escaping @MainActor (@escaping @MainActor @Sendable () -> Void) -> any SoundDesk = { EngineDesk(onChange: $0) }) {
         self.time = time
         self.mayListen = mayListen
+        keepsBuiltIn = builtIn
         self.center = center
         makeDesk = desk
         #if DEBUG
@@ -90,9 +95,10 @@ public final class PhoneSound: SoundSources {
 
     /// Keeps the input on, the sound dropped, until `end`; then it stops and the microphone mark goes away. Before the
     /// person has allowed the microphone, nothing opens: iOS would ask at once, before they pressed anything.
+    /// An end already past opens nothing: it only turns the input off, once no recording runs.
     public func keepOn(until end: Date) {
         guard mayListen() else { return }
-        send(.open)
+        if end > time.now() { send(.open) }
         hold.keep(until: end)
     }
 
@@ -119,16 +125,14 @@ public final class PhoneSound: SoundSources {
         if machine.input != before { onMove(machine.input) }
     }
 
+    /// What the input is held for now: only ready, or a recording on the microphone the person chose.
+    var session: InputSession { InputSession(for: listener.isOn ? .recording(builtIn: keepsBuiltIn()) : .ready) }
+
     private func open(_ attempt: Int) {
-        let listener = listener
-        #if DEBUG
-        let hearsFile = file != nil
-        #else
-        let hearsFile = false
-        #endif
+        let listener = listener, session = session, hearsFile = hearsFile
         onDesk { [weak self] desk in
             do {
-                if hearsFile { try await desk.silence() } else { try await desk.open(listener) }
+                if hearsFile { try await desk.silence() } else { try await desk.open(listener, in: session) }
                 guard let self else { return await desk.close() }
                 send(.opened(attempt: attempt))
             } catch {
@@ -152,9 +156,21 @@ public final class PhoneSound: SoundSources {
         }
     }
 
+    /// A recording starts or ends on an input that is on: the session follows, when it asks for other options.
     private func recordingChanged(_ isOn: Bool) {
+        let before = InputSession(for: isOn ? .ready : .recording(builtIn: keepsBuiltIn())), now = session
         hold.recording(isOn)
         if isOn { send(.recordingStarts) }
+        // After an open still under way too: the desk takes its calls in order.
+        if [.on, .opening].contains(machine.input), now != before, !hearsFile { onDesk { await $0.change(to: now) } }
+    }
+
+    private var hearsFile: Bool {
+        #if DEBUG
+        file != nil
+        #else
+        false
+        #endif
     }
 
     private func turnOff() { send(.end) }

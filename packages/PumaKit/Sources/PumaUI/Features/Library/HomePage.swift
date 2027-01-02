@@ -25,16 +25,7 @@ struct HomePage: View {
     @ViewBuilder private var dictations: some View {
         let days = app.library.dictationDays
         if days.isEmpty { Text("No dictations yet. \(app.shortcuts.holdAndSpeak).").textStyle(.body, .soft) }
-        ForEach(days) { day in
-            SectionHeader(day.day.dayTitle)
-            VStack(spacing: 0) {
-                ForEach(day.notes) { note in
-                    if note.id != day.notes.first?.id { Hairline() }
-                    DictationRow(note: note) { app.delete(note.id) }
-                }
-            }
-            .surface(.card).padding(.bottom, Space.m)
-        }
+        ForEach(days) { day in DictationDay(day) { app.delete($0.id) }.padding(.bottom, Space.m) }
     }
 
     private var numbers: some View {

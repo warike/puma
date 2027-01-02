@@ -20,7 +20,7 @@ import SwiftUI
         let content: AnyView, link = HandApp()
         self.link = link
         switch place {
-        case .phoneNotes, .phoneFreshNotes, .phoneRecording:
+        case .phoneNotes, .phoneFreshNotes, .phoneRecording, .phoneDictation, .phoneDictationReady, .phoneSettings:
             let line = HandKeyboard(), phone = PhoneApp(app: app, line: line)
             // The keyboard has written once, so it has Full Access; a fresh phone has not heard it yet.
             if place != .phoneFreshNotes {
@@ -28,6 +28,9 @@ import SwiftUI
                 phone.wake()
             }
             if place == .phoneRecording { phone.startNotetaker() }
+            if [.phoneDictation, .phoneDictationReady, .phoneSettings].contains(place) { phone.page = .dictation }
+            if place == .phoneDictationReady { phone.makeReady() }
+            if place == .phoneSettings { phone.showSettings(true, over: .dictation) }
             self.phone = phone
             keyboard = nil
             content = AnyView(PhoneShell(phone: phone))
@@ -54,7 +57,8 @@ import SwiftUI
 
     /// What a press here can change besides the app: the note that is read, the keyboard's asks and its keys.
     func look() -> [Change: String] {
-        [.page: "\(String(describing: phone?.reading))", .asked: "\(link.asks.map(\.act)) \(link.opened)", .typed: "\(typed)"]
+        [.page: "\(String(describing: phone?.reading)) \(String(describing: phone?.page)) \(String(describing: phone?.settingsOver))",
+         .panel: "\(String(describing: phone?.dictationSearch)) \(phone?.readyUntil != nil)", .asked: "\(link.asks.map(\.act)) \(link.opened)", .typed: "\(typed)"]
     }
 }
 #endif

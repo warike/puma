@@ -17,10 +17,12 @@ import PumaCore
         self.stop = stop
     }
 
-    /// Keeps the microphone on until `end`, the ready time the keyboard shows.
+    /// Keeps the microphone on until `end`, the ready time the keyboard shows; `distantFuture`: until the person ends it,
+    /// or iOS does, with no wait that long.
     public func keep(until end: Date) {
         until = end
         waiting?.cancel()
+        guard end != .distantFuture else { return }
         waiting = Task { [weak self, time] in
             await time.pause(max(0, end.timeIntervalSince(time.now())))
             guard !Task.isCancelled else { return }

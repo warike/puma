@@ -14,9 +14,9 @@ import Testing
     /// Interruptions of these tests only: other tests tell theirs on the default centre.
     private let center = NotificationCenter()
 
-    private func sound(allowed: Bool = true) -> PhoneSound {
+    private func sound(allowed: Bool = true, builtIn: Bool = true) -> PhoneSound {
         let desk = desk
-        return PhoneSound(time: time.time, mayListen: { allowed }, center: center, desk: { changed in
+        return PhoneSound(time: time.time, mayListen: { allowed }, builtIn: { builtIn }, center: center, desk: { changed in
             desk.changed = changed
             return desk
         })
@@ -191,6 +191,48 @@ import Testing
         #expect(told == [.opening, .on])
     }
 
+    /// Only ready, Puma holds the phone's own microphone without the call link, so a headset keeps its full sound.
+    @Test func readyOpensTheBuiltInMicrophoneWithoutTheCallLink() async {
+        let sound = sound(builtIn: false)
+        await opened(sound)
+        #expect(desk.sessions.count == 1)
+        #expect(desk.sessions.allSatisfy { !$0.options.contains(.headsetMicrophone) && $0.prefersBuiltInMicrophone })
+    }
+
+    /// A dictation keeps to the built-in microphone by default: the running session is left as it is.
+    @Test func aRecordingOnTheBuiltInMicrophoneChangesNothing() async throws {
+        let sound = sound()
+        await opened(sound)
+        let recording = sound.recording()
+        recording.start(onSound: { _, _ in }, onLost: {})
+        recording.stop()
+        // The desk takes its calls in order: once the close that ends the ready time has reached it, a change would have too.
+        sound.keepOn(until: time.time.now())
+        #expect(await settle { desk.closes == 1 })
+        #expect(desk.changes.isEmpty)
+    }
+
+    /// The person gave recordings the headset's microphone: the session takes the call link while one runs, and lets
+    /// it go after.
+    @Test func aRecordingOnTheHeadsetTakesTheCallLinkOnlyWhileItRuns() async {
+        let sound = sound(builtIn: false)
+        await opened(sound)
+        let recording = sound.recording()
+        recording.start(onSound: { _, _ in }, onLost: {})
+        #expect(await settle { desk.changes == [InputSession(for: .recording(builtIn: false))] })
+        recording.stop()
+        #expect(await settle { desk.changes == [InputSession(for: .recording(builtIn: false)), InputSession(for: .ready)] })
+    }
+
+    /// Ending the ready time opens nothing: an input that is off stays off, and the microphone mark never lights.
+    @Test func anEndAlreadyPastOpensNothing() async {
+        let sound = sound()
+        sound.keepOn(until: time.time.now())
+        await sound.holding?.value
+        #expect(desk.opens == 0)
+        #expect(sound.input == .off)
+    }
+
     /// The real desk: an engine is made, its input never asked for, and the desk is kept by nobody.
     @Test func theRealDeskRunsOffTheMainThread() async {
         #expect(await EngineDesk(onChange: {}).isOffTheMainThread())
@@ -222,16 +264,22 @@ import Testing
 @MainActor final class HandDesk: SoundDesk {
     private(set) var opens = 0
     private(set) var closes = 0
+    /// The session of each open, and each change of the running one, in order.
+    private(set) var sessions: [InputSession] = []
+    private(set) var changes: [InputSession] = []
     private var waiting: [CheckedContinuation<Void, any Error>] = []
     /// What the desk calls when the engine's configuration changes, as a new headset does.
     var changed: (@MainActor @Sendable () -> Void)?
 
-    func open(_ listener: Listener) async throws {
+    func open(_ listener: Listener, in session: InputSession) async throws {
         opens += 1
+        sessions.append(session)
         try await withCheckedThrowingContinuation { waiting.append($0) }
     }
 
-    func silence() async throws { try await open(Listener()) }
+    func silence() async throws { try await open(Listener(), in: InputSession(for: .file)) }
+
+    func change(to session: InputSession) async { changes.append(session) }
 
     func close() async { closes += 1 }
 

@@ -112,3 +112,56 @@ public struct PageDots: View {
         .accessibilityElement(children: .ignore).accessibilityLabel("Page \(min(max(page, 1), pages)) of \(pages)")
     }
 }
+
+/// A round button at one end of a page's header on the iPhone and the iPad: its glyph, the name VoiceOver reads, and
+/// what it does.
+public struct BarButton {
+    let symbol: String
+    let name: String
+    let act: () -> Void
+
+    public init(_ symbol: String, _ name: String, act: @escaping () -> Void) {
+        self.symbol = symbol
+        self.name = name
+        self.act = act
+    }
+}
+
+extension View {
+    /// The header of a page on the iPhone and the iPad: a round button at each end and the title in the middle, as the
+    /// Notetaker and the Dictation pages have it. It is the system's own bar, whose buttons stand on its glass; a page
+    /// pushed over it gets the system's back button there. The Mac, where the phone's pages only run in tests, draws it
+    /// over the page.
+    @ViewBuilder public func pageBar(_ title: String, leading: BarButton? = nil, trailing: BarButton? = nil) -> some View {
+        #if os(iOS)
+        navigationTitle(title).navigationBarTitleDisplayMode(.inline).toolbar {
+            if let leading { ToolbarItem(placement: .topBarLeading) { BarButtonView(button: leading) } }
+            if let trailing { ToolbarItem(placement: .topBarTrailing) { BarButtonView(button: trailing) } }
+        }
+        #else
+        VStack(spacing: 0) {
+            HStack(spacing: Space.s) {
+                if let leading { BarButtonView(button: leading) }
+                Text(title).textStyle(.heading).frame(maxWidth: .infinity)
+                if let trailing { BarButtonView(button: trailing) }
+            }
+            .padding(Space.s)
+            self.frame(maxHeight: .infinity)
+        }
+        #endif
+    }
+}
+
+/// A `BarButton`, drawn.
+private struct BarButtonView: View {
+    let button: BarButton
+
+    var body: some View {
+        #if os(iOS)
+        // lint:allow edge-icon the system draws the bar's buttons, and the glyphs on them
+        Button(button.name, systemImage: button.symbol, action: button.act).labelStyle(.iconOnly)
+        #else
+        RoundButton(button.symbol, button.name, act: button.act)
+        #endif
+    }
+}

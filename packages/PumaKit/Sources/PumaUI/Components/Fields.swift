@@ -53,6 +53,18 @@ extension View {
         self
         #endif
     }
+
+    /// The system's search field on a page of the iPhone, shown only while `isShown`, as after the header's search
+    /// button; iOS's own Cancel hides it again through `show(false)`.
+    @ViewBuilder public func pageSearch(_ prompt: String, text: String, isShown: Bool, show: @escaping @MainActor (Bool) -> Void,
+                                        edit: @escaping @MainActor (String) -> Void) -> some View {
+        #if os(iOS)
+        searchable(text: Binding(reading: text, edit: edit), isPresented: .choice(isShown, choose: show),
+                   placement: .navigationBarDrawer(displayMode: .automatic), prompt: Text(prompt))
+        #else
+        self
+        #endif
+    }
 }
 
 /// The large title of a note, edited in place. It reports what was typed; the owner keeps it.
