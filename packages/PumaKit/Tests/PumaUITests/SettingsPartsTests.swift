@@ -82,16 +82,18 @@ import UIKit
     }
 
     @Test func aFilledOrCapsuleButtonGrowsWithItsWordsOnTouchAndKeepsItsHeightOnTheMac() {
-        let filled = SwiftUI.Button("Open Settings") {}.buttonStyle(.filled(isMain: true, height: Metrics.bar))
-        let capsule = SwiftUI.Button("Skip") {}.buttonStyle(.capsule())
+        // Words that wrap at the largest text in a narrow room: the button must hold them, not keep its usual height.
+        let words = "Open the keyboard settings of this phone"
+        let filled = SwiftUI.Button(words) {}.buttonStyle(.filled(isMain: true, height: Metrics.bar))
+        let capsule = SwiftUI.Button(words) {}.buttonStyle(.capsule())
         for button in [AnyView(filled), AnyView(capsule)] {
-            let usual = fit(button, width: 360).height
-            let largest = fit(button.environment(\.dynamicTypeSize, .accessibility5), width: 360).height
-            #expect(usual == Metrics.bar)
+            #expect(fit(button, width: 900).height == Metrics.bar)
+            let largest = fit(button.environment(\.dynamicTypeSize, .accessibility5), width: 200).height
             #if os(macOS)
-            #expect(largest == usual)
+            // The Mac's text has one size.
+            #expect(largest == Metrics.bar)
             #else
-            #expect(largest > usual)
+            #expect(largest > Metrics.bar)
             #endif
         }
     }
