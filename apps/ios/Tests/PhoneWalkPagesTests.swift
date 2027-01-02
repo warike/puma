@@ -46,7 +46,7 @@ extension PhoneWalkTests {
     }
 
     /// The host app's field with the Puma keyboard up.
-    private func pumaKeyboard(in host: XCUIApplication) -> (field: XCUIElement, keyboard: XCUIElement) {
+    func pumaKeyboard(in host: XCUIApplication) -> (field: XCUIElement, keyboard: XCUIElement) {
         let field = host.textFields.firstMatch
         // A second tap on a field that has the keyboard opens the edit menu over it.
         if !((field.value(forKey: "hasKeyboardFocus") as? Bool) ?? false) { field.tap() }
@@ -61,7 +61,15 @@ extension PhoneWalkTests {
         return (field, keyboard)
     }
 
-    private func fieldGets(_ words: String, _ field: XCUIElement) {
+    /// ✓ is on once Puma says it listens: the walk taps it then, not as soon as it shows.
+    func finish(in host: XCUIApplication) {
+        let tick = host.buttons["Finish and paste"]
+        expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: tick)
+        waitForExpectations(timeout: 10)
+        tick.tap()
+    }
+
+    func fieldGets(_ words: String, _ field: XCUIElement) {
         expectation(for: NSPredicate(format: "value CONTAINS[c] %@", words), evaluatedWith: field)
         waitForExpectations(timeout: 30)
     }

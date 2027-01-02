@@ -111,6 +111,16 @@ public final class PhoneSound: SoundSources {
     /// The input is on, or the silence that keeps the app awake while a file stands in for it.
     public var isOn: Bool { input == .on }
 
+    /// The name of the microphone the input hears with, as iOS says it, for the keyboard to show; empty while it is off.
+    /// A recording that stands in for it says so.
+    public var microphoneName: String {
+        #if DEBUG
+        if file != nil { return "Recording" }
+        #endif
+        guard input == .on else { return "" }
+        return AVAudioSession.sharedInstance().currentRoute.inputs.first?.portName ?? ""
+    }
+
     /// Waits for the end of the ready time; tests await it.
     var holding: Task<Void, Never>? { hold.waiting }
 

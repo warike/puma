@@ -2,21 +2,21 @@ import PumaLink
 import PumaUI
 import UIKit
 
-/// The Puma keyboard. It asks Puma to listen and puts in the text it asked for; it sends, keeps and reads nothing that
-/// is typed.
+/// The Puma keyboard. It asks Puma to listen and puts in the text it asked for; its keys type without Puma. It reads
+/// only the text before the cursor, and sends and keeps nothing that is typed.
 final class KeyboardController: UIInputViewController {
     private var keyboard: KeyboardModel?
     private var host: KeyboardHost?
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        // Its keys click as the system's do.
+        inputView = KeyboardHost.ground()
         // Puma's round mic is the keyboard's dictation: the system's own microphone key is turned off.
         hasDictationKey = true
         // The keyboard links the shared files and the pages only: no speech, no sound (ADR 0005).
         let keyboard = KeyboardModel(link: FileAppLink(folder: SharedFolder.url) { [weak self] in self?.host?.open() })
-        keyboard.onInsert = { [weak self] in self?.textDocumentProxy.insertText($0) }
-        keyboard.onKey = { [weak self] in self?.press($0) }
-        let shown = KeyboardHost(keyboard: keyboard)
+        let shown = KeyboardHost(keyboard: keyboard, in: self)
         addChild(shown)
         view.addSubview(shown.view)
         shown.view.translatesAutoresizingMaskIntoConstraints = false
@@ -34,9 +34,7 @@ final class KeyboardController: UIInputViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        // Where iOS draws its own globe under the keyboard, a second one would be one too many.
-        host?.needsGlobe = needsInputModeSwitchKey
-        keyboard?.show(true)
+        host?.willShow()
     }
 
     /// iOS reads `hasDictationKey` once the keyboard is joined to the field, not when its view loads: set again here,
@@ -48,15 +46,12 @@ final class KeyboardController: UIInputViewController {
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
-        keyboard?.show(false)
+        host?.didHide()
     }
 
-    private func press(_ key: KeyboardModel.HostKey) {
-        switch key {
-        case .next: advanceToNextInputMode()
-        case .space: textDocumentProxy.insertText(" ")
-        case .delete: textDocumentProxy.deleteBackward()
-        case .newLine: textDocumentProxy.insertText("\n")
-        }
+    /// Another field, or the text or the cursor moved by the app: the keys follow.
+    override func textDidChange(_ textInput: (any UITextInput)?) {
+        super.textDidChange(textInput)
+        host?.fieldChanged()
     }
 }

@@ -148,7 +148,7 @@ import XCTest
         let (field, keyboard) = pumaKeyboard(in: host)
         keyboard.buttons["Dictate"].tap()
         XCTAssertTrue(host.buttons["Finish and paste"].waitForExistence(timeout: 10))
-        host.buttons["Finish and paste"].tap()
+        finish(in: host)
         XCTAssertTrue(keyboard.buttons["Dictate"].waitForExistence(timeout: 15))
         XCTAssertFalse((field.value as? String ?? "").localizedCaseInsensitiveContains("the"))
         keyboard.buttons["Dictate"].tap()
@@ -188,7 +188,7 @@ import XCTest
         keyboard.buttons["Dictate"].tap()
         XCTAssertTrue(host.buttons["Finish and paste"].waitForExistence(timeout: 10))
         hears(PhoneWalk.words, in: host)
-        host.buttons["Finish and paste"].tap()
+        finish(in: host)
         fieldGets(PhoneWalk.words, field)
     }
 
@@ -206,6 +206,7 @@ import XCTest
         picture("R4-4-opens-puma", of: app)
     }
 
+    /// Idle, listening and the words heard, at one height: the pictures of the keyboard, next to its approved mocks.
     func testTheKeyboardPutsTheWordsInTheField() {
         let (app, host) = apps()
         app.launch()
@@ -214,26 +215,62 @@ import XCTest
         let (field, keyboard) = pumaKeyboard(in: host)
         let mic = keyboard.buttons["Dictate"]
         XCTAssertTrue(mic.waitForExistence(timeout: 10))
-        picture("R4-1-keyboard", of: host)
+        picture("keyboard-idle", of: host)
         let height = keyboard.frame.height
         mic.tap()
         XCTAssertTrue(host.buttons["Finish and paste"].waitForExistence(timeout: 10))
-        hears(PhoneWalk.words, in: host)
-        let pill = host.descendants(matching: .any)["Puma pill"].frame, words = host.descendants(matching: .any)["Puma words"].frame
-        XCTAssertEqual(words.minX, pill.minX, accuracy: 0.5)
-        XCTAssertEqual(words.maxX, pill.maxX, accuracy: 0.5)
+        picture("keyboard-listening", of: host)
         XCTAssertEqual(keyboard.frame.height, height, accuracy: 0.5)
-        picture("R4-2-recording", of: host)
-        host.buttons["Finish and paste"].tap()
+        hears(PhoneWalk.words, in: host)
+        XCTAssertEqual(keyboard.frame.height, height, accuracy: 0.5)
+        picture("keyboard-words", of: host)
+        finish(in: host)
         fieldGets(PhoneWalk.words, field)
         XCTAssertEqual(keyboard.frame.height, height, accuracy: 0.5)
-        picture("R4-3-pasted", of: host)
-        // The globe is the keyboard's only where iOS draws none of its own under it.
-        for key in ["Space", "Delete", "Return"] { XCTAssertTrue(host.buttons[key].exists, key) }
+        picture("keyboard-pasted", of: host)
         // The keyboard has talked to Puma, so it has Full Access: the notes no longer explain it.
         app.activate()
         tab("Notetaker", in: app)
         XCTAssertTrue(app.buttons["Start Notetaker"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts[PhoneWalk.fullAccess].exists)
+    }
+
+    /// The keys type as the system's do, without Puma: a capital first, then small letters, delete, the figures and back.
+    func testTheKeysTypeAsTheSystemsDo() {
+        let (_, host) = apps()
+        host.launch()
+        let (field, keyboard) = pumaKeyboard(in: host)
+        for key in ["H", "i"] { keyboard.buttons[key].tap() }
+        XCTAssertTrue(keyboard.buttons["Shift"].exists)
+        keyboard.buttons["Space"].tap()
+        keyboard.buttons["Delete"].tap()
+        keyboard.buttons["Numbers"].tap()
+        keyboard.buttons["2"].tap()
+        keyboard.buttons["Letters"].tap()
+        keyboard.buttons["Return"].tap()
+        fieldGets("Hi2", field)
+        picture("keyboard-typed", of: host)
+    }
+
+    /// The moments the bench times (docs/bench.md): the keyboard shown again, key presses, and the mic to listening;
+    /// `tools/native/phone-moments.sh` reads them, and the keyboard's memory meanwhile. It uses only keys every keyboard of Puma has had, so it runs on an older build too.
+    func testTheKeyboardsMoments() {
+        let (app, host) = apps()
+        app.launch()
+        makeReady(app)
+        host.launch()
+        for _ in 0..<5 {
+            let (_, keyboard) = pumaKeyboard(in: host)
+            for _ in 0..<10 { keyboard.buttons["Space"].tap() }
+            for _ in 0..<10 { keyboard.buttons["Delete"].tap() }
+            keyboard.buttons["Dictate"].tap()
+            XCTAssertTrue(host.buttons["Cancel"].waitForExistence(timeout: 10))
+            host.buttons["Cancel"].tap()
+            XCTAssertTrue(keyboard.buttons["Dictate"].waitForExistence(timeout: 10))
+            // The keyboard goes and comes back: shown again, warm.
+            XCUIDevice.shared.press(.home)
+            _ = host.wait(for: .runningBackground, timeout: 5)
+            host.activate()
+        }
     }
 }

@@ -46,6 +46,15 @@ public struct Word: Sendable, Equatable {
     /// The newest words, as many as stand on a screen.
     public static func newest(_ words: [Word]) -> String { join(words.suffix(onScreen)) }
 
+    /// The end of a text still being heard: at most `most` characters, from the start of a word. What a few lines of live
+    /// words show, so a long dictation is not laid out whole at every beat.
+    public static func newest(_ text: String, most: Int) -> String {
+        guard text.count > most else { return text }
+        let end = text.suffix(most)
+        guard let space = end.firstIndex(where: \.isWhitespace) else { return String(end) }
+        return String(end[end.index(after: space)...])
+    }
+
     public static func join(_ words: some Sequence<Word>) -> String {
         var out = ""
         for word in words {

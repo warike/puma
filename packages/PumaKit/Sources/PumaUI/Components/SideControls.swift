@@ -152,6 +152,13 @@ public struct RecordingBar: View {
     }
 }
 
+/// The green dot that says Puma is ready, on the Dictation page's black bar.
+public struct ReadyDot: View {
+    public init() {}
+
+    public var body: some View { Circle().fill(Palette.hearing).frame(width: Space.s, height: Space.s).accessibilityHidden(true) }
+}
+
 /// The black bar that says Puma is ready in the background, where the Dictation page's round button stood: a green dot,
 /// the words, the minutes left, and at its end the round ✕ that ends the ready time, the part the recording's bar stops
 /// with. It covers nothing, and a press beside the ✕ does nothing.

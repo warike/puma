@@ -44,6 +44,13 @@ import Testing
         #expect(await settle { sound.input == .on })
     }
 
+    /// The keyboard shows the microphone's name only while the input is on; a recording that stands in for it says so.
+    @Test func theMicrophonesNameIsSaidOnlyWhileTheInputIsOn() {
+        #expect(sound().microphoneName.isEmpty)
+        let played = PhoneSound(time: time.time, mayListen: { true }, file: URL(fileURLWithPath: "/tmp/clip.wav"), center: center, desk: { _ in HandDesk() })
+        #expect(played.microphoneName == "Recording")
+    }
+
     @Test func theInputOpensAndIsOn() async {
         let sound = sound()
         await opened(sound)

@@ -87,15 +87,21 @@ extension ButtonTests {
         // The first start: each step on, Settings opened where the keyboard is turned on, and Done at the end.
         "Skip": .changes([.page]), "Allow the microphone": .changes([.page]), "Open Settings": .changes([.opened]), "phoneWelcomeTry: Done": .changes([.page]),
         // The Puma keyboard asks the app, which plays it here by hand; its keys type into the field without Puma.
-        "keyboardReady: Dictate": .changes([.asked]), "keyboardListening: Finish and paste": .changes([.asked]),
-        "keyboardListening: Cancel": .changes([.asked]),
+        "keyboardReady: Dictate": .changes([.asked]), "keyboardEmail: Dictate": .changes([.asked]), "keyboardDigits: Dictate": .changes([.asked]),
+        "keyboardBusy: Dictate": .changes([.asked]),
+        "keyboardListening: Finish and paste": .changes([.asked]), "keyboardListening: Cancel": .changes([.asked]), "Open Puma": .changes([.asked]),
+        "keyboardWriting: Finish and paste": .nothing(because: "Puma writes the words down: turned off"),
+        "keyboardWriting: Cancel": .nothing(because: "Puma writes the words down: turned off"),
+        // Its keys type into the field, or show other keys: shift, 123, ABC and #+=.
         "Space": .changes([.typed]), "Delete": .changes([.typed]), "Return": .changes([.typed]), "Next keyboard": .changes([.typed]),
+        "Shift": .changes([.typed]), "Numbers": .changes([.typed]), "Letters": .changes([.typed]), "Symbols": .changes([.typed]),
     ].merging(phonePlaces.flatMap { place in
         // Settings open over the tab's page; Search opens its search, where it is not open already; the other tab shows.
         // Each line of the notes, named by its time, opens its note.
         [("\(place.rawValue): Settings", Expected.changes([.page])), ("\(place.rawValue): Search", search(in: place))] + tabs(in: place)
             + Stage.notes.map { ("\(place.rawValue): \($0.shortTitle), \($0.date.time)", noteLine(in: place)) }
     }) { first, _ in first }
+        .merging(Self.keysThatType.map { ($0, .changes([.typed])) }) { first, _ in first }
         .merging(found) { first, _ in first }
         // A line of the notes where they show behind another press, as the Notetaker's tab.
         .merging(Stage.notes.map { ("\($0.shortTitle), \($0.date.time)", Expected.changes([.page])) }) { first, _ in first }
@@ -110,6 +116,15 @@ extension ButtonTests {
         default: .changes([.page])
         }
     }
+
+    /// Every key that types what it shows, in every plane and every field.
+    private static let keysThatType: Set<String> = {
+        let planes: [KeyPlane] = [.capitals, .small, .figures, .symbols]
+        let fields: [Field.Kind] = [.letters, .email, .web, .search, .digits, .decimal]
+        return Set(planes.flatMap { plane in fields.flatMap { kind in KeyLayout.lines(plane, kind: kind, showsGlobe: true).flatMap(\.keys) } }.compactMap {
+            if case .text(let text) = $0.key { text } else { nil }
+        })
+    }()
 
     /// The tab on show stays; the other one shows.
     private static func tabs(in place: ButtonTests.Place) -> [(String, Expected)] {

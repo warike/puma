@@ -38,19 +38,24 @@ import PumaCore
 
     /// `keepOn`: keeps the microphone on until a time, so that the keyboard can start a dictation from the background;
     /// `input`: where the microphone's input stands now. The keyboard is told Puma is ready only while it is on.
+    /// `microphone`: the name of the input Puma hears with, which the keyboard shows while it listens.
     /// `welcome`: where the first start keeps that it is finished; nil, no first start.
     public init(app: AppModel, line: any KeyboardLine, keepOn: @escaping @MainActor (Date) -> Void = { _ in },
-                input: @escaping @MainActor () -> PhoneInput = { .on }, welcome: UserDefaults? = nil) {
+                input: @escaping @MainActor () -> PhoneInput = { .on }, microphone: @escaping @MainActor () -> String = { "" },
+                welcome: UserDefaults? = nil) {
         Signposts.begin(.launchToPage)
         self.app = app
         self.keepOn = keepOn
         readInput = input
-        let keyboard = KeyboardBridge(app: app, line: line) { input() == .on }
+        let keyboard = KeyboardBridge(app: app, line: line, input: input, microphone: microphone)
         self.keyboard = keyboard
         self.welcome = welcome.map { WelcomeModel(store: $0, access: app.services.access) { keyboard.hasHeardTheKeyboardLately() } }
         search = NoteSearch { [notes = app.notes] in notes.saved.filter { $0.kind == .notetaker } }
         app.notetaker.onNews = { [weak self] in self?.heard($0) }
     }
+
+    /// The link the mark on the keyboard's bar opens: Puma on its notes, asking for nothing.
+    public static let notesLink = "puma://notes"
 
     /// Where the microphone's input stands: the keyboard's "getting ready" follows from `opening`.
     public var input: PhoneInput { readInput() }
@@ -73,8 +78,10 @@ import PumaCore
     /// The link the keyboard's mic opens, whole: no path, no query.
     public static let keyboardsLink = "puma://dictate"
 
-    /// Puma was opened by a link: only the keyboard's own may ask for the microphone.
+    /// Puma was opened by a link: only the keyboard's own may ask for the microphone. The mark's opens it on its notes,
+    /// closing a note that was open.
     public func opened(_ url: URL) async {
+        if url.absoluteString == Self.notesLink { closeNote() }
         guard url.absoluteString == Self.keyboardsLink else { return wake() }
         await openedByKeyboard()
     }

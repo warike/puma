@@ -43,7 +43,6 @@ public enum Metrics {
     public static let leastSearchField: CGFloat = 140
     /// The least a page's title is cut to in its header: its first few letters.
     public static let leastPageTitle: CGFloat = 60
-
     /// The least a finger can reliably press, on the iPhone and the iPad.
     public static let touch: CGFloat = 44
 
@@ -112,13 +111,6 @@ public enum Metrics {
 
     /// The iPhone and the iPad.
     public enum Phone {
-        /// The Puma keyboard is as tall in every state: room for the words over the pill is always kept.
-        public static let keyboard: CGFloat = 268
-        public static let words: CGFloat = 76
-        public static let mic: CGFloat = 76
-        public static let key: CGFloat = 46
-        public static let keyWidth: CGFloat = 64
-        public static let keys: CGFloat = 900
         public static let pill: CGFloat = 56
         public static let pillWidth: CGFloat = 340
         public static let bars: CGFloat = 130

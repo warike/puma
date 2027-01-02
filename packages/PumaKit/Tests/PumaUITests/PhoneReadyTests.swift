@@ -81,7 +81,7 @@ import Testing
         phone.endReady()
         #expect(bench.app.recorder.mode == .dictating)
         #expect(!line.answers.contains(.closed(.timedOut)))
-        guard case .listening(let heard, _, _) = line.answers.last else { Issue.record("not listening: \(line.answers)"); return }
+        guard case .listening(let heard, _, _, _) = line.answers.last else { Issue.record("not listening: \(line.answers)"); return }
         #expect(heard == id)
     }
 

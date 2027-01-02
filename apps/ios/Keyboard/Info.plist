@@ -14,7 +14,7 @@
 		<key>NSExtensionAttributes</key><dict>
 			<key>IsASCIICapable</key><false/>
 			<key>PrefersRightToLeft</key><false/>
-			<key>PrimaryLanguage</key><string>en-US</string>
+			<key>PrimaryLanguage</key><string>mul</string>
 			<key>RequestsOpenAccess</key><true/>
 		</dict>
 		<key>NSExtensionPointIdentifier</key><string>com.apple.keyboard-service</string>
