@@ -127,6 +127,13 @@ import UIKit
         #expect(fit(stack, width: 343).width <= 343)
     }
 
+    /// The answers of "Started by mistake?" take the notice's whole width, on a phone and on the widest page.
+    @Test func theAnswersOfANoticeAreAsWideAsIt() {
+        let answers = NoticeAnswers(yes: "Keep", no: "Discard") { _ in }
+        #expect(fit(answers, width: 343).width == 343)
+        #expect(fit(answers, width: Metrics.Phone.page).width == Metrics.Phone.page)
+    }
+
     @Test func aLongSoftNoticeGrowsInsteadOfBeingCut() {
         let short = fit(SoftNotice("After the meeting, the transcript gets more accurate"), width: 900).height
         let long = fit(SoftNotice("Puma hears the room around you, not the other side of a phone call. Put the phone near the people who talk.",

@@ -50,6 +50,28 @@ extension SoftNotice where Actions == EmptyView {
     }
 }
 
+/// The two answers under a notice that asks, as wide as it, side by side: yes the main one, no in the colour of what
+/// cannot be undone, with room above them so they do not stand against its words.
+public struct NoticeAnswers: View {
+    private let yes: String
+    private let no: String
+    private let answer: (_ isYes: Bool) -> Void
+
+    public init(yes: String, no: String, answer: @escaping (_ isYes: Bool) -> Void) {
+        self.yes = yes
+        self.no = no
+        self.answer = answer
+    }
+
+    public var body: some View {
+        HStack(spacing: Space.s) {
+            Button { answer(true) } label: { Text(yes).frame(maxWidth: .infinity) }.buttonStyle(.filled(isMain: true, height: Metrics.touch))
+            Button(role: .destructive) { answer(false) } label: { Text(no).frame(maxWidth: .infinity) }.buttonStyle(.filled(height: Metrics.touch))
+        }
+        .padding(.top, Space.s)
+    }
+}
+
 /// A quiet line with its glyph before it, that covers nothing and asks nothing, as the recording sheet's word to ask the
 /// people in the room. VoiceOver reads the words alone.
 public struct Hint: View {
