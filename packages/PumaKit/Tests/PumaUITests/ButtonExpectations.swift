@@ -69,7 +69,7 @@ extension ButtonTests {
         "phoneNotes: Dictation": .changes([.page]), "phoneFreshNotes: Dictation": .changes([.page]),
         "phoneDictation: Notetaker": .changes([.page]), "phoneDictationReady: Notetaker": .changes([.page]), "phoneSettings: Notetaker": .changes([.page]),
         "phoneDictation: Settings": .changes([.page]), "phoneDictationReady: Settings": .changes([.page]),
-        "Make Puma ready": .changes([.panel]), "Puma is ready": .changes([.panel]),
+        "Back": .changes([.page]), "Make Puma ready": .changes([.panel]), "Puma is ready": .changes([.panel]),
         "Ready in the background": .changes([.panel]), "Built-in microphone": .changes([.setting]),
         "At once": .leaves(or: [.panel]) { $0.preferences.readyTime == .atOnce }, "5 minutes": .leaves(or: [.panel]) { $0.preferences.readyTime == .fiveMinutes },
         "15 minutes": .leaves(or: [.panel]) { $0.preferences.readyTime == .fifteenMinutes }, "1 hour": .leaves(or: [.panel]) { $0.preferences.readyTime == .hour },

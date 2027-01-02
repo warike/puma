@@ -27,12 +27,21 @@ public struct PageTabs<Value: Hashable, Page: View>: View {
     }
 
     public var body: some View {
+        #if os(macOS)
+        // The phone's pages run on the Mac only in tests: the segmented tabs over the chosen page, as a window without a
+        // title bar cannot hold the system's tabs with a page pushed in them.
+        VStack(spacing: 0) {
+            PartTabs("Pages", selection: $selection, parts: items.map { ($0.id, $0.name) })
+            page(selection).frame(maxHeight: .infinity)
+        }
+        #else
         TabView(selection: $selection) {
             ForEach(items) { item in
                 // lint:allow edge-icon the system draws the tab bar, and the glyphs on it
                 Tab(item.name, systemImage: item.symbol, value: item.id) { page(item.id) }
             }
         }
+        #endif
     }
 }
 
@@ -162,6 +171,40 @@ private struct BarButtonView: View {
         Button(button.name, systemImage: button.symbol, action: button.act).labelStyle(.iconOnly)
         #else
         RoundButton(button.symbol, button.name, act: button.act)
+        #endif
+    }
+}
+
+/// A page, and the one pushed over it, as a note over the notes or Settings over the Dictation page. On the iPhone and
+/// the iPad it is the system's own stack, with its back button and swipe. The Mac, where the phone's pages run only in
+/// tests, in a window with no title bar, shows the pushed page in the first one's place, under a back button.
+public struct PushStack<Root: View, Pushed: View>: View {
+    private let isPushed: Bool
+    private let back: () -> Void
+    private let root: Root
+    private let pushed: Pushed
+
+    /// `back`: the pushed page goes, by the back button or the system's swipe.
+    public init(isPushed: Bool, back: @escaping () -> Void, @ViewBuilder root: () -> Root, @ViewBuilder pushed: () -> Pushed) {
+        self.isPushed = isPushed
+        self.back = back
+        self.root = root()
+        self.pushed = pushed()
+    }
+
+    public var body: some View {
+        #if os(iOS)
+        let back = back
+        NavigationStack { root.navigationDestination(isPresented: .choice(isPushed) { if !$0 { back() } }) { pushed } }
+        #else
+        if isPushed {
+            VStack(alignment: .leading, spacing: 0) {
+                IconButton("chevron.left", "Back", act: back).padding(Space.s)
+                pushed.frame(maxHeight: .infinity)
+            }
+        } else {
+            root
+        }
         #endif
     }
 }
