@@ -33,6 +33,8 @@ public enum Opacity {
     /// A day of the grid with a note, and with two or three.
     public static let someNotes = 0.3
     public static let moreNotes = 0.6
+    /// The recording sheet's ground where the words stand.
+    public static let solidSheet = 0.94
 }
 
 public enum Motion {

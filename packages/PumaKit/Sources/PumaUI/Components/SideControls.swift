@@ -117,15 +117,38 @@ public struct RecordingBar: View {
         self.stop = stop
     }
 
+    /// The time counts up from `since`, each second: only the bar's words draw again.
+    public init(name: String, since: Date, levels: [Double], open: @escaping () -> Void, stop: @escaping () -> Void) {
+        self.init(name: name, time: "", levels: levels, open: open, stop: stop)
+        self.since = since
+    }
+
+    private var since: Date?
+
     public var body: some View {
         SideCapsule(.lying) {
             // In a narrow bar the bars give way first, from their end; the time stays whole.
             SoundBars(levels, look: .noting).frame(minWidth: 0, alignment: .leading).clipped().accessibilityHidden(true)
-            LiveWords(name, in: .bar(time: time)).frame(maxWidth: .infinity, alignment: .leading)
+            words.frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityAddTraits(.isButton).accessibilityHint("Shows the recording").accessibilityAction { open() }
             RoundButton(.symbol("stop.fill"), "Stop recording", tone: .dark, size: .key, act: stop)
         }
-        .contentShape(.capsule).onTapGesture(perform: open)
+        .contentShape(.capsule).onTapGesture(perform: open).accessibilityElement(children: .contain).accessibilityIdentifier("Black bar")
+    }
+
+    @ViewBuilder private var words: some View {
+        if let since {
+            TimelineView(.periodic(from: since, by: 1)) { now in
+                spoken(max(0, now.date.timeIntervalSince(since)).clock)
+            }
+        } else {
+            spoken(time)
+        }
+    }
+
+    /// VoiceOver reads the note's name, then the time, which keeps changing.
+    private func spoken(_ time: String) -> some View {
+        LiveWords(name, in: .bar(time: time)).accessibilityElement(children: .ignore).accessibilityLabel(name).accessibilityValue(time)
     }
 }
 

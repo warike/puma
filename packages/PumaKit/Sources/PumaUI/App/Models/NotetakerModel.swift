@@ -21,6 +21,21 @@ import PumaCore
         }
     }
 
+    /// What became of a note, for whoever shows it. The phone's sheet follows every step; the Mac asks about a short note
+    /// on the island, and needs nothing else.
+    public enum News: Equatable, Sendable {
+        /// It records this note.
+        case began(UUID)
+        /// It stopped, by Stop or by itself, and reads the last of it.
+        case stopped(UUID)
+        /// The note is saved and handed over.
+        case done(UUID)
+        /// Nothing was heard: there is no note.
+        case empty(UUID)
+        /// Only a few words were heard: was it started by mistake?
+        case short(UUID)
+    }
+
     /// How long Resume goes on with the last meeting's words and voices; its sound was never kept.
     private static let timeToResume = Duration.seconds(600)
     private static let secondsUntilDeaf = 8
@@ -49,6 +64,8 @@ import PumaCore
     private let access: any MacAccess
     private let preferences: Preferences
     private let calls: any CallSensor
+    /// Hears what became of each note; the Mac's asks about a short one on the island.
+    var onNews: @MainActor (News) -> Void
 
     init(recorder: Recorder, notes: NotesModel, meeting: MeetingModel, after: AfterCallModel, agenda: AgendaModel, island: IslandModel,
          windows: WindowsModel, toasts: Toasts, access: any MacAccess, preferences: Preferences, calls: any CallSensor) {
@@ -63,6 +80,7 @@ import PumaCore
         self.access = access
         self.preferences = preferences
         self.calls = calls
+        onNews = { [weak island] in if case .short(let id) = $0 { island?.show(.question(.keep(id))) } }
     }
 
     // MARK: Starting
@@ -100,6 +118,7 @@ import PumaCore
         meeting.show(note.id, tab: .transcript)
         loops = [every(.seconds(0.4)) { [weak self] in self?.refresh() }, every(.seconds(1)) { [weak self] in self?.tick() }]
         windows.show(.meeting)
+        onNews(.began(note.id))
     }
 
     private func lost() {
@@ -138,6 +157,7 @@ import PumaCore
         if preferences.writer != nil || !preferences.hasChosenWriter { meeting.tab = .summary }
         recorder.stop { [weak self] in self?.write($0) }
         if ending != .quit { island.show(.stopped) }
+        if let id = notes.draft?.id { onNews(.stopped(id)) }
     }
 
     /// The call this was started for is over.
@@ -166,7 +186,8 @@ import PumaCore
         guard notes.finishDraft() else {
             island.closeCard()
             windows.hide(.meeting)
-            return toasts.show(.noSpeech)
+            toasts.show(.noSpeech)
+            return onNews(.empty(id))
         }
         if ending == .quit { return }
         if let all { keep(all) }
@@ -180,10 +201,11 @@ import PumaCore
     private func handOver(_ id: UUID, _ sitting: Sitting?) {
         if before.isEmpty, notes.note(id)?.isShort == true {
             meeting.tab = .transcript
-            return island.show(.question(.keep(id)))
+            return onNews(.short(id))
         }
         windows.show(.meeting)
         if let sitting { after.finish(sitting) } else { after.summarize(id) }
+        onNews(.done(id))
     }
 
     /// The one place the ending moves.

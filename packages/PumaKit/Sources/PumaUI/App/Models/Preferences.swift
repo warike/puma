@@ -31,7 +31,7 @@ import PumaCore
         func after(choosing writer: Writer?) -> Self { writer.map(Self.writer) ?? .nobody }
     }
 
-    private enum Key: String { case languages, liveText, hearsMac, noticesCalls, microphone, theme, brain, connected, me, people, lastLanguage, place, side, height, shortcuts }
+    private enum Key: String { case languages, liveText, hearsMac, noticesCalls, microphone, theme, brain, connected, me, people, lastLanguage, place, side, height, shortcuts, foldsCalendar, knowsTheRoom }
 
     @ObservationIgnored private let store: UserDefaults
 
@@ -56,6 +56,10 @@ import PumaCore
     public private(set) var height: Double { didSet { keep(height, .height) } }
     public var me: String { didSet { keep(me.isEmpty ? nil : me, .me) } }
     public var lastLanguage: String { didSet { keep(lastLanguage, .lastLanguage) } }
+    /// The phone's calendar card is folded to one slim row.
+    public var foldsCalendar: Bool { didSet { keep(foldsCalendar, .foldsCalendar) } }
+    /// The recording sheet's word on what Puma hears was closed: it does not come back.
+    public var knowsTheRoom: Bool { didSet { keep(knowsTheRoom, .knowsTheRoom) } }
     /// The keys the person chose; the defaults for the rest. Kept only for the actions they changed.
     public var shortcuts: ShortcutMap { didSet { keep(shortcuts.stored.isEmpty ? nil : shortcuts.stored, .shortcuts) } }
 
@@ -83,6 +87,8 @@ import PumaCore
         height = store.object(forKey: Key.height.rawValue) as? Double ?? 0.5
         me = text(.me) ?? name
         lastLanguage = text(.lastLanguage) ?? "en"
+        foldsCalendar = isOn(.foldsCalendar, false)
+        knowsTheRoom = isOn(.knowsTheRoom, false)
         shortcuts = ShortcutMap(stored: store.dictionary(forKey: Key.shortcuts.rawValue))
         if list(.connected) == nil { keep(connected.map(\.rawValue).sorted(), .connected) }
     }

@@ -1,28 +1,24 @@
 import PumaCore
 import SwiftUI
 
-/// The app on the iPhone and the iPad: the notes, the notetaker while it runs, or the note that is read.
+/// The app on the iPhone and the iPad: the Notetaker, the note that is read, and the recording sheet over them. Settings
+/// and Search come with their own pages.
 public struct PhoneShell: View {
     private let phone: PhoneApp
 
     public init(phone: PhoneApp) { self.phone = phone }
 
     public var body: some View {
-        if phone.app.recorder.mode == .noting {
-            RecordingPage(phone: phone).frame(maxWidth: .infinity, maxHeight: .infinity).pane(.page)
-        } else {
-            // A note opens over the notes, with iOS's own back button to them.
-            NavigationStack {
-                NotesPage(phone: phone).frame(maxWidth: .infinity, maxHeight: .infinity).pane(.page)
-                    .onAppear { Signposts.end(.launchToPage) }
-                    .navigationTitle("Notes").barHidden()
-                    .navigationDestination(isPresented: Bindable(phone).isReading) {
-                        NotePage(phone: phone).frame(maxWidth: .infinity, maxHeight: .infinity).pane(.page)
-                    }
-            }
+        // A note opens over the notes, with iOS's own back button to them. The recording sheet rises over both.
+        NavigationStack {
+            NotesPage(phone: phone, openSettings: {}, openSearch: {}).frame(maxWidth: .infinity, maxHeight: .infinity).pane(.page)
+                .onAppear { Signposts.end(.launchToPage) }
+                .navigationDestination(isPresented: Bindable(phone).isReading) {
+                    NotePage(phone: phone).frame(maxWidth: .infinity, maxHeight: .infinity).pane(.page)
+                }
         }
+        .recordingSheet(isUp: phone.isSheetUp, pull: { phone.pullDown() }) { RecordingPage(phone: phone) }
     }
-
 }
 
 /// The Puma keyboard, in the keyboard's own extension. It hands on SwiftUI's way to open Puma, the one a keyboard may use.
