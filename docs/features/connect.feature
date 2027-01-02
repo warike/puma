@@ -47,3 +47,18 @@ Feature: Connect Claude or ChatGPT
     Given an hour of meeting with three speakers
     Then each writer gets the same instructions and the whole transcript, the names and the person's own notes
     And This Mac reads every piece of what was said, a few pages at a time, and keeps the meeting, the names and the notes whole
+
+  Scenario: Apple's model reads a long meeting within its window
+    Given a meeting of 34 minutes or of two hours, in any language, with or without punctuation
+    When This Mac, or the phone's own model, writes its summary
+    Then every answer of the model is bounded, so a note that rambles cannot fill the window
+    And a piece the model finds too big is cut in two and both halves are read, in order, none left out
+    And when the last call is too big, what was said is boiled down once more and the summary is written
+    And it always ends: no piece is cut below 500 characters, and what still does not fit is said in Puma's words
+
+  Scenario: The model's troubles in Puma's words
+    When Apple's model fails: off, still getting ready, a device it does not run on, too long, a language it does not write, a refusal, busy, or stopped
+    Then the summary or the answer says one of Puma's own sentences with what to do next, never Apple's text
+    And on the Mac it adds "Or choose Claude or ChatGPT in Settings, Agents." where that helps, and points to System Settings
+    And on the phone it points to Settings, Apple Intelligence & Siri, and offers no other writer
+    And a summary that takes too long names "This Mac" on the Mac and "Apple's model" on the phone

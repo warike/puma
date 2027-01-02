@@ -14,7 +14,7 @@ public enum Writer: String, Sendable, CaseIterable {
         }
     }
 
-    public var name: String { provider?.name ?? "This Mac" }
+    public var name: String { provider?.name ?? PlatformWords.appleModel }
 }
 
 /// What a model is asked to write, and what it may read for it.
