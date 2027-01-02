@@ -16,7 +16,7 @@ Feature: A note and the search on the iPhone and the iPad
     And Move to Trash takes the note away and goes back to the notes
 
   Scenario: The search before words are typed
-    When I press Search on the iPhone
+    When I press Search in the Notetaker's header on the iPhone
     Then a sheet named Search rises with the system's field, "Titles and words"
     And Puma's mark on a round tile says "Find your notes" and "Search the titles and every word that was said."
     And the cross closes the sheet, and so does a swipe down
@@ -27,14 +27,22 @@ Feature: A note and the search on the iPhone and the iPad
     And each says its day and the words around where the word was said, as "Yesterday • “…then pricing, if there is time…”"
     And a note the words do not find is not there, and words with nothing found say "Nothing with “pricing”"
     And a note pressed there opens, and the sheet goes
+    And it finds notes only: a dictation with the word is in the Dictation tab, not here
 
   Scenario: The search keeps up with typing
     Given many notes
     When I type a letter more before the last search has ended
-    Then the results for the older words are dropped, and the last ones stay until the new ones come
+    Then the search for the older words stops between two notes, and what it found is dropped
+    And the last results stay until the new ones come
     And the screen does not wait for the search, which reads the notes away from the main thread
 
   Scenario: The search on the iPad
     Given the iPad's screen is wide
     Then the search is the field of the list itself, as the iPad's own lists have it
     And what it finds takes the list's place, and a note pressed there opens while the search stays for the way back
+
+  Scenario: One sheet at a time
+    Given a note is recorded and its sheet is pulled down into the black bar
+    When I open the search and press a note it found
+    Then the search's sheet gives way to the recording's sheet, which comes back
+    And two sheets never stand over the page at once

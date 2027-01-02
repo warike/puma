@@ -24,7 +24,7 @@ struct NotePage: View {
         .padding(.horizontal, Space.l).padding(.top, Space.l)
         .frame(maxWidth: Metrics.Phone.page, maxHeight: .infinity, alignment: .topLeading).frame(maxWidth: .infinity)
         .barMenu {
-            NoteMenuItems(transcript: { meeting.transcript }, hasTranscript: !meeting.turns.isEmpty, summary: meeting.note.summary, share: meeting.shared,
+            NoteMenuItems(transcript: { meeting.transcript }, hasTranscript: !meeting.turns.isEmpty, summary: meeting.note.summary, share: .init(meeting.note, voices: meeting.voices),
                           isFinished: meeting.phase == .done) { phone.delete(meeting.note.id) }
         }
     }

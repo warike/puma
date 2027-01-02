@@ -42,10 +42,17 @@ public struct MeetingSearch: Sendable {
     }
 
     /// Only the notes that have a word of the question, the best match first, each with its glimpse: what the phone's
-    /// search lists. A question of no words finds nothing. The glimpse comes from the same reading as the score.
+    /// search lists. A question of no words finds nothing. The glimpse comes from the same reading as the score. A search
+    /// whose task is cancelled, as when newer words replace it, stops between notes and finds nothing.
     public func found(_ notes: [Note]) -> [Found] {
         guard !keys.isEmpty else { return [] }
-        let counted = notes.map(count), scores = Self.bm25(counted, keys: keys.count)
+        var counted: [Counted] = []
+        counted.reserveCapacity(notes.count)
+        for note in notes {
+            if Task.isCancelled { return [] }
+            counted.append(count(note))
+        }
+        let scores = Self.bm25(counted, keys: keys.count)
         return Self.order(scores).filter { scores[$0] > 0 }.map { Found(note: notes[$0], glimpse: glimpse(notes[$0], counted[$0])) }
     }
 

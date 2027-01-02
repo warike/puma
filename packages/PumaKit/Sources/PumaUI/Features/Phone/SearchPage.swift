@@ -13,7 +13,7 @@ struct SearchPage: View {
     var body: some View {
         let found = search.found
         return PageScroll {
-            VStack(alignment: .leading, spacing: Space.m) {
+            LazyVStack(alignment: .leading, spacing: Space.m) {
                 if !search.hasWords {
                     EmptyPicture("Find your notes", words: "Search the titles and every word that was said.").padding(.top, Space.xxl + Space.xxl + Space.xxl)
                 } else if !found.isEmpty {

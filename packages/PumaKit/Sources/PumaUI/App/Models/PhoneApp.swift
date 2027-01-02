@@ -6,7 +6,7 @@ import PumaCore
 @MainActor @Observable public final class PhoneApp {
     public let app: AppModel
     @ObservationIgnored public let keyboard: KeyboardBridge
-    /// The search of the notes, with the Mac's own search (ADR 0002).
+    /// The search of the notes, with the Mac's own search (ADR 0002). Notes only: the dictations have their own tab.
     @ObservationIgnored public let search: NoteSearch
     /// The note on the screen; nil: the notes.
     public private(set) var reading: UUID?
@@ -30,7 +30,7 @@ import PumaCore
         self.keepOn = keepOn
         readInput = input
         keyboard = KeyboardBridge(app: app, line: line) { input() == .on }
-        search = NoteSearch { [notes = app.notes] in notes.saved }
+        search = NoteSearch { [notes = app.notes] in notes.saved.filter { $0.kind == .notetaker } }
         app.notetaker.onNews = { [weak self] in self?.heard($0) }
     }
 
@@ -145,7 +145,7 @@ import PumaCore
     /// (`drafting`), so the list does not change with every word of it.
     public var days: [NoteDay] {
         let draft = drafting
-        return NoteDay.group(app.notes.saved.filter { $0.id != draft })
+        return NoteDay.group(app.notes.saved.filter { $0.kind == .notetaker && $0.id != draft })
     }
 
     /// The note being recorded, or whose last words are being written.

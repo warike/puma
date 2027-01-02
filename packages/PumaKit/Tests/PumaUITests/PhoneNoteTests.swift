@@ -81,6 +81,17 @@ import Testing
         #expect(!search.hasWords && search.hits.isEmpty && !search.isLooking)
     }
 
+    /// The Notetaker lists and finds notes only: the dictations have their own tab.
+    @Test func theNotetakerListsAndFindsNotesOnly() async {
+        let bench = await Bench(notes: Self.notes), phone = PhoneApp(app: bench.app, line: HandKeyboard())
+        #expect(Set(phone.days.flatMap(\.notes).map(\.id)) == [Self.notes[0].id, Self.notes[1].id])
+        phone.search.open()
+        phone.search.type("kiln")
+        await phone.search.finding?.value
+        #expect(phone.search.hits.isEmpty)
+        #expect(!phone.search.isLooking)
+    }
+
     /// Move to Trash in the note's menu: the note is gone, and its page with it.
     @Test func moveToTrashClosesTheNote() async {
         let bench = await Bench(notes: Self.notes), phone = PhoneApp(app: bench.app, line: HandKeyboard())

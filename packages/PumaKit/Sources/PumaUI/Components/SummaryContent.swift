@@ -41,15 +41,29 @@ public struct SummaryContent<Written: View, Missing: View>: View {
 /// What can be done with a note, in its `MoreMenu`: the same lines, in the same order, on the Mac and on the phone.
 /// `share`: the note as it is shared, where the menu holds Share too; the Mac's note has its own button for it.
 public struct NoteMenuItems: View {
+    /// The note as it is shared, written only when the person shares it: a two-hour note is long, and the menu draws
+    /// with every change of the page.
+    public struct Shared: Transferable, Sendable {
+        private let note: Note
+        private let voices: Voices
+
+        public init(_ note: Note, voices: Voices) {
+            self.note = note
+            self.voices = voices
+        }
+
+        public static var transferRepresentation: some TransferRepresentation { ProxyRepresentation { Material.shared($0.note, voices: $0.voices) } }
+    }
+
     private let transcript: () -> String
     private let hasTranscript: Bool
     private let summary: String?
-    private let share: String?
+    private let share: Shared?
     private let isFinished: Bool
     private let trash: () -> Void
 
     /// `transcript`: made only when it is copied. `isFinished`: the note is no longer recorded, so it can be shared and trashed.
-    public init(transcript: @escaping () -> String, hasTranscript: Bool, summary: String?, share: String? = nil, isFinished: Bool, trash: @escaping () -> Void) {
+    public init(transcript: @escaping () -> String, hasTranscript: Bool, summary: String?, share: Shared? = nil, isFinished: Bool, trash: @escaping () -> Void) {
         self.transcript = transcript
         self.hasTranscript = hasTranscript
         self.summary = summary
@@ -62,7 +76,7 @@ public struct NoteMenuItems: View {
         MenuItem(.copyTranscript) { Clipboard.copy(transcript()) }.disabled(!hasTranscript)
         MenuItem(.copySummary) { Clipboard.copy(summary ?? "") }.disabled(summary == nil)
         if let share {
-            ShareLink(item: share) {
+            ShareLink(item: share, preview: SharePreview("Note")) {
                 // lint:allow edge-icon the system draws the lines of a menu, and their signs
                 Label { Text("Share") } icon: { Image(systemName: "square.and.arrow.up") }
             }

@@ -95,6 +95,17 @@ import Testing
         #expect(MeetingSearch("  ").found(notes).isEmpty)
     }
 
+    /// A search that newer typing replaced stops between notes, and finds nothing.
+    @Test func aCancelledSearchStops() async {
+        let notes = Self.filler(60, summary: 1_000)
+        let found = await Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return MeetingSearch("plan").found(notes).count
+        }.value
+        #expect(found == 0)
+        #expect(!MeetingSearch("plan").found(notes).isEmpty)
+    }
+
     /// A result says where the word was said: a few words around it, cut with "…"; a note whose title alone has it, nothing.
     @Test func aGlimpseShowsTheWordsAroundIt() {
         var said = Self.meeting(0, summary: "The pricing page goes out on Tuesday.")
