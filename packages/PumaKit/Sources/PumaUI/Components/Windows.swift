@@ -34,20 +34,28 @@ private final class FirstClickHost<Content: View>: NSHostingView<Content> {
 }
 
 /// The one way to keep a window from the person at the Mac, for a test and the walk. What is in it is drawn and answers
-/// VoiceOver's questions, but it shows nowhere and takes no click.
+/// VoiceOver's questions, but it shows nowhere, takes no click, and stays out of Mission Control, the window cycle and
+/// the Window menu. The first one makes the process an accessory: out of the Dock and the app switcher.
 @MainActor public enum Unseen {
-    /// A plain window for a test, of this size. What it holds is its `contentView`.
+    /// A plain window for a test, of this size, off every screen. What it holds is its `contentView`.
     public static func window(size: CGSize) -> NSWindow {
         let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         hide(window)
+        // Below and left of every screen. A borderless window is not pulled back onto one.
+        let screens = NSScreen.screens.reduce(NSRect.zero) { $0.union($1.frame) }
+        window.setFrameOrigin(NSPoint(x: screens.minX - size.width - Metrics.offScreen, y: screens.minY - size.height - Metrics.offScreen))
         return window
     }
 
-    /// A window that the app places itself.
+    /// A window that the app places itself. It stays where the app puts it, hidden there: the app measures its windows
+    /// against their screen, how tall a page may grow and where the island stands, and off every screen it has none.
     static func hide(_ window: NSWindow) {
+        if NSApplication.shared.activationPolicy() != .accessory { NSApplication.shared.setActivationPolicy(.accessory) }
         window.alphaValue = 0
         window.ignoresMouseEvents = true
+        window.collectionBehavior = [.transient, .ignoresCycle, .fullScreenNone]
+        window.isExcludedFromWindowsMenu = true
     }
 }
 
