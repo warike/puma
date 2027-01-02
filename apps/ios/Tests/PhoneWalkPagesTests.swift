@@ -33,6 +33,8 @@ extension PhoneWalkTests {
         hears(PhoneWalk.words, in: host)
         finish(in: host)
         fieldGets(PhoneWalk.words, field)
+        // The host and its keyboard go, so nothing keeps Puma ready once its bar is pressed.
+        host.terminate()
         app.activate()
         app.buttons["End the ready time"].tap()
         XCTAssertTrue(app.buttons["Make Puma ready"].waitForExistence(timeout: 10))

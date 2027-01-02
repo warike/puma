@@ -52,7 +52,7 @@ struct NotePage: View {
                     if let wait = phone.summaryWait {
                         Hint(wait.words, symbol: "info.circle")
                     } else {
-                        Button("Write the summary") { phone.app.after.summarize(meeting.note.id) }.buttonStyle(.filled())
+                        Button("Write the summary") { phone.app.after.summarize(meeting.note.id) }.buttonStyle(.filled(height: Metrics.touch))
                     }
                 }
             }

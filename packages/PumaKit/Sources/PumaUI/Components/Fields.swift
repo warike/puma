@@ -71,6 +71,7 @@ public struct TitleField: View {
     private let prompt: String
     private let text: String
     private let edit: @MainActor (String) -> Void
+    @FocusState private var isTyping: Bool
 
     public init(_ prompt: String, text: String, edit: @escaping @MainActor (String) -> Void) {
         self.prompt = prompt
@@ -84,13 +85,22 @@ public struct TitleField: View {
         // system's field keeps its grey words to one line, so they are drawn under it. A return types no new line.
         ZStack(alignment: .topLeading) {
             if text.isEmpty { Text(prompt).textStyle(.noteTitle, .faint).lineLimit(2).accessibilityHidden(true) }
-            TextField(prompt, text: Binding(reading: text) { edit($0.replacing("\n", with: " ")) }, prompt: Text(verbatim: ""), axis: .vertical)
-                .lineLimit(1...2).textFieldStyle(.plain).textStyle(.noteTitle)
+            TextField(prompt, text: Binding(reading: text) { typed in
+                let (title, isDone) = Self.typed(typed)
+                edit(title)
+                if isDone { isTyping = false }
+            }, prompt: Text(verbatim: ""), axis: .vertical)
+                .lineLimit(1...2).textFieldStyle(.plain).textStyle(.noteTitle).submitLabel(.done).focused($isTyping)
         }
         #else
         TextField(prompt, text: Binding(reading: text, edit: edit), prompt: Text(prompt).foregroundStyle(Palette.faint))
             .textFieldStyle(.plain).textStyle(.noteTitle)
         #endif
+    }
+
+    /// What was typed into a field of two lines: Return ends the title, as Done, and leaves nothing of itself in it.
+    static func typed(_ words: String) -> (title: String, isDone: Bool) {
+        words.contains("\n") ? (words.replacing("\n", with: ""), true) : (words, false)
     }
 }
 

@@ -47,6 +47,15 @@ public struct ToastStack: View {
 
 /// One toast: a sign for success, warning and danger, the title and one quiet line, then its button and the cross, on
 /// their middle.
+extension ToastStack {
+    /// The height of a toast's button: a finger's target on the phone, the Mac's control beside the pointer.
+    #if os(iOS)
+    static let actionHeight: CGFloat = Metrics.touch
+    #else
+    static let actionHeight: CGFloat = Metrics.control
+    #endif
+}
+
 private struct ToastCard: View {
     private let toast: Toast
     private let place: ToastStack.Place
@@ -92,11 +101,11 @@ private struct ToastCard: View {
             VStack(alignment: .leading, spacing: Space.xxs) {
                 Text(toast.title).textStyle(isIsland ? .strong : .bodyStrong, isIsland ? .island : .ink).lineLimit(lines)
                 if let line = toast.line { Text(line).textStyle(isIsland ? .detail : .body, isIsland ? .islandSoft : .soft).lineLimit(lines) }
-                if isLarge, let action = toast.action { Button(action.name, action: act).buttonStyle(.filled(isMain: true)).padding(.top, Space.s) }
+                if isLarge, let action = toast.action { Button(action.name, action: act).buttonStyle(.filled(isMain: true, height: ToastStack.actionHeight)).padding(.top, Space.s) }
             }
             .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             if !isLarge, let action = toast.action {
-                if isIsland { IslandAction(action.name, isMain: true, act: act) } else { Button(action.name, action: act).buttonStyle(.filled(isMain: true)) }
+                if isIsland { IslandAction(action.name, isMain: true, act: act) } else { Button(action.name, action: act).buttonStyle(.filled(isMain: true, height: ToastStack.actionHeight)) }
             }
             if isIsland { IslandDot(.close, size: Metrics.Island.close, act: dismiss) } else { IconButton("xmark", "Dismiss", edge: .trailing, act: dismiss) }
         }

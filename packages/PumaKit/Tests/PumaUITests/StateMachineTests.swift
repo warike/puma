@@ -173,11 +173,14 @@ struct Step<State: Equatable & Sendable, Move: Sendable>: Sendable, CustomTestSt
         Step(.up(.recording), .lower, .going(.recording)), Step(.going(.recording), .isGone, .gone),
         // Put up again while it still goes down: up, and the end of the old slide comes too late to take it away.
         Step(.going(.recording), .raise(.recording), .up(.recording)), Step(.going(.search), .raise(.recording), .up(.recording)),
+        Step(.up(.search), .lower, .going(.search)), Step(.going(.search), .isGone, .gone), Step(.going(.search), .raise(.search), .up(.search)),
+        Step(.going(.recording), .raise(.search), .up(.search)),
     ]
 
     static let refused: [Step<Stage, Stage.Move>] = [
         Step(.gone, .lower, nil), Step(.gone, .isGone, nil), Step(.up(.recording), .raise(.recording), nil),
-        Step(.up(.recording), .isGone, nil), Step(.going(.search), .lower, nil),
+        Step(.up(.recording), .isGone, nil), Step(.going(.search), .lower, nil), Step(.up(.search), .raise(.search), nil),
+        Step(.up(.search), .isGone, nil), Step(.going(.recording), .lower, nil),
     ]
 
     @Test(arguments: allowed) func anAllowedMoveLands(_ step: Step<Stage, Stage.Move>) { #expect(step.from.after(step.move) == step.to) }

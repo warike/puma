@@ -156,6 +156,18 @@ import UIKit
         #expect(abs(more - two) < 1, "a title takes more than two lines: \(more) against \(two)")
     }
 
+    /// Return ends the title as Done does, and leaves no new line and no space in it; other letters keep typing.
+    @Test func returnEndsTheTitle() {
+        #expect(TitleField.typed("Supplier call\n") == ("Supplier call", true))
+        #expect(TitleField.typed("Supplier\n call") == ("Supplier call", true))
+        #expect(TitleField.typed("Supplier ca") == ("Supplier ca", false))
+    }
+
+    /// A toast's button on the phone is a finger's target high.
+    @Test func aToastsButtonIsAFingersTarget() {
+        #expect(ToastStack.actionHeight >= Metrics.touch)
+    }
+
     /// The search field's cursor is Puma's ink, as the tabs are, not the system's blue, in light and in dark.
     @Test func theSearchFieldsCursorIsPumasInk() {
         _ = Text("Dictation").pageSearch("Search dictations", text: "") { _ in }
