@@ -84,17 +84,17 @@ import XCTest
         let origin = app.coordinate(withNormalizedOffset: .zero), top = words.frame.minY - 60
         origin.withOffset(CGVector(dx: words.frame.midX, dy: top))
             .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: words.frame.midX, dy: app.frame.maxY - 10)), withVelocity: .fast, thenHoldForDuration: 0)
-        // The sheet's own bar goes with it, and the same bar stands at the foot, named by its note.
-        gone(app.otherElements["Sheet bar"])
+        // The sheet's own bar, "Recording" after its time, goes with it; the same bar stands at the foot, named by its note.
+        let sheetWords = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH ', Recording'")).firstMatch
+        gone(sheetWords)
         let bar = app.otherElements["Black bar"].firstMatch
         XCTAssertTrue(bar.waitForExistence(timeout: 5), "the sheet went into the black bar")
         picture("R18-3-bar", of: app)
         bar.tap()
-        let sheetBar = app.otherElements["Sheet bar"].firstMatch
-        XCTAssertTrue(sheetBar.waitForExistence(timeout: 5))
+        XCTAssertTrue(sheetWords.waitForExistence(timeout: 5), "the sheet came back with its own bar")
         gone(app.otherElements["Black bar"])
         picture("R18-4-back", of: app)
-        sheetBar.buttons["Stop"].tap()
+        app.buttons["Stop"].firstMatch.tap()
         // The note opens on its pages: the segmented control names them.
         let header = app.buttons.matching(NSPredicate(format: "label ==[c] 'Summary' OR label ==[c] 'Transcript'")).firstMatch
         XCTAssertTrue(header.waitForExistence(timeout: 30))
