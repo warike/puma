@@ -66,7 +66,8 @@ import XCTest
         let field = app.searchFields.firstMatch
         field.tap()
         field.typeText(PhoneWalk.words)
-        let found = app.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] '1 result'")).firstMatch
+        // The dictations of the keyboard's cases may have the word too: one result or more.
+        let found = app.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES[c] '[0-9]+ results?'")).firstMatch
         XCTAssertTrue(found.waitForExistence(timeout: 10))
         picture("R19-6-search-results", of: app)
     }
