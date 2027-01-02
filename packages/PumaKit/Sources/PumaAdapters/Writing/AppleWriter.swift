@@ -38,7 +38,7 @@ enum AppleWriter {
             var fit = limit, material = try await shorter(task.material, within: fit, boil: boil)
             while true {
                 do {
-                    return try await model(task.instructions, material.text, summaryTokens, onText)
+                    return whole(try await model(task.instructions, material.text, summaryTokens, onText))
                 } catch let error as LanguageModelSession.GenerationError {
                     guard case .exceededContextWindowSize = error else { throw error }
                     let half = material.said.count / 2
@@ -48,6 +48,20 @@ enum AppleWriter {
                 }
             }
         } catch { throw AppleTrouble.sentence(for: error) }
+    }
+
+    /// An answer long enough to have reached its bound may stop inside a line. Its last, unfinished line is then left
+    /// out, and a heading that would stand last with nothing under it; an answer of one line ends at its last whole
+    /// sentence. This SDK does not say when the bound stopped it, and even at two characters a token a shorter answer
+    /// cannot reach it.
+    static func whole(_ answer: String) -> String {
+        let text = answer.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.count >= summaryTokens * 2, let last = text.last, !".!?".contains(last) else { return answer }
+        var lines = text.split(separator: "\n", omittingEmptySubsequences: false)
+        guard lines.count > 1 else { return text.lastIndex { ".!?".contains($0) }.map { String(text[...$0]) } ?? answer }
+        lines.removeLast()
+        while let end = lines.last, end.allSatisfy(\.isWhitespace) || end.hasPrefix("#") { lines.removeLast() }
+        return lines.joined(separator: "\n")
     }
 
     /// A long meeting is first boiled down, every piece of what was said in turn, until it fits. What is known of it (the

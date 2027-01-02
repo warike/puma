@@ -52,6 +52,7 @@ Feature: Connect Claude or ChatGPT
     Given a meeting of 34 minutes or of two hours, in any language, with or without punctuation
     When This Mac, or the phone's own model, writes its summary
     Then every answer of the model is bounded, so a note that rambles cannot fill the window
+    And a summary stopped by its bound ends on its last whole line
     And a piece the model finds too big is cut in two and both halves are read, in order, none left out
     And when the last call is too big, what was said is boiled down once more and the summary is written
     And it always ends: no piece is cut below 500 characters, and what still does not fit is said in Puma's words

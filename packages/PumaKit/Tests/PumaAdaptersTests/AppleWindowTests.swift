@@ -113,6 +113,32 @@ enum InventedTalk {
         #expect(window.calls.count == 1 && window.calls[0].answer == AppleWriter.summaryTokens)
     }
 
+    private static func summary(_ answer: String) async throws -> String {
+        try await AppleWriter.write(Self.meeting("We keep the old supplier."), model: { _, _, _, _ in answer }) { _ in }
+    }
+
+    private static let bullets = String(repeating: "- ACME moves the pricing review to Friday\n", count: 80)
+
+    @Test func aListStoppedByItsBoundLeavesOutOnlyItsUnfinishedLine() async throws {
+        let summary = try await Self.summary(Self.bullets + "- ACME moves the pri")
+        #expect(summary == Self.bullets.trimmingCharacters(in: .newlines), "every whole bullet is kept, though none ends in a full stop")
+    }
+
+    @Test func oneLongParagraphStoppedByItsBoundEndsOnItsLastWholeSentence() async throws {
+        let said = String(repeating: "ACME moves the pricing review to Friday. ", count: 80)
+        #expect(try await Self.summary(said + "ACME moves the pri") == said.trimmingCharacters(in: .whitespaces))
+    }
+
+    @Test func aHeadingLeftLastWithNothingUnderItIsLeftOut() async throws {
+        let summary = try await Self.summary(Self.bullets + "\n## Next steps\n- Alex sends the pri")
+        #expect(summary == Self.bullets.trimmingCharacters(in: .newlines))
+    }
+
+    @Test func anAnswerTooShortToReachItsBoundIsKeptAsItIs() async throws {
+        let short = "# ACME supplier\n## Next steps\n- Keep the old supplier"
+        #expect(try await Self.summary(short) == short)
+    }
+
     @Test func aStopBetweenPiecesStopsThere() async {
         let calls = Task { () -> Int in
             let window = ModelWindow()
