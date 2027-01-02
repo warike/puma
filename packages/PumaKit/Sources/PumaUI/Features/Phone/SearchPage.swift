@@ -11,16 +11,15 @@ struct SearchPage: View {
     private var search: NoteSearch { phone.search }
 
     var body: some View {
-        PageScroll {
+        let found = search.found
+        return PageScroll {
             VStack(alignment: .leading, spacing: Space.m) {
                 if !search.hasWords {
                     EmptyPicture("Find your notes", words: "Search the titles and every word that was said.").padding(.top, Space.xxl + Space.xxl)
-                } else if !search.hits.isEmpty {
-                    SectionHeader(search.hits.count == 1 ? "1 result" : "\(search.hits.count) results")
-                    ForEach(search.hits) { hit in
-                        if let note = phone.app.notes.note(hit.id) {
-                            NoteRow(note.shortTitle, stage: .found(day: note.date.dayTitle, glimpse: hit.glimpse), isOpen: phone.reading == note.id) { open(note) }
-                        }
+                } else if !found.isEmpty {
+                    SectionHeader(found.count == 1 ? "1 result" : "\(found.count) results")
+                    ForEach(found) { item in
+                        NoteRow(item.note.shortTitle, stage: .found(day: item.note.date.dayTitle, glimpse: item.glimpse), isOpen: phone.reading == item.id) { open(item.note) }
                     }
                 } else if !search.isLooking {
                     Text("Nothing with “\(search.text)”").textStyle(.body, .soft)

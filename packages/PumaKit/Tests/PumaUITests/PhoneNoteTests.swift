@@ -39,7 +39,7 @@ import Testing
         search.type("pricing")
         #expect(search.isLooking)
         await search.finding?.value
-        #expect(search.hits.map(\.id) == MeetingSearch("pricing").found(notes).map(\.id))
+        #expect(search.hits.map(\.id) == MeetingSearch("pricing").found(notes).map(\.note.id))
         #expect(search.hits.first { $0.id == notes[0].id }?.glimpse == "…posters and pricing, if there is time…")
         search.close()
         #expect(!search.isOpen && search.hits.isEmpty)
@@ -56,6 +56,29 @@ import Testing
         await search.finding?.value
         #expect(search.text == "kiln" && !search.isLooking)
         #expect(search.hits.map(\.id) == [notes[2].id])
+    }
+
+    /// A note deleted while it shows among the results leaves them, and the count with it.
+    @Test func aDeletedNoteLeavesTheResults() async {
+        var notes = Self.notes
+        let search = NoteSearch { notes }
+        search.open()
+        search.type("pricing")
+        await search.finding?.value
+        #expect(Set(search.found.map(\.id)) == [Self.notes[0].id, Self.notes[1].id])
+        notes.removeFirst()
+        #expect(search.found.map(\.id) == [Self.notes[1].id])
+    }
+
+    /// Words with nothing to search for stop the search that runs, and show the picture again.
+    @Test func noWordsStopTheSearch() async {
+        let notes = Self.notes, search = NoteSearch { notes }
+        search.open()
+        search.type("pricing")
+        let running = search.finding
+        search.type(" ")
+        #expect(running?.isCancelled == true)
+        #expect(!search.hasWords && search.hits.isEmpty && !search.isLooking)
     }
 
     /// Move to Trash in the note's menu: the note is gone, and its page with it.

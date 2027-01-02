@@ -18,7 +18,7 @@ import Testing
         case opening, tookTooLong, codeExpired, refused, signedOut, notChosen, macOff, macOffNote
         case shortcuts, shortcutListening, shortcutConflict, shortcutSaved
         case phoneNotes, phoneFreshNotes, phoneRecording, keyboardReady, keyboardListening
-        case phoneNoteThoughts, phoneNoteTranscript, phoneNoteSummary, phoneSearchEmpty, phoneSearchResults
+        case phoneNoteThoughts, phoneNoteTranscript, phoneNoteSummary, phoneSearchEmpty, phoneSearchResults, phoneSearchList
         case toastWindow, toastStack, notchToast, assigning, answer, homeSettings
     }
 
@@ -387,7 +387,7 @@ struct Button: Hashable {
              .signedOut, .notChosen, .macOff:
             await signIn()
         case .phoneNotes, .phoneFreshNotes, .phoneRecording, .keyboardReady, .keyboardListening, .phoneNoteThoughts, .phoneNoteTranscript, .phoneNoteSummary,
-             .phoneSearchEmpty, .phoneSearchResults:
+             .phoneSearchEmpty, .phoneSearchResults, .phoneSearchList:
             await handheld?.settle()  // see Handheld
         }
     }

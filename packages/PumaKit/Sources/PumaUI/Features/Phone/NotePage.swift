@@ -15,7 +15,7 @@ struct NotePage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.l) {
             VStack(alignment: .leading, spacing: Space.xs) {
-                TitleField("New note", text: meeting.note.title ?? meeting.note.shortTitle) { meeting.edit(title: $0) }.id(meeting.id)
+                TitleField(meeting.note.shortTitle, text: meeting.note.title ?? "") { meeting.edit(title: $0) }.id(meeting.id)
                 Text(facts).textStyle(.detail, .soft)
             }
             PartTabs("Pages of the note", selection: $meeting.tab, parts: [(.thoughts, "My thoughts"), (.transcript, "Transcript"), (.summary, "Summary")])
@@ -23,23 +23,16 @@ struct NotePage: View {
         }
         .padding(.horizontal, Space.page).padding(.top, Space.l)
         .frame(maxWidth: Metrics.Phone.page, maxHeight: .infinity, alignment: .topLeading).frame(maxWidth: .infinity)
-        .toolbar { ToolbarItem(placement: .primaryAction) { more } }
+        .barMenu {
+            NoteMenuItems(transcript: { meeting.transcript }, hasTranscript: !meeting.turns.isEmpty, summary: meeting.note.summary, share: meeting.shared,
+                          isFinished: meeting.phase == .done) { phone.delete(meeting.note.id) }
+        }
     }
 
     /// "Yesterday • 16:40 • 24 min".
     private var facts: String {
         let note = meeting.note
         return [note.date.dayTitle, note.date.time, note.seconds.minutes].joined(separator: " • ")
-    }
-
-    /// What the Mac's note can do, in the same words and order.
-    private var more: some View {
-        MoreMenu {
-            MenuItem(.copyTranscript) { Clipboard.copy(meeting.transcript) }.disabled(meeting.turns.isEmpty)
-            MenuItem(.copySummary) { Clipboard.copy(meeting.note.summary ?? "") }.disabled(meeting.note.summary == nil)
-            ShareLink(item: meeting.shared) { Text("Share") }.disabled(meeting.phase != .done)
-            Section { MenuItem(.moveToTrash) { phone.delete(meeting.note.id) }.disabled(meeting.phase != .done) }
-        }
     }
 
     @ViewBuilder private var page: some View {
@@ -51,24 +44,14 @@ struct NotePage: View {
             } else {
                 Conversation(meeting.turns, voices: meeting.voices, offersWayDown: true)
             }
-        case .summary: PageScroll { summary.frame(maxWidth: .infinity, alignment: .leading) }
-        }
-    }
-
-    /// The Mac's summary page, in the phone's room: no choice of writer, since the phone writes with its own model only.
-    private var summary: some View {
-        VStack(alignment: .leading, spacing: Space.l) {
-            if let step = meeting.step { StepCard(step.doing, step: step.rawValue, of: 3) }
-            switch meeting.summaryStage {
-            case .writing(let draft): Group { if draft.isEmpty { WaitingLines() } else { MarkdownText(draft, tone: .faint) } }.shimmer()
-            case .afterTheMeeting: Text("The summary is written when the meeting ends.").textStyle(.body, .soft)
-            case .written(let summary): MarkdownText(summary)
-            case .missing(let trouble):
-                if let trouble { Text(trouble).textStyle(.body, .alarm) }
-                if phone.app.preferences.writer != nil {
-                    Button("Write the summary") { phone.app.after.summarize(meeting.note.id) }.buttonStyle(.filled()).disabled(!meeting.hasSomethingToRead)
+        case .summary:
+            // The Mac's summary page, in the phone's room: no choice of writer, since the phone writes with its own model only.
+            PageScroll {
+                SummaryContent(meeting.summaryStage, step: meeting.step.map { ($0.doing, $0.rawValue) }) {} missing: {
+                    if phone.app.preferences.writer != nil {
+                        Button("Write the summary") { phone.app.after.summarize(meeting.note.id) }.buttonStyle(.filled()).disabled(!meeting.hasSomethingToRead)
+                    }
                 }
-            case .waiting: EmptyView()
             }
         }
     }

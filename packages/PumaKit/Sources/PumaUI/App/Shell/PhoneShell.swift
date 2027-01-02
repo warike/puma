@@ -5,18 +5,26 @@ import SwiftUI
 /// notes rises in a sheet on the iPhone; on the iPad it is the list's own field, and what it finds takes the list's place.
 public struct PhoneShell: View {
     private let phone: PhoneApp
+    /// Where the search stands when a test says so; nil: as wide as the screen is.
+    private let placed: SearchPlace?
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var width
     #endif
 
-    public init(phone: PhoneApp) { self.phone = phone }
+    public init(phone: PhoneApp) { self.init(phone: phone, place: nil) }
+
+    /// `place`: the search in the list, as on the iPad, where the screen is not wide.
+    init(phone: PhoneApp, place: SearchPlace?) {
+        self.phone = phone
+        placed = place
+    }
 
     /// Where the search stands: over the page on a narrow screen, in the list on a wide one.
     private var place: SearchPlace {
         #if os(iOS)
-        width == .regular ? .list : .page
+        placed ?? (width == .regular ? .list : .page)
         #else
-        .page
+        placed ?? .page
         #endif
     }
 
@@ -39,20 +47,26 @@ public struct PhoneShell: View {
 
     /// A note opens over the notes, with iOS's own back button to them.
     private var notes: some View {
-        let search = phone.search, isListing = place == .list
-        return NavigationStack {
-            Group {
-                if isListing, search.isOpen { SearchPage(phone: phone, place: .list) } else { NotesPage(phone: phone) }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity).pane(.page)
-            .onAppear { Signposts.end(.launchToPage) }
-            .navigationTitle("Notes").barHidden(!isListing)
-            .pageSearch("Titles and words", text: search.text, place: .list, isOpen: isListing && search.isOpen) { isUp in
-                if isUp { search.open() } else { search.close() }
-            } edit: { search.type($0) }
-            .navigationDestination(isPresented: Bindable(phone).isReading) {
+        NavigationStack {
+            list.navigationDestination(isPresented: Bindable(phone).isReading) {
                 NotePage(phone: phone).frame(maxWidth: .infinity, maxHeight: .infinity).pane(.page)
             }
+        }
+    }
+
+    /// The notes, or on the iPad what its list's own field finds in their place. The iPhone's notes draw their own header.
+    @ViewBuilder private var list: some View {
+        let search = phone.search
+        if place == .list {
+            Group { if search.isOpen { SearchPage(phone: phone, place: .list) } else { NotesPage(phone: phone) } }
+                .frame(maxWidth: .infinity, maxHeight: .infinity).pane(.page).navigationTitle("Notes")
+                .onAppear { Signposts.end(.launchToPage) }
+                .pageSearch("Titles and words", text: search.text, place: .list, isOpen: search.isOpen) { isUp in
+                    if isUp { search.open() } else { search.close() }
+                } edit: { search.type($0) }
+        } else {
+            NotesPage(phone: phone).frame(maxWidth: .infinity, maxHeight: .infinity).pane(.page).navigationTitle("Notes").barHidden()
+                .onAppear { Signposts.end(.launchToPage) }
         }
     }
 }

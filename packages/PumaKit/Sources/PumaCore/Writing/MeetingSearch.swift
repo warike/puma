@@ -17,14 +17,14 @@ public struct MeetingSearch: Sendable {
 
     public init(_ question: String) {
         var keys: [UInt64] = []
-        Self.scan(question) { if !keys.contains($0) { keys.append($0) } }
+        Self.scan(question) { key, _ in if !keys.contains(key) { keys.append(key) } }
         self.keys = keys
     }
 
     /// The words of a text as the search counts them.
     public static func terms(_ text: String) -> [String] {
         var out: [String] = []
-        scan(text, folded: { out.append($0) }) { _ in }
+        scan(text, folded: { out.append($0) }) { _, _ in }
         return out
     }
 
@@ -35,43 +35,58 @@ public struct MeetingSearch: Sendable {
         return Self.order(scores(notes)).map { notes[$0] }
     }
 
-    /// Only the notes that have a word of the question, the best match first: what the phone's search lists. A question
-    /// of no words finds nothing.
-    public func found(_ notes: [Note]) -> [Note] {
+    /// A note the search found, and the words around where the question's word was said.
+    public struct Found: Sendable {
+        public let note: Note
+        public let glimpse: String?
+    }
+
+    /// Only the notes that have a word of the question, the best match first, each with its glimpse: what the phone's
+    /// search lists. A question of no words finds nothing. The glimpse comes from the same reading as the score.
+    public func found(_ notes: [Note]) -> [Found] {
         guard !keys.isEmpty else { return [] }
-        let scores = scores(notes)
-        return Self.order(scores).filter { scores[$0] > 0 }.map { notes[$0] }
+        let counted = notes.map(count), scores = Self.bm25(counted, keys: keys.count)
+        return Self.order(scores).filter { scores[$0] > 0 }.map { Found(note: notes[$0], glimpse: glimpse(notes[$0], counted[$0])) }
     }
 
     /// A few words around the first word of the question in what was said, else in the summary: "…then pricing, if there
-    /// is time…". Nil when only the title or the guests have it.
+    /// is time…", without the speaker's name. Nil when only the title or the guests have it.
     public func glimpse(of note: Note) -> String? {
         guard !keys.isEmpty else { return nil }
-        for text in note.shownTurns.lazy.flatMap(\.sentences) + [note.summary ?? ""] {
-            let words = text.split(whereSeparator: \.isWhitespace)
-            guard let at = words.firstIndex(where: has) else { continue }
-            let from = max(0, at - Self.glimpseBefore), to = min(words.count, at + Self.glimpseAfter + 1)
-            return (from > 0 ? "…" : "") + words[from..<to].joined(separator: " ") + (to < words.count ? "…" : "")
+        return glimpse(note, count(note))
+    }
+
+    private func glimpse(_ note: Note, _ counted: Counted) -> String? {
+        if let at = counted.first[Part.said] {
+            let voices = Voices(names: note.names), names = (note.turns ?? []).compactMap { $0.who.isEmpty ? nil : voices.plain($0.who) + ": " }
+            return Self.around(note.text, at: at, names: names)
         }
-        return nil
+        return counted.first[Part.summary].flatMap { Self.around(note.summary ?? "", at: $0, names: []) }
+    }
+
+    /// The words of the line of `text` around the word that starts at byte `at`; a line that starts with one of `names`
+    /// shows without it.
+    private static func around(_ text: String, at: Int, names: [String]) -> String? {
+        let bytes = Array(text.utf8)
+        guard at < bytes.count else { return nil }
+        var start = at, end = at
+        while start > 0, bytes[start - 1] != 0x0A { start -= 1 }
+        while end < bytes.count, bytes[end] != 0x0A { end += 1 }
+        if let name = names.first(where: { bytes[start..<end].starts(with: $0.utf8) }), start + name.utf8.count <= at { start += name.utf8.count }
+        let line = Array(bytes[start..<end]), words = line.split(separator: 0x20)
+        guard let hit = words.firstIndex(where: { $0.endIndex > at - start }) else { return nil }
+        let from = max(0, hit - glimpseBefore), to = min(words.count, hit + glimpseAfter + 1)
+        let shown = words[from..<to].map { String(decoding: $0, as: UTF8.self) }.joined(separator: " ")
+        return (from > 0 ? "…" : "") + shown + (to < words.count ? "…" : "")
     }
 
     /// How many words a glimpse shows before the word found, and after it.
     private static let glimpseBefore = 2, glimpseAfter = 4
 
-    /// The word is one of the question's.
-    private func has(_ word: Substring) -> Bool {
-        var isKey = false
-        Self.scan(String(word)) { isKey = isKey || keys.contains($0) }
-        return isKey
-    }
+    /// The parts of a note the search reads, in the order `count(_ note:)` reads them.
+    private enum Part { static let summary = 2, said = 3 }
 
-    private func scores(_ notes: [Note]) -> [Double] {
-        let counted = notes.map { note in
-            count([note.title ?? "", (note.guests ?? []).joined(separator: ", "), note.summary ?? "", note.text])
-        }
-        return Self.bm25(counted, keys: keys.count)
-    }
+    private func scores(_ notes: [Note]) -> [Double] { Self.bm25(notes.map(count), keys: keys.count) }
 
     /// The `count` best. With `closeness`, how near each meeting is in meaning when it is in another language than the
     /// question, the last `byMeaning` places go to the nearest that the words did not find.
@@ -118,14 +133,23 @@ public struct MeetingSearch: Sendable {
     private struct Counted {
         var hits: [Int32]
         var length = 0
+        /// Where in each text the first word of the question starts, in bytes.
+        var first: [Int?]
+    }
+
+    private func count(_ note: Note) -> Counted {
+        count([note.title ?? "", (note.guests ?? []).joined(separator: ", "), note.summary ?? "", note.text])
     }
 
     private func count(_ texts: [String]) -> Counted {
-        var counted = Counted(hits: Array(repeating: 0, count: keys.count))
-        for text in texts {
-            Self.scan(text) { key in
+        var counted = Counted(hits: Array(repeating: 0, count: keys.count), first: Array(repeating: nil, count: texts.count))
+        for (place, text) in texts.enumerated() {
+            Self.scan(text) { key, start in
                 counted.length += 1
-                if let at = keys.firstIndex(of: key) { counted.hits[at] += 1 }
+                if let at = keys.firstIndex(of: key) {
+                    counted.hits[at] += 1
+                    if counted.first[place] == nil { counted.first[place] = start }
+                }
             }
         }
         return counted
@@ -184,20 +208,21 @@ public struct MeetingSearch: Sendable {
 
     // MARK: Words
 
-    /// Calls `body` with a key for the start of every word. A word in plain letters is read byte by byte; one with an
-    /// accent or another script is folded first. `folded` gets the start of each word as text, for tests.
-    private static func scan(_ text: String, folded: ((String) -> Void)? = nil, _ body: (UInt64) -> Void) {
+    /// Calls `body` with a key for the start of every word, and where the word starts in bytes. A word in plain letters is
+    /// read byte by byte; one with an accent or another script is folded first. `folded` gets the start of each word as
+    /// text, for tests.
+    private static func scan(_ text: String, folded: ((String) -> Void)? = nil, _ body: (UInt64, Int) -> Void) {
         var text = text, table = plain
         table.withUnsafeBufferPointer { plain in text.withUTF8 { bytes in
             var index = 0, start = 0, key: UInt64 = 0, taken = 0, isPlain = true, inWord = false
             func end() {
                 if isPlain {
-                    body(key)
+                    body(key, start)
                     folded?(String(decoding: bytes[start..<min(index, start + stem)], as: UTF8.self).lowercased())
                 } else {
                     let word = String(String(decoding: bytes[start..<index], as: UTF8.self)
                         .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).prefix(stem))
-                    body(Self.key(word))
+                    body(Self.key(word), start)
                     folded?(word)
                 }
                 inWord = false

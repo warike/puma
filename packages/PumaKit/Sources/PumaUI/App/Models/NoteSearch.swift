@@ -55,6 +55,21 @@ import PumaCore
         return hits
     }
 
+    /// A note found and still kept, with the words around what was typed.
+    public struct Found: Identifiable {
+        public let note: Note
+        public let glimpse: String?
+        public var id: UUID { note.id }
+    }
+
+    /// The notes found, the best first, but those deleted since.
+    public var found: [Found] {
+        let hits = hits
+        guard !hits.isEmpty else { return [] }
+        let kept = Dictionary(notes().map { ($0.id, $0) }) { first, _ in first }
+        return hits.compactMap { hit in kept[hit.id].map { Found(note: $0, glimpse: hit.glimpse) } }
+    }
+
     /// Words were typed: the picture that explains the search gives way to what is found.
     public var hasWords: Bool { !MeetingSearch.terms(text).isEmpty }
 
@@ -74,8 +89,9 @@ import PumaCore
     public func type(_ text: String) {
         let before = stage
         move(.type(text))
-        guard stage != before, case .open(let now, _, let answered) = stage, now != answered else { return }
+        guard stage != before, case .open(let now, _, let answered) = stage else { return }
         finding?.cancel()
+        guard now != answered else { return }
         let notes = notes()
         finding = Task { [weak self] in
             let hits = await Self.find(now, in: notes)
@@ -85,8 +101,7 @@ import PumaCore
     }
 
     @concurrent private static func find(_ text: String, in notes: [Note]) async -> [Hit] {
-        let search = MeetingSearch(text)
-        return search.found(notes).map { Hit(id: $0.id, glimpse: search.glimpse(of: $0)) }
+        MeetingSearch(text).found(notes).map { Hit(id: $0.note.id, glimpse: $0.glimpse) }
     }
 
     /// The one place the search moves.
