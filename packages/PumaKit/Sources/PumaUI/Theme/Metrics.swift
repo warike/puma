@@ -126,6 +126,8 @@ public enum Metrics {
         public static let dot: CGFloat = 44
         /// A note's line in the list is never shorter than a finger's target.
         public static let row: CGFloat = 44
+        /// A note's card in the Notetaker's list, and the calendar's slim rows beside it.
+        public static let noteRow: CGFloat = 64
         public static let page: CGFloat = 640
         public static let start: CGFloat = 420
     }

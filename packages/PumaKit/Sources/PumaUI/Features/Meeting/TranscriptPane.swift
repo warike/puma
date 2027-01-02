@@ -29,12 +29,7 @@ struct TranscriptPane: View {
     }
 
     private func note(_ text: String) -> some View {
-        SpreadRow {
-            Text(text).textStyle(.body, .soft)
-        } trailing: {
-            if meeting.phase == .recording { IconButton("xmark", "Close", edge: .trailing) { meeting.showsHint = false } }
-        }
-        .banner()
+        SoftNotice(text, close: meeting.phase == .recording ? { meeting.showsHint = false } : nil)
     }
 
     private var bar: some View {

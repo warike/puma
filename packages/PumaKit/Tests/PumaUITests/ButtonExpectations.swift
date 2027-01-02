@@ -69,7 +69,7 @@ extension ButtonTests {
         "keyboardReady: Dictate": .changes([.asked]), "keyboardListening: Finish and paste": .changes([.asked]),
         "keyboardListening: Cancel": .changes([.asked]),
         "Space": .changes([.typed]), "Delete": .changes([.typed]), "Return": .changes([.typed]), "Next keyboard": .changes([.typed]),
-    ].merging(Stage.notes.map { ("phoneNotes: \($0.date.time), \($0.shortTitle)", .changes([.page])) }) { first, _ in first }
+    ].merging(Stage.notes.map { ("phoneNotes: \($0.shortTitle), \($0.date.time)", .changes([.page])) }) { first, _ in first }
 }
 
 /// What a person sees change, or what a port of the app is asked to do.

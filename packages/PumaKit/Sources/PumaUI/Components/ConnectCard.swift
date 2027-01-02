@@ -72,6 +72,34 @@ public struct ConnectCard: View {
     }
 }
 
+/// An offer to connect something, on one line: its tile, what it is and why, and its button. The Mac's card of meetings
+/// and the phone's folded calendar card both show it.
+public struct ConnectOffer: View {
+    private let title: String
+    private let about: String
+    private let action: String
+    private let act: () -> Void
+
+    public init(_ title: String, about: String = "", action: String, act: @escaping () -> Void) {
+        self.title = title
+        self.about = about
+        self.action = action
+        self.act = act
+    }
+
+    public var body: some View {
+        SpreadRow(spacing: Space.m) {
+            RowIcon("calendar", look: .calendar)
+            VStack(alignment: .leading, spacing: Space.xxs) {
+                Text(title).textStyle(.row)
+                if !about.isEmpty { Text(about).textStyle(.detail, .soft) }
+            }
+        } trailing: {
+            Button(action, action: act).buttonStyle(.filled(isMain: true))
+        }
+    }
+}
+
 /// This Mac, beside the providers: Apple's model, which needs no sign-in.
 public struct MacCard: View {
     private let isReady: Bool

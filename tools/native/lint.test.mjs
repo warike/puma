@@ -409,6 +409,9 @@ test('code built for the iPhone that reaches the microphone never does so in the
   const phone = `${KIT}/PumaAdapters/Sound/PhoneSound.swift`, rules = (source, path) => arch.lintPlace(source, path).map(({ rule }) => rule);
   assert.ok(rules('import AVFoundation\nlet a = await AVAudioApplication.requestRecordPermission()\n', phone).includes('sim-no-mic'), 'an unguarded question is found');
   assert.ok(rules('import AVFoundation\nlet input = engine.inputNode\n', phone).includes('sim-no-mic'), 'an unguarded input is found');
+  assert.ok(rules('import AVFoundation\ntry session.setCategory(.record, mode: .measurement)\n', phone).includes('sim-no-mic'), 'a session that records is found');
+  const button = `${KIT}/PumaUI/Components/NoteRows.swift`;
+  assert.ok(!rules('RoundButton(.record, "Record", tone: .dark, size: .record, act: act)\n', button).includes('sim-no-mic'), 'the red dot of a button opens nothing');
   assert.ok(!rules('import AVFoundation\n#if targetEnvironment(simulator)\nlet may = false\n#endif\nlet input = engine.inputNode\n', phone).includes('sim-no-mic'));
   assert.ok(!rules('#if os(macOS)\nimport AVFoundation\nlet input = engine.inputNode\n#endif\n', `${KIT}/PumaAdapters/Sound/Microphone.swift`).includes('sim-no-mic'), 'the Mac\'s own microphone is not the simulator\'s');
 });
