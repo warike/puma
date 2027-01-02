@@ -10,7 +10,8 @@ struct ComingUp: View {
 
     var body: some View {
         SectionHeader("Coming up")
-        if !agenda.isConnected {
+        // Without a calendar to read there is nothing to come: the phone offers to connect one.
+        if !agenda.hasAccount {
             CalendarOffer(isFolded: phone.app.preferences.foldsCalendar, connect: { agenda.connect() }, fold: { phone.app.preferences.foldsCalendar = true })
         } else if agenda.upcoming.isEmpty {
             NothingMore("All set for the day")
