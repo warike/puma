@@ -64,6 +64,8 @@ public struct LiveWords: View {
                 .accessibilityAddTraits(.updatesFrequently)
         }
         .clipped()
+        // Offered its room before the space around it, so it shows its three lines where there is room for them.
+        .layoutPriority(1)
     }
 
     private func clock(_ time: String) -> some View {
