@@ -390,7 +390,7 @@ struct Button: Hashable {
         case .summaries, .claudeWaiting, .wrongCode, .chatgptWaiting, .toolMissing, .noNetwork, .connected, .opening, .tookTooLong, .codeExpired, .refused,
              .signedOut, .notChosen, .macOff:
             await signIn()
-        // The microphone refused: the Mac's toast over the record button, with Turn on and its cross.
+        // The microphone refused: the Mac's toast at the foot of the page, with Turn on and its cross.
         case .phoneToast:
             app.toasts.show(.noMicrophone { [access = bench.access] in access.open(.microphone) })
             await handheld?.settle()
