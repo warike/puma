@@ -3,10 +3,13 @@ import XCTest
 /// The phone walk: every screen and button, in the app and in the Puma keyboard over a host field, with sound from a file.
 /// Pictures go to the test's attachments; `tools/native/phone-walk.sh` copies them out.
 @MainActor final class PhoneWalkTests: XCTestCase {
-    private func apps(hearing clip: String = PhoneWalk.clip, lostAfter: Int? = nil) -> (app: XCUIApplication, host: XCUIApplication) {
+    /// `firstStart`: the first start shows; else it counts as finished, whatever the fresh case left behind, so a case
+    /// never depends on another.
+    private func apps(hearing clip: String = PhoneWalk.clip, lostAfter: Int? = nil, firstStart: Bool = false) -> (app: XCUIApplication, host: XCUIApplication) {
         continueAfterFailure = false
         let app = XCUIApplication(bundleIdentifier: PhoneWalk.app)
         app.launchArguments = ["-PumaSoundFile", clip] + (lostAfter.map { ["-PumaSoundLostAfter", "\($0)"] } ?? [])
+            + (firstStart ? [] : ["-welcomeFinished", "YES"])
         return (app, XCUIApplication(bundleIdentifier: PhoneWalk.host))
     }
 
@@ -41,7 +44,7 @@ import XCTest
     /// The first start comes first, each step skipped; with no recording to hear, the simulator's microphone is not
     /// allowed, so it begins at the microphone's step. Then the notes explain Full Access.
     func testAFreshInstallExplainsFullAccess() {
-        let (app, _) = apps(hearing: "")
+        let (app, _) = apps(hearing: "", firstStart: true)
         app.launch()
         for (page, title) in ["Puma listens when you ask", "Add the Puma keyboard", "Allow Full Access"].enumerated() {
             XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 10), title)
