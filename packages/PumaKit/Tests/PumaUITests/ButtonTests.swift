@@ -18,6 +18,7 @@ import Testing
         case opening, tookTooLong, codeExpired, refused, signedOut, notChosen, macOff, macOffNote
         case shortcuts, shortcutListening, shortcutConflict, shortcutSaved
         case phoneNotes, phoneFreshNotes, phoneRecording, keyboardReady, keyboardListening
+        case phoneNoteThoughts, phoneNoteTranscript, phoneNoteSummary, phoneSearchEmpty, phoneSearchResults, phoneSearchList
         case phoneBar, phoneMistake, phoneFolded, phoneAllSet, phoneMeetings
         case toastWindow, toastStack, notchToast, assigning, answer, homeSettings
     }
@@ -299,6 +300,9 @@ struct Button: Hashable {
         await draw()
     }
 
+    /// What the phone's search is given where it shows what it finds.
+    static let searched = "pricing"
+
     /// Made once: a line of the phone's notes says its time, so every stage shows the same names.
     static let notes: [Note] = {
         var meeting = Note(kind: .notetaker), dictation = Note(kind: .dictation), bare = Note(kind: .notetaker, date: Date().addingTimeInterval(-90_000))
@@ -385,7 +389,9 @@ struct Button: Hashable {
             await signIn()
         case .phoneAllSet: bench.calendar.show([])
         case .phoneMeetings: bench.calendar.show([MeetingEvent(id: "b", title: "Supplier call", start: soon.addingTimeInterval(-600), end: soon.addingTimeInterval(1_800))])
-        case .phoneNotes, .phoneFreshNotes, .phoneRecording, .phoneBar, .phoneMistake, .phoneFolded, .keyboardReady, .keyboardListening: break  // see Handheld
+        case .phoneNotes, .phoneFreshNotes, .phoneRecording, .phoneBar, .phoneMistake, .phoneFolded, .keyboardReady, .keyboardListening, .phoneNoteThoughts,
+             .phoneNoteTranscript, .phoneNoteSummary, .phoneSearchEmpty, .phoneSearchResults, .phoneSearchList:
+            await handheld?.settle()  // see Handheld
         }
     }
 

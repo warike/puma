@@ -47,21 +47,15 @@ extension View {
         safeAreaBar(edge: .bottom) { foot().padding(.bottom, Space.s) }.scrollEdgeEffectStyle(.soft, for: .bottom)
     }
 
-    /// The recording sheet over the page: the system's own sheet, half high, that a swipe down sends into the black bar
-    /// (`pull`), and `isUp` brings back. Its ground is nearly solid where the words stand and goes to the system's glass
-    /// at its edges; solid with Reduce Transparency on. On the Mac, where the tests look at it, it stands at the foot.
-    @ViewBuilder public func recordingSheet<Sheet: View>(isUp: Bool, pull: @escaping () -> Void, @ViewBuilder sheet: () -> Sheet) -> some View {
+    /// What a `SheetLayer` holds, as the recording's sheet: half high, as high as the screen with a swipe up. Its ground
+    /// is nearly solid where the words stand and goes to the system's glass at its edges; solid with Reduce
+    /// Transparency on. The Mac, where the tests look at it, shows it at the foot.
+    @ViewBuilder public func halfSheet() -> some View {
         #if os(iOS)
-        let sheet = sheet()
-        self.sheet(isPresented: .choice(isUp) { if !$0 { pull() } }) {
-            // The ground stands behind the sheet's content, so where it thins the system's own glass shows.
-            sheet.frame(maxWidth: .infinity, maxHeight: .infinity).background { SheetGround().ignoresSafeArea() }
-                .presentationDetents([.medium, .large]).accessibilityIdentifier("Recording sheet")
-        }
+        // The ground stands behind the sheet's content, so where it thins the system's own glass shows.
+        frame(maxWidth: .infinity, maxHeight: .infinity).background { SheetGround().ignoresSafeArea() }.presentationDetents([.medium, .large])
         #else
-        overlay(alignment: .bottom) {
-            if isUp { sheet().frame(maxWidth: .infinity).background { SheetGround() }.accessibilityIdentifier("Recording sheet") }
-        }
+        frame(maxWidth: .infinity).background { SheetGround() }.frame(maxHeight: .infinity, alignment: .bottom)
         #endif
     }
 }

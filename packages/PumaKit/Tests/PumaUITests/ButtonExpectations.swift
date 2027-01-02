@@ -79,10 +79,12 @@ extension ButtonTests {
         "keyboardListening: Cancel": .changes([.asked]),
         "Space": .changes([.typed]), "Delete": .changes([.typed]), "Return": .changes([.typed]), "Next keyboard": .changes([.typed]),
     ].merging(phonePlaces.flatMap { place in
-        // Settings and Search come with their own pages; each line of the notes, named by its time, opens its note.
-        ["Settings", "Search"].map { ("\(place.rawValue): \($0)", Expected.nothing(because: "its page comes with it")) }
+        // Settings come with their own page; Search opens the search, where it is not open already. Each line of the
+        // notes, named by its time, opens its note.
+        [("\(place.rawValue): Settings", Expected.nothing(because: "its page comes with it")), ("\(place.rawValue): Search", search(in: place))]
             + Stage.notes.map { ("\(place.rawValue): \($0.shortTitle), \($0.date.time)", noteLine(in: place)) }
     }) { first, _ in first }
+        .merging(found) { first, _ in first }
 
     private static let phonePlaces = ButtonTests.Place.allCases.filter { $0.rawValue.hasPrefix("phone") }
 
@@ -93,6 +95,19 @@ extension ButtonTests {
         case .phoneRecording: .nothing(because: "the sheet it brings back is up")
         default: .changes([.page])
         }
+    }
+
+    /// The header's Search opens the search of the notes.
+    private static func search(in place: ButtonTests.Place) -> Expected {
+        [.phoneSearchEmpty, .phoneSearchResults].contains(place) ? .nothing(because: "the search is open already") : .changes([.panel])
+    }
+
+    /// Each note the phone's search finds opens, named by its day and the words around what was searched for.
+    private static var found: [String: Expected] {
+        let search = MeetingSearch(Stage.searched)
+        return Dictionary(uniqueKeysWithValues: search.found(Stage.notes).map { found in
+            ("\(found.note.shortTitle), \(NoteRow.Stage.found(day: found.note.date.dayTitle, glimpse: found.glimpse).words)", Expected.changes([.page]))
+        })
     }
 }
 

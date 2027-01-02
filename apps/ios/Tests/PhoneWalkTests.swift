@@ -64,10 +64,35 @@ import XCTest
         XCTAssertTrue(app.buttons["Stop"].waitForExistence(timeout: 5))
         picture("R18-4-back", of: app)
         app.buttons["Stop"].tap()
-        // Headers stand in small capitals, which is what the label says.
-        let header = app.staticTexts.matching(NSPredicate(format: "label ==[c] 'Summary' OR label ==[c] 'Transcript'")).firstMatch
+        // The note opens on its pages: the segmented control names them.
+        let header = app.buttons.matching(NSPredicate(format: "label ==[c] 'Summary' OR label ==[c] 'Transcript'")).firstMatch
         XCTAssertTrue(header.waitForExistence(timeout: 30))
         picture("R18-5-note", of: app)
+        noteAndSearch(in: app)
+    }
+
+    /// The note's three pages and its menu, then the search: its picture, and the note it finds by a word that was said.
+    private func noteAndSearch(in app: XCUIApplication) {
+        for (index, page) in ["Transcript", "Summary", "My thoughts"].enumerated() {
+            app.buttons[page].tap()
+            picture("R19-\(index + 1)-note-\(page.lowercased().replacingOccurrences(of: " ", with: "-"))", of: app)
+        }
+        app.buttons["More"].tap()
+        XCTAssertTrue(app.buttons["Copy transcript"].waitForExistence(timeout: 5))
+        picture("R19-4-note-more", of: app)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.92)).tap()
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.buttons["Search"].tap()
+        let empty = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'Find your notes'")).firstMatch
+        XCTAssertTrue(empty.waitForExistence(timeout: 5))
+        picture("R19-5-search-empty", of: app)
+        let field = app.searchFields.firstMatch
+        field.tap()
+        field.typeText(PhoneWalk.words)
+        // The dictations of the keyboard's cases may have the word too: one result or more.
+        let found = app.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES[c] '[0-9]+ results?'")).firstMatch
+        XCTAssertTrue(found.waitForExistence(timeout: 10))
+        picture("R19-6-search-results", of: app)
     }
 
     /// Only a few words: the page asks whether the note was started by mistake, and Keep keeps it.

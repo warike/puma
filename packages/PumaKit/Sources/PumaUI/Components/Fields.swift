@@ -41,12 +41,17 @@ public enum SearchPlace: Sendable { case page, list }
 
 extension View {
     /// The system's search field on a page of the iPhone and the iPad, which a page hands what is typed. The Mac's pages
-    /// draw `SearchField` in their header instead. It reports what was typed; the owner keeps it.
-    @ViewBuilder public func pageSearch(_ prompt: String, text: String, place: SearchPlace = .page, edit: @escaping @MainActor (String) -> Void) -> some View {
+    /// draw `SearchField` in their header instead. It reports what was typed; the owner keeps it. With `isOpen`, the owner
+    /// also keeps whether the field is in use: `turn` hears the system open or close it, with its cancel or a swipe.
+    @ViewBuilder public func pageSearch(_ prompt: String, text: String, place: SearchPlace = .page, isOpen: Bool? = nil,
+                                        turn: @escaping @MainActor (Bool) -> Void = { _ in }, edit: @escaping @MainActor (String) -> Void) -> some View {
         #if os(iOS)
-        switch place {
-        case .page: searchable(text: Binding(reading: text, edit: edit), placement: .navigationBarDrawer(displayMode: .always), prompt: Text(prompt))
-        case .list: searchable(text: Binding(reading: text, edit: edit), placement: .sidebar, prompt: Text(prompt))
+        let typed = Binding(reading: text, edit: edit), words = Text(prompt)
+        let placement: SearchFieldPlacement = place == .page ? .navigationBarDrawer(displayMode: .always) : .sidebar
+        if let isOpen {
+            searchable(text: typed, isPresented: .choice(isOpen, choose: turn), placement: placement, prompt: words)
+        } else {
+            searchable(text: typed, placement: placement, prompt: words)
         }
         #else
         // The Mac's pages draw their own SearchField.

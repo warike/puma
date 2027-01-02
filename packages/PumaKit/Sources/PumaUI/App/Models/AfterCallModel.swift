@@ -4,7 +4,18 @@ import PumaCore
 
 /// After a call: who said what, then the summary. The note is saved before this begins, so nothing here can lose it.
 @MainActor @Observable public final class AfterCallModel {
-    public enum Step: Int, Sendable { case transcript = 1, speakers, summary }
+    public enum Step: Int, Sendable {
+        case transcript = 1, speakers, summary
+
+        /// What the step card says while it is made, on the Mac and on the phone.
+        public var doing: String {
+            switch self {
+            case .transcript: "Making it accurate…"
+            case .speakers: "Identifying who said what…"
+            case .summary: "Writing the summary…"
+            }
+        }
+    }
 
     /// What is being made of one note.
     public struct Work: Equatable, Sendable {
