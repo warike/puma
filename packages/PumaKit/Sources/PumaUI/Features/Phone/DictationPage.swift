@@ -13,7 +13,7 @@ struct DictationPage: View {
                 LazyVStack(alignment: .leading, spacing: Space.l) {
                     let days = phone.dictationDays
                     if days.isEmpty {
-                        Text((phone.dictationSearch ?? "").isEmpty ? "No dictations yet. Tap the microphone, then dictate from the Puma keyboard in any app." : "No dictation has these words.")
+                        Text(!phone.searchesWords ? "No dictations yet. Tap the microphone, then dictate from the Puma keyboard in any app." : "No dictation has these words.")
                             .textStyle(.body, .soft)
                     }
                     ForEach(days) { day in DictationDay(day) { phone.app.delete($0.id) } }

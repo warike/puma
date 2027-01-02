@@ -244,6 +244,27 @@ import Testing
         #expect(await settle { sound.input == .on })
     }
 
+    /// A change that brought no new route is forgotten once the input goes off: in the next ready time a headset that
+    /// comes or goes turns the input off, as it always did, and does not open it again.
+    @Test func aChangeWithNoNewRouteIsForgottenWhenTheInputGoes() async {
+        let sound = sound(builtIn: false)
+        await opened(sound)
+        let recording = sound.recording()
+        recording.start(onSound: { _, _ in }, onLost: {})
+        recording.stop()
+        #expect(await settle { desk.changes.count == 2 })
+        sound.keepOn(until: time.time.now())
+        #expect(await settle { sound.input == .off })
+        sound.keepOn(until: time.time.now().addingTimeInterval(Link.ready))
+        #expect(await settle { desk.opens == 2 })
+        desk.answer()
+        #expect(await settle { sound.input == .on })
+        desk.changed?()
+        #expect(sound.input == .off)
+        #expect(await settle { desk.closes == 2 })
+        #expect(desk.opens == 2)
+    }
+
     /// Ending the ready time opens nothing: an input that is off stays off, and the microphone mark never lights.
     @Test func anEndAlreadyPastOpensNothing() async {
         let sound = sound()

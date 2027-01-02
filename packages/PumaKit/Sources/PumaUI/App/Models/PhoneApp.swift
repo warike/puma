@@ -99,10 +99,12 @@ import PumaCore
 
     /// The dictations, a day at a time, the newest first: those with the words searched for, while a search is open.
     public var dictationDays: [NoteDay] {
-        let words = dictationSearch?.trimmingCharacters(in: .whitespaces) ?? ""
-        guard !words.isEmpty else { return app.library.dictationDays }
+        guard searchesWords, let words = dictationSearch?.trimmingCharacters(in: .whitespaces) else { return app.library.dictationDays }
         return NoteDay.group(app.notes.saved.filter { $0.kind == .dictation && $0.text.localizedStandardContains(words) })
     }
+
+    /// Words are searched for: not only an open field, nor only spaces.
+    public var searchesWords: Bool { !(dictationSearch?.trimmingCharacters(in: .whitespaces) ?? "").isEmpty }
 
     /// Opens or closes the search among the dictations; closed, it forgets what was searched for.
     public func searchDictations(_ isOpen: Bool) { dictationSearch = isOpen ? dictationSearch ?? "" : nil }

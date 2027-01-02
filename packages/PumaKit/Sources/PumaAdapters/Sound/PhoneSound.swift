@@ -125,6 +125,8 @@ public final class PhoneSound: SoundSources {
             }
         }
         if machine.input != .opening { patience?.cancel() }
+        // A change asked for only counts while the input it was asked on is open: off, failed or lost, it is forgotten.
+        if ![.on, .opening].contains(machine.input) { awaitsNewRoute = false }
         if machine.input != before { onMove(machine.input) }
     }
 
