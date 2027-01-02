@@ -52,8 +52,10 @@ import XCTest
         XCTAssertTrue(app.buttons["Stop"].waitForExistence(timeout: 5))
         let words = hears(PhoneWalk.words, in: app)
         picture("R18-2-sheet", of: app)
-        // A person pulls the sheet down by what it shows.
-        words.swipeDown(velocity: .fast)
+        // A person pulls the sheet down from its top edge, over the words, to the foot of the screen.
+        let origin = app.coordinate(withNormalizedOffset: .zero), top = words.frame.minY - 60
+        origin.withOffset(CGVector(dx: words.frame.midX, dy: top))
+            .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: words.frame.midX, dy: app.frame.maxY - 10)), withVelocity: .fast, thenHoldForDuration: 0)
         gone(app.buttons["Stop"])
         let bar = app.otherElements["Black bar"].firstMatch
         XCTAssertTrue(bar.exists, "the sheet went into the black bar")
