@@ -38,10 +38,11 @@ import Testing
         #expect(link.asks.isEmpty)
     }
 
-    @Test func theBeatRepeatsTheLastAct() {
+    @Test func theBeatRepeatsTheLastAct() throws {
         let link = HandApp(), keyboard = KeyboardModel(link: link)
         link.say(.ready(until: Date().addingTimeInterval(200)))
         keyboard.tapMic()
+        link.say(.listening(id: try #require(link.asks.last?.id), levels: [], words: ""))
         keyboard.finish()
         keyboard.beat()
         #expect(link.asks.last?.act == .finish)
@@ -139,6 +140,16 @@ import Testing
         keyboard.tapMic()
         #expect(link.opened == 1)
         #expect(link.asks.last?.act == .finish)
+    }
+
+    /// ✓ before the app took the start does nothing: the start stays the keyboard's ask, so the dictation still begins.
+    @Test func theTickBeforeTheAppListensKeepsTheStart() {
+        let link = HandApp(), keyboard = KeyboardModel(link: link)
+        link.say(.ready(until: Date().addingTimeInterval(200)))
+        keyboard.tapMic()
+        keyboard.finish()
+        #expect(link.asks.last?.act == .start)
+        #expect(keyboard.dictation.isListening && keyboard.dictation.open?.act == .start)
     }
 
     @Test func readyShowsItsEnd() {

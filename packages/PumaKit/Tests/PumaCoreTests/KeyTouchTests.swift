@@ -72,6 +72,13 @@ import Testing
         #expect(effects.isEmpty, "\(move)")
     }
 
+    /// The key under the finger looks pressed, and so do a held delete and the held space; a held letter shows its accents.
+    @Test func theKeyUnderTheFingerLooksPressed() {
+        #expect(KeyTouch.pressing(.shift).pressed == .shift && KeyTouch.pressing(.text("e")).pressed == .text("e"))
+        #expect(KeyTouch.deleting(repeats: 4).pressed == .delete && KeyTouch.moving(moved: 2).pressed == .space)
+        #expect(KeyTouch.idle.pressed == nil && KeyTouch.choosing(.text("e"), accents: ["é"], chosen: 0).pressed == nil)
+    }
+
     @Test func theLetterUnderTheFingerShowsOverIt() {
         #expect(KeyTouch.pressing(.text("e")).shown == .text("e"))
         #expect(KeyTouch.idle.shown == nil && KeyTouch.deleting(repeats: 0).shown == nil)

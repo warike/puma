@@ -92,6 +92,23 @@ import UIKit
         #expect(KeyboardMic.busy.note != nil && KeyboardMic.noMicrophone.note != nil && KeyboardMic.ready.note == nil)
     }
 
+    /// A pressed key takes the other fill, as the system's do: a letter greys, a key that types no letter lights up.
+    @Test func aPressedKeyTakesTheOtherFill() {
+        #expect(KeyCap.fill(isLetter: true, isPressed: false) == Palette.Keys.letter)
+        #expect(KeyCap.fill(isLetter: true, isPressed: true) == Palette.Keys.special)
+        #expect(KeyCap.fill(isLetter: false, isPressed: false) == Palette.Keys.special)
+        #expect(KeyCap.fill(isLetter: false, isPressed: true) == Palette.Keys.letter)
+    }
+
+    /// The live words are handed only their end, from the start of a word: a long dictation is not laid out whole.
+    @Test func liveWordsTakeOnlyTheirEnd() {
+        let long = String(repeating: "Move the design review to Thursday. ", count: 40) + "Bring the blue folder"
+        let end = Word.newest(long, most: LiveWords.mostCharacters)
+        #expect(end.count <= LiveWords.mostCharacters && end.count > LiveWords.mostCharacters - 20)
+        #expect(end.hasSuffix("Bring the blue folder") && long.contains(" " + end))
+        #expect(Word.newest("Bring the blue folder", most: LiveWords.mostCharacters) == "Bring the blue folder")
+    }
+
     /// VoiceOver offers a letter's accents, as a held finger does; keys without accents offer none.
     @Test func voiceOverOffersALettersAccents() {
         #expect(KeyCap.accents(of: .text("e")) == ["è", "é", "ê", "ë"])

@@ -39,6 +39,15 @@ public struct Word: Sendable, Equatable {
         return word
     }
 
+    /// The end of a text still being heard: at most `most` characters, from the start of a word. What a few lines of live
+    /// words show, so a long dictation is not laid out whole at every beat.
+    public static func newest(_ text: String, most: Int) -> String {
+        guard text.count > most else { return text }
+        let end = text.suffix(most)
+        guard let space = end.firstIndex(where: \.isWhitespace) else { return String(end) }
+        return String(end[end.index(after: space)...])
+    }
+
     public static func join(_ words: some Sequence<Word>) -> String {
         var out = ""
         for word in words {

@@ -35,6 +35,20 @@ public enum KeyPlane: Equatable, Sendable {
         }
     }
 
+    /// A letter as this plane types it: small among small letters, a capital among capitals. A second finger may land
+    /// on a key drawn before the first one's letter changed the plane, as the "I" of "Hi": it counts as the keys are now.
+    public func typing(_ text: String) -> String {
+        guard text.count == 1, text.first?.isLetter == true else { return text }
+        return switch self {
+        case .small: text.lowercased()
+        case .capitals, .locked: text.uppercased()
+        case .figures, .symbols: text
+        }
+    }
+
+    /// A key as this plane has it: a letter in its case, any other key as it is.
+    public func typing(_ key: Key) -> Key { if case .text(let text) = key { .text(typing(text)) } else { key } }
+
     /// Whether the letters are shown at all: the key at the left of the third row is shift, or `#+=`.
     public var isLetters: Bool { self == .capitals || self == .small || self == .locked }
 

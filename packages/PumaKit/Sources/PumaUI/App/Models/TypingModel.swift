@@ -42,6 +42,12 @@ import PumaCore
     /// The one place the finger on the keys moves: does what the move asks for, and times what the new state waits for.
     /// From the touch to the change in the field is the time the bench reads as a key press.
     public func send(_ event: KeyTouch.Event) {
+        // A finger lands while another is down: the other's key counts first, and moves the plane, then the new one lands
+        // on the keys as they are now, as the "i" of "Hi", held or not.
+        if case .down(let key) = event, touch != .idle {
+            send(.up)
+            return send(.down(plane.typing(key)))
+        }
         var next = touch
         let effects = next.take(event)
         let edits = effects.contains { $0 != .click }
@@ -50,7 +56,9 @@ import PumaCore
         if next != before { touch = next }
         for effect in effects { take(effect) }
         if edits { Signposts.end(.keyPress) }
-        if next != before { schedule(touch, after: before) }
+        // A finger that lands waits its own hold, even on the key the last one held: "ee" typed fast, or delete again.
+        let landed = if case .down = event { true } else { false }
+        if next != before || landed { schedule(touch, after: before) }
     }
 
     /// The keys went away, or the touch was taken from them: a held key neither types nor repeats any more.
@@ -68,9 +76,9 @@ import PumaCore
     }
 
     /// A held key waits for its hold, a held delete repeats; any other state waits for nothing. A delete's own repeat
-    /// leaves its timer running.
+    /// leaves its timer running; a delete touched again starts its wait over.
     private func schedule(_ touch: KeyTouch, after before: KeyTouch) {
-        if case .deleting = touch, case .deleting = before { return }
+        if case .deleting(let repeats) = touch, repeats > 0, case .deleting = before { return }
         hold?.cancel()
         hold = switch touch {
         case .pressing: Task { [weak self, time] in

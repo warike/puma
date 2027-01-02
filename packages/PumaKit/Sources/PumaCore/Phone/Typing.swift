@@ -55,7 +55,7 @@ public struct Typing: Equatable, Sendable {
         let edits: [Edit]
         switch key {
         case .text(let text):
-            edits = [.insert(text)]
+            edits = [.insert(plane.typing(text))]
             plane = plane.after(.letter)
         case .space:
             edits = isDouble && Self.endsAWord(before) ? [.delete(1), .insert(". ")] : [.insert(" ")]

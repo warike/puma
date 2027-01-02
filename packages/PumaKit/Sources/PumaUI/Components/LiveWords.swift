@@ -1,3 +1,4 @@
+import PumaCore
 import SwiftUI
 
 /// The words as they are heard, wherever they show. They are always the newest: when they run out of room the oldest
@@ -17,12 +18,14 @@ public struct LiveWords: View {
 
     /// The most lines the words take on the iPhone and the iPad: the newest three.
     static let mostLines = 3
+    /// The most of the words it is handed: more than any three lines or one bar can show.
+    static let mostCharacters = 400
 
     private let words: String
     private let place: Place
 
     public init(_ words: String, in place: Place) {
-        self.words = words
+        self.words = Word.newest(words, most: Self.mostCharacters)
         self.place = place
     }
 

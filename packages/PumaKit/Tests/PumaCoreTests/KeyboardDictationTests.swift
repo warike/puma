@@ -42,7 +42,7 @@ import Testing
     static let allowed: [String: Outcome] = [
         "idle ready + tap": started, "inserted + tap": started,
         "idle past + tap": opened, "idle closed + tap": opened, "inserted past + tap": opened, "failed + tap": opened,
-        "asked + finish": (.writing(ask, heard: Dictation.Heard(words: "", levels: [])), [.ask(.finish, id)]),
+        // ✓ before the app took the start is refused: a finish would take the start's place, and the app ignores it.
         "heard + finish": (.writing(ask, heard: Dictation.Heard(words: "Move the", levels: [], microphone: "ACME Microphone")), [.ask(.finish, id)]),
         "asked + cancel": thrownAway, "heard + cancel": thrownAway, "asked + hidden": thrownAway, "heard + hidden": thrownAway,
         "writing + hidden": (.idle(readyUntil: later), [.ask(.finish, id), .stopWaiting]),

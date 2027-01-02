@@ -90,8 +90,9 @@ public enum KeyboardDictation: Equatable, Sendable {
             self = .idle(readyUntil: nil)
             return [.open(.notReady)]
         // ✓, ✕, and a keyboard that went away.
-        case (.listening(let ask, let heard), .finish):
-            self = .writing(ask, heard: (heard ?? Heard(words: "", levels: [])).still)
+        // ✓ only once the app listens: before, its finish would take the start's place in the file, and start nothing.
+        case (.listening(let ask, let heard?), .finish):
+            self = .writing(ask, heard: heard.still)
             return [.ask(.finish, ask.id)]
         case (.listening(let ask, _), .cancel), (.listening(let ask, _), .hidden):
             self = .idle(readyUntil: ask.readyUntil)

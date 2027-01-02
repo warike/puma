@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import PumaCore
 import PumaMocks
+import Synchronization
 @testable import PumaUI
 import Testing
 
@@ -79,16 +80,16 @@ import Testing
     }
 
     /// A held delete repeats on its own, and stops when the keys go away or iOS takes the touch: it deletes nothing more.
-    @Test func aHeldDeleteStopsWhenTheKeysGoAway() async {
+    @Test func aHeldDeleteStopsWhenTheKeysGoAway() async throws {
         let field = HandField(), clock = DrivenTime(), typing = model(field, time: clock.time)
         field.text = String(repeating: "Bring the blue folder ", count: 4)
         typing.send(.down(.delete))
         #expect(await settle { field.edits.count >= 4 })
+        let repeating = try #require(typing.hold)
         typing.stop()
-        let repeating = typing.hold
-        await repeating?.value
+        try #require(typing.touch == .idle)
+        await repeating.value
         let deleted = field.edits.count
-        #expect(typing.touch == .idle)
         #expect(typing.hold == nil)
         await Task.yield()
         #expect(field.edits.count == deleted)
@@ -108,11 +109,38 @@ import Testing
     @Test func aPressThatChangesNoKeyRedrawsNone() {
         let field = HandField(), typing = model(field)
         typing.take(.press(.text("L")))
-        var redrawn = false
-        withObservationTracking { _ = (typing.plane, typing.field) } onChange: { redrawn = true }
+        let redrawn = Mutex(false)
+        withObservationTracking { _ = (typing.plane, typing.field) } onChange: { redrawn.withLock { $0 = true } }
         typing.take(.press(.text("u")))
         typing.take(.press(.text("n")))
         #expect(field.text == "Lun")
-        #expect(!redrawn)
+        #expect(!redrawn.withLock { $0 })
+    }
+
+    /// Two thumbs at the start of a sentence: the "I" was drawn as a capital when it landed, but the "H" made the keys
+    /// small before it counts, so it goes in as the keys are then: "Hi", as on the system's keyboard.
+    @Test func aSecondFingerTypesAsTheKeysAreWhenItCounts() {
+        let field = HandField(), typing = model(field)
+        typing.send(.down(.text("H")))
+        typing.send(.down(.text("I")))
+        // Held, it is the small "i" of the keys now: its letter shows over its key, and it offers small accents.
+        #expect(typing.touch == .pressing(.text("i")))
+        typing.send(.up)
+        #expect(field.text == "Hi")
+    }
+
+    /// A key touched again while it is held, by another finger, starts its wait over: a delete does not keep the first
+    /// one's repeats, and a second "e" typed fast shows no accents before its own hold.
+    @Test(arguments: [Key.delete, .text("e")]) func aKeyTouchedAgainWaitsAgain(_ key: Key) async throws {
+        let field = HandField(), clock = DrivenTime(isStill: true), typing = model(field, time: clock.time)
+        field.text = "Bring the blue folder"
+        typing.send(.down(key))
+        let first = try #require(typing.hold)
+        typing.send(.down(key))
+        let second = try #require(typing.hold)
+        #expect(second != first)
+        typing.stop()
+        await first.value
+        await second.value
     }
 }

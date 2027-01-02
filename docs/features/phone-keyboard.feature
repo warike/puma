@@ -17,10 +17,12 @@ Feature: The Puma keyboard on the iPhone and the iPad
     Then the same dictation goes on
 
   Scenario: The tick puts the text in the field, once
+    Given Puma said it listens
     When the person taps the tick
     Then the text is in the field and kept as a note
     And asking again puts nothing more in
     And the mic is back at once, ready until the time Puma last said, or, past it, a tap opens Puma
+    And a tick before Puma says it listens does nothing, and the dictation still begins
 
   Scenario: The cross throws it away
     When the person taps the cross
@@ -80,8 +82,10 @@ Feature: The Puma keyboard on the iPhone and the iPad
     And a held delete repeats, and after a while takes a word at a time
     And a held letter offers its accents in Spanish, Dutch, German and French, and lifting on one types it
     And on an iPhone the letter shows larger over the key while the finger is on it, and the keys click as the person set
+    And any other key, and every key on an iPad, takes the other key's fill while the finger is on it, as the system's do
     And a held space moves the cursor as the finger slides
     And a finger that lands while another is still down counts the other's key, so two thumbs typing fast lose none
+    And each such key types as the keys are when it counts: H then I at the start of a sentence is "Hi"
     And a touch iOS takes away, or keys that go away under the finger, type nothing more: a held delete stops
     And VoiceOver offers a letter's accents as actions of its key
     And nothing typed is corrected, kept or sent anywhere

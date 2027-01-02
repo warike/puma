@@ -40,8 +40,15 @@ public struct LetterKeys: View {
     public var body: some View {
         ZStack(alignment: .topLeading) {
             KeyGrid(spots: spots, plane: plane, returnWord: returnWord, act: act).equatable()
-            if let spot = spots.first(where: { $0.key == touch.shown }), case .text(let text) = spot.key, fit != .pad {
-                KeyBalloon(text, over: spot.rect)
+            if let spot = spots.first(where: { $0.key == touch.pressed }) {
+                // A letter on an iPhone shows larger over the key; any other key darkens, or lightens, where it is.
+                if case .text(let text) = spot.key, fit != .pad {
+                    KeyBalloon(text, over: spot.rect)
+                } else {
+                    KeyCap(spot.key, plane: plane, returnWord: returnWord, isPressed: true)
+                        .frame(width: spot.rect.width, height: spot.rect.height).offset(x: spot.rect.minX, y: spot.rect.minY)
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                }
             }
             if case .choosing(let key, let accents, let chosen) = touch, let spot = spots.first(where: { $0.key == key }) {
                 AccentBalloon(accents, chosen: chosen, over: Self.accentFrame(spot.rect, count: accents.count, width: width))
@@ -97,7 +104,7 @@ private struct KeyGrid: View, Equatable {
     let returnWord: String?
     let act: (KeyTouch.Effect) -> Void
 
-    static func == (one: KeyGrid, other: KeyGrid) -> Bool {
+    nonisolated static func == (one: KeyGrid, other: KeyGrid) -> Bool {
         one.spots == other.spots && one.plane == other.plane && one.returnWord == other.returnWord
     }
 
@@ -121,9 +128,12 @@ struct KeyCap: View {
     private let face: Face
     private let name: String
     private let isLetter: Bool
+    private let isPressed: Bool
     @Environment(\.keyboardFit) private var fit
 
-    init(_ key: Key, plane: KeyPlane, returnWord: String?) {
+    /// `isPressed`: the finger is on it, and it takes the other key's fill, as the system's keys do.
+    init(_ key: Key, plane: KeyPlane, returnWord: String?, isPressed: Bool = false) {
+        self.isPressed = isPressed
         switch key {
         case .text(let text): face = text.count == 1 ? .letter(text) : .word(text)
         case .space: face = .word("Puma")
@@ -144,6 +154,9 @@ struct KeyCap: View {
         name = Self.named(key, plane: plane)
     }
 
+    /// A letter key is light and greys while pressed; a key that types no letter is grey and lights up while pressed.
+    static func fill(isLetter: Bool, isPressed: Bool) -> Color { isLetter != isPressed ? Palette.Keys.letter : Palette.Keys.special }
+
     /// The accents VoiceOver offers on a letter key, as a held finger does.
     static func accents(of key: Key) -> [String] { if case .text(let text) = key { Typing.accents(of: text) } else { [] } }
 
@@ -162,7 +175,7 @@ struct KeyCap: View {
 
     var body: some View {
         label.foregroundStyle(Palette.ink).frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(isLetter ? Palette.Keys.letter : Palette.Keys.special, in: .rect(cornerRadius: Metrics.Keys.letterRadius))
+            .background(Self.fill(isLetter: isLetter, isPressed: isPressed), in: .rect(cornerRadius: Metrics.Keys.letterRadius))
             .castShadow(.key, color: Palette.Keys.edge)
             .padding(.horizontal, fit.gap / 2).padding(.vertical, fit.gap / 2)
     }

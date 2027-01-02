@@ -90,4 +90,14 @@ public enum KeyTouch: Equatable, Sendable {
 
     /// The key the finger is on, whose letter shows over it.
     public var shown: Key? { if case .pressing(let key) = self { key } else { nil } }
+
+    /// The key that looks pressed, as on the system's keyboard: the one under the finger, a held delete, the held space.
+    public var pressed: Key? {
+        switch self {
+        case .pressing(let key): key
+        case .deleting: .delete
+        case .moving: .space
+        case .idle, .choosing: nil
+        }
+    }
 }
