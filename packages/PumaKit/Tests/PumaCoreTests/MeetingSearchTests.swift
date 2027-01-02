@@ -88,8 +88,9 @@ import Testing
         notes[3].title = "Pricing page review"
         notes[7].write([Turn(who: "Them", sentences: ["First the posters, then pricing, if there is time."])])
         let found = MeetingSearch("pricing").found(notes)
-        #expect(Set(found.map(\.id)) == [notes[3].id, notes[7].id])
-        #expect(found.map(\.id) == MeetingSearch("pricing").ranked(notes).prefix(2).map(\.id))
+        #expect(Set(found.map(\.note.id)) == [notes[3].id, notes[7].id])
+        #expect(found.map(\.note.id) == MeetingSearch("pricing").ranked(notes).prefix(2).map(\.id))
+        #expect(found.map(\.glimpse) == found.map { MeetingSearch("pricing").glimpse(of: $0.note) })
         #expect(MeetingSearch("zeppelin").found(notes).isEmpty)
         #expect(MeetingSearch("  ").found(notes).isEmpty)
     }

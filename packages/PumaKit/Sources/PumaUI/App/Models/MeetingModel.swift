@@ -112,19 +112,7 @@ import PumaCore
     public var hears: Bool { recorder.hears }
     public var turns: [Turn] { phase == .done ? note.shownTurns : live }
 
-    /// What a note's summary page shows, the Mac's and the phone's alike.
-    public enum SummaryStage: Equatable, Sendable {
-        /// A writer is at it: what it wrote so far, empty until its first words.
-        case writing(draft: String)
-        /// It is written when the meeting ends.
-        case afterTheMeeting
-        case written(String)
-        /// There is none: why the last try failed, if it did.
-        case missing(trouble: String?)
-        /// The transcript is being made ready, and nobody is chosen to write.
-        case waiting
-    }
-
+    /// What the summary page shows, by the same rule on the Mac and on the phone.
     public var summaryStage: SummaryStage {
         if step != nil, preferences.writer != nil { return .writing(draft: summaryDraft) }
         if phase == .recording { return .afterTheMeeting }

@@ -41,7 +41,7 @@ private let runs = Int(ProcessInfo.processInfo.environment["PUMA_SEARCH_BENCH"] 
         print("BENCH notes \(notes.count) words \(notes.reduce(0) { $0 + $1.wordCount }) runs \(runs)")
         for words in ["review", "Ilse", "Tobiah kiln deposit"] {
             let search = MeetingSearch(words)
-            let (phone, found) = median { search.found(notes).map { search.glimpse(of: $0) ?? "" }.count }
+            let (phone, found) = median { search.found(notes).count }
             let (ranked, _) = median { search.ranked(notes).count }
             let (mac, _) = median { Material.allMeetings(notes, question: words).text.count }
             print(String(format: "BENCH ms phone search %.1f (%d found)  Mac ranking %.1f  Mac question %.1f  %@", phone, found, ranked, mac, words))
