@@ -105,7 +105,7 @@ import UIKit
     @Test func aSoftNoticeThatAsksShowsItsAnswersAndNoCross() {
         let telling = fit(SoftNotice("Only a few words were heard. Keep this note anyway?", title: "Started by mistake?"), width: 360).height
         let asking = fit(SoftNotice("Only a few words were heard. Keep this note anyway?", title: "Started by mistake?") {
-            Button("Keep") {}.buttonStyle(.filled())
+            SwiftUI.Button("Keep") {}.buttonStyle(.filled())
         }, width: 360).height
         #expect(asking >= telling + Metrics.control)
     }
