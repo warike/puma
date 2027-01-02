@@ -103,6 +103,15 @@ import Testing
         #expect((keptOn.last ?? .distantFuture) <= Date())
     }
 
+    /// Just made ready for 5 minutes, the bar says 5, not 6; a minute and a bit says 2; Never says no minutes.
+    @Test func theBarCountsTheMinutesLeft() {
+        let now = Date()
+        #expect(ReadyBar.minutes(until: now.addingTimeInterval(300.2), at: now) == 5)
+        #expect(ReadyBar.minutes(until: now.addingTimeInterval(90), at: now) == 2)
+        #expect(ReadyBar.minutes(until: now.addingTimeInterval(20), at: now) == 1)
+        #expect(ReadyBar.minutes(until: .distantFuture, at: now) == nil)
+    }
+
     /// At once: after a dictation Puma is no longer ready; Never: it stays ready.
     @Test func afterADictationTheReadyTimeFollowsTheChoice() async {
         for (choice, staysReady) in [(ReadyTime.atOnce, false), (.never, true)] {

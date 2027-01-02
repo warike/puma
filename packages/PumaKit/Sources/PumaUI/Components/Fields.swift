@@ -59,8 +59,13 @@ extension View {
     @ViewBuilder public func pageSearch(_ prompt: String, text: String, isShown: Bool, show: @escaping @MainActor (Bool) -> Void,
                                         edit: @escaping @MainActor (String) -> Void) -> some View {
         #if os(iOS)
-        searchable(text: Binding(reading: text, edit: edit), isPresented: .choice(isShown, choose: show),
-                   placement: .navigationBarDrawer(displayMode: .automatic), prompt: Text(prompt))
+        // Only while shown: the system would otherwise keep the field under the header for good.
+        if isShown {
+            searchable(text: Binding(reading: text, edit: edit), isPresented: .choice(isShown, choose: show),
+                       placement: .navigationBarDrawer(displayMode: .always), prompt: Text(prompt))
+        } else {
+            self
+        }
         #else
         self
         #endif

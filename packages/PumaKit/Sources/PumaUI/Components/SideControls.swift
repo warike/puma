@@ -141,10 +141,10 @@ public struct ReadyBar: View {
         self.end = end
     }
 
-    /// The minutes left, rounded up; nil with no end.
+    /// The minutes left, a started minute counted whole, but not the second it takes to show; nil with no end.
     static func minutes(until: Date, at now: Date) -> Int? {
         guard until != .distantFuture else { return nil }
-        return max(1, Int((until.timeIntervalSince(now) / 60).rounded(.up)))
+        return max(1, Int(((until.timeIntervalSince(now) - 1) / 60).rounded(.up)))
     }
 
     public var body: some View {
