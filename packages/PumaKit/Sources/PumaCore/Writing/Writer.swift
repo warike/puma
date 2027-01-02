@@ -5,7 +5,7 @@ import Foundation
 public enum Writer: String, Sendable, CaseIterable {
     case mac, claude, chatgpt
 
-    /// The company it goes to; nil: it stays on this Mac.
+    /// The company it goes to; nil: it stays on this Mac or this phone.
     public var provider: Provider? {
         switch self {
         case .mac: nil
@@ -14,7 +14,7 @@ public enum Writer: String, Sendable, CaseIterable {
         }
     }
 
-    public var name: String { provider?.name ?? "This Mac" }
+    public var name: String { provider?.name ?? PlatformWords.appleModel }
 }
 
 /// What a model is asked to write, and what it may read for it.

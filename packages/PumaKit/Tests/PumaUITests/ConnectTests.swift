@@ -150,7 +150,7 @@ import Testing
         bench.app.after.patience = .milliseconds(100)
         guard let note = await bench.meet() else { Issue.record("no note"); return }
         #expect(await bench.settle { bench.app.after.troubles[note.id] != nil })
-        #expect(bench.app.meeting.trouble == "This Mac took too long to write the summary. Try again.")
+        #expect(bench.app.meeting.trouble == "\(Writer.mac.name) took too long to write the summary. Try again.")
         #expect(bench.app.after.work[note.id] == nil)
         #expect(bench.store.all().first?.text == note.text)
         // Try again writes it, once the writer answers.
