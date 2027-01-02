@@ -224,6 +224,26 @@ import Testing
         #expect(await settle { desk.changes == [InputSession(for: .recording(builtIn: false)), InputSession(for: .ready)] })
     }
 
+    /// The new route stops the engine by itself: Puma opens it again, with or without a recording, so it stays ready
+    /// and the keyboard's next tap still dictates.
+    @Test func afterTheSessionChangesPumaStaysReady() async {
+        let sound = sound(builtIn: false)
+        await opened(sound)
+        let recording = sound.recording()
+        recording.start(onSound: { _, _ in }, onLost: {})
+        #expect(await settle { desk.changes.count == 1 })
+        desk.changed?()
+        #expect(await settle { desk.opens == 2 })
+        desk.answer()
+        #expect(await settle { sound.input == .on })
+        recording.stop()
+        #expect(await settle { desk.changes.count == 2 })
+        desk.changed?()
+        #expect(await settle { desk.opens == 3 })
+        desk.answer()
+        #expect(await settle { sound.input == .on })
+    }
+
     /// Ending the ready time opens nothing: an input that is off stays off, and the microphone mark never lights.
     @Test func anEndAlreadyPastOpensNothing() async {
         let sound = sound()

@@ -28,6 +28,9 @@ public final class PhoneSound: SoundSources {
     public var onMove: @MainActor (PhoneInput) -> Void = { _ in }
     private let center: NotificationCenter
     private var observer: (any NSObjectProtocol)?
+    /// A change of the session was asked for: the engine stops itself at the new route, and opens again, whether a
+    /// recording listens or not, so Puma stays ready.
+    private var awaitsNewRoute = false
     #if DEBUG
     private let file: URL?
     private let lostAfter: Duration?
@@ -162,7 +165,10 @@ public final class PhoneSound: SoundSources {
         hold.recording(isOn)
         if isOn { send(.recordingStarts) }
         // After an open still under way too: the desk takes its calls in order.
-        if [.on, .opening].contains(machine.input), now != before, !hearsFile { onDesk { await $0.change(to: now) } }
+        if [.on, .opening].contains(machine.input), now != before, !hearsFile {
+            awaitsNewRoute = true
+            onDesk { await $0.change(to: now) }
+        }
     }
 
     private var hearsFile: Bool {
@@ -177,8 +183,12 @@ public final class PhoneSound: SoundSources {
 
     private func interrupted() { send(.interrupted) }
 
-    /// Headphones in or out: the engine stops itself. Off, and open again while a recording listens.
-    private func engineChanged() { send(.changed(isListening: listener.isOn)) }
+    /// Headphones in or out, or a session change Puma asked for: the engine stops itself. Off, and open again while a
+    /// recording listens or after the change Puma asked for.
+    private func engineChanged() {
+        send(.changed(isListening: listener.isOn || awaitsNewRoute))
+        awaitsNewRoute = false
+    }
 
     /// The person allowed the microphone, on a phone: the simulator's is the Mac's own.
     static func microphoneIsAllowed() -> Bool { mayAskTheMicrophone && AVAudioApplication.shared.recordPermission == .granted }

@@ -14,10 +14,10 @@ Feature: The Dictation page and its Settings on the iPhone and the iPad
 
   Scenario: The round button makes Puma ready
     When the person taps the round microphone where the Notetaker has its record button
-    Then Puma asks for the microphone if it never has
+    Then Puma asks for the microphone if it never has, or opens Settings if it was refused, and is not ready then
     And Puma is ready for the time chosen in Settings, and the keyboard can start a dictation from any app
     And a black bar says "Puma is ready" and the minutes left, in the button's place, covering nothing
-    And a tap on the bar ends the ready time, and the microphone goes off
+    And a tap on the bar ends the ready time, and the microphone goes off; a dictation already under way goes on
 
   Scenario: The keyboard's own link makes Puma ready too
     When the keyboard's mic opens Puma
@@ -37,9 +37,11 @@ Feature: The Dictation page and its Settings on the iPhone and the iPad
     Then the system's menu offers At once, 5 minutes, 15 minutes, 1 hour and Never, 5 minutes at first
     And the choice shows with the up and down arrows once
     And At once ends the ready time as a dictation ends, Never keeps Puma ready until the bar is tapped
+    And with Never the keyboard says "Ready", with no time
 
   Scenario: A headset keeps its sound
     Given AirPods or another headset are in
     When Puma is only ready
     Then Puma holds the phone's own microphone, without the call link that turns the headset's sound to call quality
     And a recording uses the phone's own microphone too, unless the person turned "Built-in microphone" off
+    And when a recording takes or leaves the headset's microphone, Puma opens the input again at the new route and stays ready

@@ -58,6 +58,33 @@ import Testing
         #expect(keptOn == 2)
     }
 
+    /// The microphone was refused before: the round button opens Settings, where it is allowed, and makes nothing ready.
+    @Test func aRefusedMicrophoneOpensSettings() async {
+        let bench = await Bench(microphone: .denied)
+        var keptOn = 0
+        let line = HandKeyboard(), phone = PhoneApp(app: bench.app, line: line, keepOn: { _ in keptOn += 1 })
+        phone.makeReady()
+        #expect(bench.access.panes == [.microphone])
+        #expect(keptOn == 0)
+        #expect(!isReady(line))
+    }
+
+    /// Ending when Puma is not ready says nothing to the keyboard; ending during a dictation lets the dictation go on.
+    @Test func endingTheReadyTimeLeavesADictationAlone() async {
+        let bench = await Bench()
+        let line = HandKeyboard(), phone = PhoneApp(app: bench.app, line: line)
+        phone.endReady()
+        #expect(line.answers.isEmpty)
+        phone.makeReady()
+        let id = UUID()
+        line.ask(KeyboardAsk(id: id, act: .start, isShowing: true, beat: Date()))
+        phone.endReady()
+        #expect(bench.app.recorder.mode == .dictating)
+        #expect(!line.answers.contains(.closed(.timedOut)))
+        guard case .listening(let heard, _, _) = line.answers.last else { Issue.record("not listening: \(line.answers)"); return }
+        #expect(heard == id)
+    }
+
     /// The black bar shows only while the input is on, as the keyboard is told; a press on it ends the ready time.
     @Test func theReadyBarShowsWhileTheInputIsOnAndEndsWhenPressed() async {
         let bench = await Bench()

@@ -75,9 +75,11 @@ import PumaCore
     /// the microphone, and the only ways it is made ready. Once allowed, the input goes on for the time chosen in
     /// Settings, so the keyboard can start dictations from the background.
     public func makeReady() {
+        let access = app.services.access
+        // Refused before: the way to allow it is in Settings, so that opens; nothing is made ready without it.
+        guard access.microphone != .denied else { return access.open(.microphone) }
         keyboard.makeReady()
         beat()
-        let access = app.services.access
         guard access.microphone == .notAsked, asking == nil else { return }
         asking = Task { [weak self] in
             let isAllowed = await access.askForMicrophone()
@@ -98,7 +100,8 @@ import PumaCore
     /// The dictations, a day at a time, the newest first: those with the words searched for, while a search is open.
     public var dictationDays: [NoteDay] {
         let words = dictationSearch?.trimmingCharacters(in: .whitespaces) ?? ""
-        return NoteDay.group(app.notes.saved.filter { $0.kind == .dictation && (words.isEmpty || $0.text.localizedStandardContains(words)) })
+        guard !words.isEmpty else { return app.library.dictationDays }
+        return NoteDay.group(app.notes.saved.filter { $0.kind == .dictation && $0.text.localizedStandardContains(words) })
     }
 
     /// Opens or closes the search among the dictations; closed, it forgets what was searched for.

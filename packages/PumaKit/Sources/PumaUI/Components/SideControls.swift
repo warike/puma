@@ -148,19 +148,23 @@ public struct ReadyBar: View {
     }
 
     public var body: some View {
-        Button(action: end) {
-            SideCapsule(.lying) {
-                Circle().fill(Palette.Island.voice).frame(width: Metrics.dot, height: Metrics.dot)
-                TimelineView(.everyMinute) { context in
-                    HStack(spacing: Space.xs) {
+        TimelineView(.everyMinute) { context in
+            let minutes = Self.minutes(until: until, at: context.date)
+            Button(action: end) {
+                SideCapsule(.lying) {
+                    ReadyDot()
+                    // At the largest text sizes the words wrap rather than leave the bar.
+                    HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
                         Text("Puma is ready").textStyle(.body, .island)
-                        if let minutes = Self.minutes(until: until, at: context.date) { Text("· \(minutes) min").textStyle(.body, .islandSoft) }
+                        if let minutes { Text("· \(minutes) min").textStyle(.body, .islandSoft) }
                     }
+                    .fixedSize(horizontal: false, vertical: true)
                 }
+                .frame(maxWidth: Metrics.Phone.pillWidth)
             }
-            .fixedSize()
+            .buttonStyle(.plain).accessibilityLabel("Puma is ready")
+            .accessibilityValue(minutes.map { "\($0) minutes left" } ?? "").accessibilityHint("Ends the ready time")
         }
-        .buttonStyle(.plain).accessibilityLabel("Puma is ready").accessibilityHint("Ends the ready time")
     }
 }
 

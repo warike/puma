@@ -13,7 +13,7 @@ struct DictationPage: View {
                 LazyVStack(alignment: .leading, spacing: Space.l) {
                     let days = phone.dictationDays
                     if days.isEmpty {
-                        Text(phone.dictationSearch == nil ? "No dictations yet. Tap the microphone, then dictate from the Puma keyboard in any app." : "No dictation has these words.")
+                        Text((phone.dictationSearch ?? "").isEmpty ? "No dictations yet. Tap the microphone, then dictate from the Puma keyboard in any app." : "No dictation has these words.")
                             .textStyle(.body, .soft)
                     }
                     ForEach(days) { day in DictationDay(day) { phone.app.delete($0.id) } }
@@ -28,7 +28,7 @@ struct DictationPage: View {
                     RoundButton(.symbol("mic.fill"), "Make Puma ready", tone: .dark, size: .record) { phone.makeReady() }
                 }
             }
-            .padding(.bottom, Space.l)
+            .padding(.bottom, Space.xl)
         }
         .pageBar("Dictation", leading: BarButton("gearshape", "Settings") { phone.showSettings(true, over: .dictation) },
                  trailing: BarButton("magnifyingglass", "Search") { phone.searchDictations(true) })

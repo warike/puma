@@ -66,10 +66,18 @@ public struct ReadyMark: View {
 
     public var body: some View {
         HStack(spacing: Space.s) {
-            Circle().fill(Palette.hearing).frame(width: Space.s, height: Space.s)
-            Text("Ready until \(until.time)").font(Typeface.small).foregroundStyle(Palette.soft)
+            ReadyDot()
+            // Ready with no end, as after Never in Settings: no clock time to say.
+            Text(until == .distantFuture ? "Ready" : "Ready until \(until.time)").font(Typeface.small).foregroundStyle(Palette.soft)
         }
     }
+}
+
+/// The green dot that says Puma is ready, on the keyboard and on the Dictation page's black bar.
+public struct ReadyDot: View {
+    public init() {}
+
+    public var body: some View { Circle().fill(Palette.hearing).frame(width: Space.s, height: Space.s).accessibilityHidden(true) }
 }
 
 /// The words as they are heard, over the pill and as wide as it.
