@@ -32,6 +32,13 @@ import Testing
         moves.filter { move in !allowed.contains { $0.from == state && $0.move == move } }.map { Step(state, $0, nil) }
     }
 
+    /// Each step of the sheet, and what the Notetaker's foot shows for it: the record button once the note is written or
+    /// asked about, the bar only where the sheet was pulled into it, nothing under the sheet that is up.
+    @Test func theFootFollowsEveryStepOfTheSheet() {
+        let feet: [PhoneApp.Foot] = [.start, .hidden, .bar(Self.note), .start, .start]
+        #expect(Self.states.map(PhoneApp.Foot.init) == feet)
+    }
+
     @Test(arguments: allowed) func anAllowedMoveLands(_ step: Step<Recording, Recording.Move>) { #expect(step.from.after(step.move) == step.to) }
     @Test(arguments: refused) func aRefusedMoveChangesNothing(_ step: Step<Recording, Recording.Move>) { #expect(step.from.after(step.move) == nil) }
 

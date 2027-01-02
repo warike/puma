@@ -149,15 +149,20 @@ import PumaCore
 
     /// What floats at the foot of the Notetaker: the record button, the black bar the sheet was pulled into, or nothing
     /// while the sheet is up, so the iPad never shows the bar under it.
-    public enum Foot: Equatable { case start, bar(UUID), hidden }
+    public enum Foot: Equatable {
+        case start, bar(UUID), hidden
 
-    public var foot: Foot {
-        switch recording {
-        case .recording(let id, .bar): .bar(id)
-        case .recording(_, .up): .hidden
-        case .none, .writing, .mistaken: .start
+        /// What stands at the foot while the notetaker's sheet is at `recording`: no state of its own.
+        init(_ recording: Recording) {
+            switch recording {
+            case .recording(let id, .bar): self = .bar(id)
+            case .recording(_, .up): self = .hidden
+            case .none, .writing, .mistaken: self = .start
+            }
         }
     }
+
+    public var foot: Foot { Foot(recording) }
 
     /// The sheet is pulled down into the black bar.
     public func pullDown() { move(.pull) }
