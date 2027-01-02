@@ -119,7 +119,8 @@ public struct RecordingBar: View {
 
     public var body: some View {
         SideCapsule(.lying) {
-            SoundBars(levels, look: .noting).accessibilityHidden(true)
+            // In a narrow bar the bars give way first, from their end; the time stays whole.
+            SoundBars(levels, look: .noting).frame(minWidth: 0, alignment: .leading).clipped().accessibilityHidden(true)
             LiveWords(name, in: .bar(time: time)).frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityAddTraits(.isButton).accessibilityHint("Shows the recording").accessibilityAction { open() }
             RoundButton(.symbol("stop.fill"), "Stop recording", tone: .dark, size: .key, act: stop)

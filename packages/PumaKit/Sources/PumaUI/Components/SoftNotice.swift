@@ -10,11 +10,12 @@ public struct SoftNotice<Actions: View>: View {
     private let close: (() -> Void)?
     private let actions: Actions
 
-    public init(_ text: String, title: String? = nil, symbol: String? = nil, close: (() -> Void)? = nil, @ViewBuilder actions: () -> Actions = { EmptyView() }) {
+    /// A notice that asks something: what can be done about it stands under its words. It has no cross: its answers close it.
+    public init(_ text: String, title: String? = nil, symbol: String? = nil, @ViewBuilder actions: () -> Actions) {
         self.text = text
         self.title = title
         self.symbol = symbol
-        self.close = close
+        close = nil
         self.actions = actions()
     }
 
@@ -35,5 +36,16 @@ public struct SoftNotice<Actions: View>: View {
         }
         // Room above and below for a notice that wraps; one or two lines still stand in the banner's usual height.
         .padding(.vertical, Space.xs).banner()
+    }
+}
+
+extension SoftNotice where Actions == EmptyView {
+    /// A notice that only tells, with a cross when it can be closed.
+    public init(_ text: String, title: String? = nil, symbol: String? = nil, close: (() -> Void)? = nil) {
+        self.text = text
+        self.title = title
+        self.symbol = symbol
+        self.close = close
+        actions = EmptyView()
     }
 }
