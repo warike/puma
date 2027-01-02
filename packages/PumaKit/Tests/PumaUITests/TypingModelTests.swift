@@ -143,4 +143,33 @@ import Testing
         await first.value
         await second.value
     }
+
+    /// A finger that lands while another is held, whatever the held one does: the held key counts first as a lift would,
+    /// an accent shown goes in, a held delete or space just ends, and the new key lands on the keys as they are then.
+    @Test(arguments: [
+        ("accents", "Lunchèw"), ("moving", "Lunchw"), ("deleting", "Luncw"), ("shift", "LunchW"), ("space", "Lunch w"),
+    ]) func aSecondFingerEndsAnyHeldKeyFirst(_ held: String, _ typed: String) async {
+        let field = HandField(), clock = DrivenTime(isStill: true), typing = model(field, time: clock.time)
+        field.text = "Lunch"
+        typing.read(Field())
+        #expect(typing.plane == .small)
+        let first: [KeyTouch.Event] = switch held {
+        case "accents": [.down(.text("e")), .held]
+        case "moving": [.down(.space), .held]
+        case "deleting": [.down(.delete)]
+        case "shift": [.down(.shift)]
+        default: [.down(.space)]
+        }
+        // Each wait the keys started, to see it end before the test's clock goes.
+        var holds: [Task<Void, Never>] = []
+        for event in first + [.down(.text("w"))] {
+            typing.send(event)
+            if let hold = typing.hold { holds.append(hold) }
+        }
+        typing.send(.up)
+        #expect(field.text == typed, "\(held)")
+        #expect(typing.touch == .idle, "\(held)")
+        typing.stop()
+        for hold in holds { await hold.value }
+    }
 }
