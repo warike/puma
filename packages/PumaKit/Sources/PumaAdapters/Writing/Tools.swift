@@ -91,6 +91,7 @@ final class ToolRun: @unchecked Sendable {
     private let process = Process()
     private let input = Pipe(), output = Pipe()
     private let ending = Ending()
+    private let writer = DispatchQueue(label: "Puma.ToolRun.write")
 
     /// `errorsToo`: what it writes to standard error comes with its lines.
     init(_ path: String, _ arguments: [String], environment: [String: String], errorsToo: Bool = false) {
@@ -125,12 +126,35 @@ final class ToolRun: @unchecked Sendable {
         }
     }
 
-    var lines: AsyncLineSequence<FileHandle.AsyncBytes> { output.fileHandleForReading.bytes.lines }
+    /// Its lines as they come, each run on its own: `FileHandle.bytes` reads every handle of the app one after another,
+    /// each read holding a thread of the shared pool, so one command line that waits, as a sign-in waits for its code,
+    /// held up what every other one said, even one that had ended. Read once, as the lines end: \n, \r or \r\n.
+    var lines: AsyncThrowingStream<String, Error> {
+        let reading = output.fileHandleForReading
+        return AsyncThrowingStream { found in
+            let cutting = Cutting()
+            reading.readabilityHandler = { handle in
+                var chunk = [UInt8](repeating: 0, count: 65_536)
+                let count = read(handle.fileDescriptor, &chunk, chunk.count), error = errno
+                if count > 0 {
+                    for line in cutting.add(chunk[..<count]) { found.yield(line) }
+                    return
+                }
+                if count < 0, error == EINTR || error == EAGAIN { return }
+                handle.readabilityHandler = nil
+                if let last = cutting.rest() { found.yield(last) }
+                found.finish(throwing: count < 0 ? POSIXError(POSIXErrorCode(rawValue: error) ?? .EIO) : nil)
+            }
+            found.onTermination = { _ in reading.readabilityHandler = nil }
+        }
+    }
 
-    /// Writes beside the reading, so a long text cannot block it. `end`: nothing more comes.
+    /// Writes beside the reading, so a long text cannot block it. `end`: nothing more comes. On a queue of its own, which
+    /// gets a thread even when every one of the shared pool is taken (AppKit parks them all while it animates), so what the
+    /// command line is given never waits for the pool; and one after another, in the order they were asked.
     func write(_ text: String, end: Bool) {
         let data = Data(text.utf8), writing = input.fileHandleForWriting
-        DispatchQueue.global().async {
+        writer.async {
             try? writing.write(contentsOf: data)
             if end { try? writing.close() }
         }
@@ -146,13 +170,40 @@ final class ToolRun: @unchecked Sendable {
         let run = ToolRun(path, arguments, environment: environment, errorsToo: true)
         guard (try? run.start()) != nil else { return (-1, "") }
         run.write("", end: true)
-        DispatchQueue.global().asyncAfter(deadline: .now() + patience) { run.stop() }
+        // Like the writing, on a queue of its own: patience that waits for a free thread of the shared pool has no end.
+        DispatchQueue(label: "Puma.ToolRun.patience").asyncAfter(deadline: .now() + patience) { run.stop() }
         return await withTaskCancellationHandler {
             var text = ""
             do { for try await line in run.lines { text += line + "\n" } } catch { return (-1, text) }
             return (await run.exitStatus(), text)
         } onCancel: { run.stop() }
     }
+}
+
+/// Cuts what a run writes into lines. Told by one reading at a time; `lock` guards it all the same.
+final class Cutting: @unchecked Sendable {
+    private let lock = NSLock()
+    private var held: [UInt8] = []
+    private var afterReturn = false
+
+    /// The lines this piece ends.
+    func add(_ piece: ArraySlice<UInt8>) -> [String] {
+        lock.withLock {
+            var ended: [String] = []
+            for byte in piece {
+                defer { afterReturn = byte == 13 }
+                if byte == 10, afterReturn { continue }
+                if byte == 10 || byte == 13 {
+                    ended.append(String(decoding: held, as: UTF8.self))
+                    held = []
+                } else { held.append(byte) }
+            }
+            return ended
+        }
+    }
+
+    /// The last line, when it has no end.
+    func rest() -> String? { lock.withLock { held.isEmpty ? nil : String(decoding: held, as: UTF8.self) } }
 }
 
 /// How a run ended, once it did, and who waits for it. `lock` guards both.

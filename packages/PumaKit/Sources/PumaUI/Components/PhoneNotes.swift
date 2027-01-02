@@ -12,7 +12,7 @@ public struct NoteLine: View {
                 Text(time).font(Typeface.detail).foregroundStyle(Palette.faint).frame(width: Space.xxl + Space.m, alignment: .leading)
                 Text(text).font(Typeface.row).foregroundStyle(Palette.ink).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(Space.m).contentShape(.rect)
+            .padding(Space.m).frame(minHeight: Metrics.Phone.row).contentShape(.rect)
         }
         .buttonStyle(.plain)
     }
@@ -33,8 +33,7 @@ public struct LineCard<Lines: View>: View {
                 }
             }
         }
-        .background(Palette.card, in: .rect(cornerRadius: Metrics.cardRadius))
-        .overlay(RoundedRectangle(cornerRadius: Metrics.cardRadius).strokeBorder(Palette.edge))
+        .surface(.card)
     }
 }
 

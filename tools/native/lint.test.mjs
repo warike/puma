@@ -338,7 +338,7 @@ test('the room\'s source of a PhoneSound the test handed a desk is let through; 
   assert.deepEqual(mic(file('', `let sound = ${handed}\n        ${opens}`)), [], 'built here with a desk');
   assert.deepEqual(mic(file(helper, `let sound = sound()\n        #expect(throws: (any Error).self) { try sound.source(for: .room, microphone: nil) }`)), [], 'in a closure of the same test');
   assert.deepEqual(mic(file('', `let sound = PhoneSound()\n        ${opens}`)), ['test-no-mic:5'], 'built without a desk: the real one');
-  assert.deepEqual(mic(file('', `let sound = PhoneSound(time: .system, mayListen: { true }, desk: { EngineDesk(onChange: $0) })\n        ${opens}`)), ['test-no-mic:5'], 'handed the real desk');
+  assert.deepEqual(mic(file('', `let sound = PhoneSound(time: .system, mayListen: { true }, desk: { EngineDesk(onChange: $0) })\n        ${opens}`)), ['test-no-mic:4', 'test-no-mic:5'], 'handed the real desk');
   assert.deepEqual(mic(file('', `let sound = PhoneSound(time: .system, mayListen: { true }) { changed in HandDesk() }\n        ${opens}`)), ['test-no-mic:5'], 'a desk the label does not name');
   assert.deepEqual(mic(file('', `let sound = PhoneSound(time: .system, mayListen: { true }) // desk: { _ in HandDesk() }\n        ${opens}`)), ['test-no-mic:5'], 'a desk in a comment');
   assert.deepEqual(mic(file('private func sound() -> PhoneSound {\n        PhoneSound()\n    }', `let sound = sound()\n        ${opens}`)), ['test-no-mic:7'], 'a function of the file that hands it none');
@@ -346,6 +346,20 @@ test('the room\'s source of a PhoneSound the test handed a desk is let through; 
   assert.deepEqual(mic(file(`func other() {\n        let sound = ${handed}\n    }`, opens)), ['test-no-mic:6'], 'a binding whose scope has closed');
   assert.deepEqual(mic(file(`private func listen(_ sound: PhoneSound) throws {\n        ${opens}\n    }`, `let sound = ${handed}\n        try listen(sound)`)), ['test-no-mic:3'], 'a parameter: who built it is not known here');
   assert.deepEqual(mic(file('', `let sound = ${handed}\n        try sound.source(for: .room, microphone: nil)\n        try MacSound().source(for: .room, microphone: nil).start(onSound: { _, _ in }, onLost: {})`)), ['test-no-mic:6'], 'only that receiver is let through');
+  const shadows = (inner) => mic(file('', `let sound = ${handed}\n        ${inner}\n        ${opens}`));
+  assert.deepEqual(shadows('let (sound, _) = (PhoneSound(), 1)'), ['test-no-mic:6'], 'a tuple hides the handed one');
+  assert.deepEqual(shadows('if case let .some(sound) = Optional(PhoneSound()) {}'), ['test-no-mic:6'], 'a case pattern hides the handed one');
+  assert.deepEqual(shadows('let `sound` = PhoneSound()'), ['test-no-mic:6'], 'a name in backticks is the same name');
+  assert.deepEqual(shadows('let other = 1, sound = PhoneSound()'), ['test-no-mic:6'], 'a later name of a let list hides the handed one');
+  assert.deepEqual(shadows('var other = 1, sound: PhoneSound = PhoneSound()'), ['test-no-mic:6'], 'a later name of a var list hides the handed one');
+  const maker = `private func make() -> PhoneSound {\n        ${handed}\n    }`;
+  assert.deepEqual(mic(file(maker, `let make = { PhoneSound() }\n        let sound = make()\n        ${opens}`)), ['test-no-mic:8'], 'a closure of the same name as the function hides it');
+  assert.deepEqual(mic(file(`let make: () -> PhoneSound = { PhoneSound() }\n    func make(_ x: Int) -> PhoneSound {\n        ${handed}\n    }`, `let sound = make()\n        ${opens}`)), ['test-no-mic:8'], 'a property of the same name as the function');
+  assert.deepEqual(mic(file(`${helper}\n    private func opened(_ sound: PhoneSound) {}`, `let sound = sound()\n        ${opens}`)), [], 'the function\'s name also names a PhoneSound, which cannot be called');
+  assert.deepEqual(mic(file('', `let real: @MainActor (@escaping @MainActor @Sendable () -> Void) -> any SoundDesk = { EngineDesk(onChange: $0) }\n        let sound = PhoneSound(time: .system, mayListen: { true }, desk: real)\n        ${opens}`)), ['test-no-mic:4', 'test-no-mic:6'], 'the real desk kept in a name');
+  assert.deepEqual(mic(file('final class Wrapper: SoundDesk {\n        let inner = EngineDesk {}\n    }', `let sound = PhoneSound(time: .system, mayListen: { true }, desk: { _ in Wrapper() })\n        ${opens}`)), ['test-no-mic:3'], 'the real desk wrapped in another');
+  assert.deepEqual(mic('@Suite struct EngineDeskTests {\n    @Test func itRunsOffTheMainThread() async {\n        #expect(await EngineDesk(onChange: {}).isOffTheMainThread())\n    }\n}'), [], 'asking the real desk where it runs, which opens nothing');
+  assert.deepEqual(mic('@Suite struct EngineDeskTests {\n    @Test func itOpens() async throws {\n        try await EngineDesk(onChange: {}).open(Listener())\n    }\n}'), ['test-no-mic:3'], 'the real desk opened');
 });
 
 test('a test copies onto a board of its own, never one of a fixed name or the general one', () => {
@@ -423,7 +437,8 @@ for (const [path, rule, bad, good] of PHONE_PLACES) {
 test('an entry point finds each kind of look, and a test of the walk is no entry point', async () => {
   const found = async (source, path = 'apps/ios/Keyboard/KeyboardController.swift') => (await ui.lintFile(source, path)).map((finding) => finding.rule);
   for (const look of ['let tint = Color.red', 'let type = UIFont.systemFont(ofSize: 12)', 'struct Look: ViewModifier {}', 'let a = b.textFieldStyle(.roundedBorder)',
-    'let a = b.padding()', 'shown.view.layer.cornerRadius = 8', 'let shown = UIHostingController(rootView: Text("a"))', 'view.addSubview(UILabel())']) assert.ok((await found(look)).includes('app-entry'), look);
+    'let a = b.padding()', 'shown.view.layer.cornerRadius = 8', 'let shown = UIHostingController(rootView: Text("a"))', 'view.addSubview(UILabel())', 'let field = TextField("a", text: $a)',
+    'view.addSubview(UITextField())', 'let list = List { Text("a") }', 'let on = Toggle("a", isOn: $on)']) assert.ok((await found(look)).includes('app-entry'), look);
   assert.ok((await found('let a = b.padding()', 'apps/ios/Host/HostApp.swift')).includes('app-entry'), 'the walk\'s host app is an entry point too');
   assert.deepEqual(await found('WindowGroup { TextField("Message", text: $text).focused($isTyping) }', 'apps/ios/Host/HostApp.swift'), [], 'its one field stands in for another app');
   assert.deepEqual(await found('let a = app.buttons["Dictate"].frame', 'apps/ios/Tests/PhoneWalkTests.swift'), []);

@@ -49,7 +49,8 @@ import Testing
         #expect(bench.access.askedForMicrophone == 1)
     }
 
-    /// The input opens off the main thread: the keyboard hears that Puma is ready as soon as it is on, not a beat later.
+    /// The input opens off the main thread: the keyboard hears that Puma is ready as soon as it is on, not a beat later,
+    /// and never from inside the move.
     @Test func theKeyboardHearsReadyAsSoonAsTheInputIsOn() async {
         let bench = await Bench()
         var input = PhoneInput.opening
@@ -57,7 +58,11 @@ import Testing
         phone.wake()
         #expect(!line.answers.contains { if case .ready = $0 { true } else { false } })
         input = .on
+        let told = line.answers.count
         phone.inputMoved()
+        // Not inside the move, which may run inside the keyboard's own start: the keyboard is told on the next turn.
+        #expect(line.answers.count == told)
+        await phone.telling?.value
         guard case .ready = line.answers.last else { Issue.record("not ready: \(line.answers)"); return }
     }
 

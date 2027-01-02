@@ -74,8 +74,10 @@ public struct RoundButton: View {
     private var circle: some View {
         let ink = isEnabled ? tint.ink : Palette.faint
         return glyph(ink).foregroundStyle(ink).frame(width: size.circle * scale, height: size.circle * scale).edgeIcon(name)
-            .surface(.glass(isEnabled ? tint.live : .clear), in: Circle()).frame(minWidth: Metrics.touch, minHeight: Metrics.touch)
+            .surface(.glass(isEnabled ? tint.live : .clear), in: Circle()).frame(width: Self.side(size, scale), height: Self.side(size, scale))
     }
+    /// The room the button takes: its circle at the text's scale, never less than a finger.
+    static func side(_ size: Metrics.Dot, _ scale: CGFloat) -> CGFloat { max(size.circle * scale, Metrics.touch) }
     #endif
 }
 
