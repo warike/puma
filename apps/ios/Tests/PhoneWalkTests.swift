@@ -38,6 +38,9 @@ import XCTest
         app.launch()
         XCTAssertTrue(app.buttons["Start Notetaker"].waitForExistence(timeout: 10))
         picture("R18-1-notetaker", of: app)
+        app.buttons["Fold the calendar card"].tap()
+        XCTAssertTrue(app.staticTexts["Connect your calendar"].waitForExistence(timeout: 5))
+        picture("R18-1-folded", of: app)
         app.buttons["Start Notetaker"].tap()
         XCTAssertTrue(app.buttons["Stop"].waitForExistence(timeout: 5))
         hears(PhoneWalk.words, in: app)
@@ -55,6 +58,20 @@ import XCTest
         let header = app.staticTexts.matching(NSPredicate(format: "label ==[c] 'Summary' OR label ==[c] 'Transcript'")).firstMatch
         XCTAssertTrue(header.waitForExistence(timeout: 30))
         picture("R18-5-note", of: app)
+    }
+
+    /// Only a few words: the page asks whether the note was started by mistake, and Keep keeps it.
+    func testAFewWordsAskWhetherItWasStartedByMistake() {
+        let (app, _) = apps(hearing: PhoneWalk.short)
+        app.launch()
+        XCTAssertTrue(app.buttons["Start Notetaker"].waitForExistence(timeout: 10))
+        app.buttons["Start Notetaker"].tap()
+        hears("wait", in: app)
+        app.buttons["Stop"].tap()
+        XCTAssertTrue(app.staticTexts["Started by mistake?"].waitForExistence(timeout: 30))
+        picture("R18-6-mistake", of: app)
+        app.buttons["Keep"].tap()
+        XCTAssertFalse(app.staticTexts["Started by mistake?"].waitForExistence(timeout: 2))
     }
 
     /// The host app's field with the Puma keyboard up.
