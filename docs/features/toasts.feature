@@ -68,3 +68,10 @@ Feature: Toasts
   Scenario: VoiceOver
     When a toast comes
     Then VoiceOver reads its title and its line
+    And it reads it once: not again when the phone's other tab, or a sheet that rises, shows it anew
+
+  Scenario: Large text on the phone
+    Given the phone's text is at one of its largest sizes
+    When a toast comes
+    Then its title and its line show every word, not cut at two lines
+    And on the Mac a toast keeps its one width and its two lines

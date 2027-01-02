@@ -9,6 +9,8 @@ import PumaCore
     /// What time it is; a test hands in its own and moves it.
     @ObservationIgnored var now: () -> ContinuousClock.Instant = { ContinuousClock.now }
     @ObservationIgnored private var waking: Task<Void, Never>?
+    /// The toasts VoiceOver has said, of those on show.
+    @ObservationIgnored private var said: Set<UUID> = []
 
     public init() {}
 
@@ -24,6 +26,13 @@ import PumaCore
     public func dismiss(_ id: UUID) {
         queue.dismiss(id)
         wake()
+    }
+
+    /// Whether VoiceOver says it as it shows: yes the first time, and never again, though another tab's stack or the
+    /// sheet's shows it anew.
+    public func say(_ id: UUID) -> Bool {
+        said.formIntersection(all.map(\.id))
+        return all.contains { $0.id == id } && said.insert(id).inserted
     }
 
     /// Once what it asked is done.

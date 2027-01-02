@@ -8,7 +8,7 @@ struct PhoneToasts: View {
 
     var body: some View {
         if !toasts.all.isEmpty {
-            ToastStack(toasts.all, in: .window, act: toasts.act, dismiss: toasts.dismiss, hold: toasts.hold)
+            ToastStack(toasts.all, in: .window, act: toasts.act, dismiss: toasts.dismiss, hold: toasts.hold, say: toasts.say)
                 .padding(.horizontal, Space.l).padding(.bottom, Space.s)
         }
     }

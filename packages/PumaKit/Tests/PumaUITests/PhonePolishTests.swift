@@ -60,33 +60,69 @@ import Testing
         bench.app.toasts.show(.noSpeech)
         #expect(await shown.toast(saying: Toast.noSpeech.title))
     }
+
+    /// The microphone refused while the recording sheet is up: the toast stands in the sheet, over it, and only there,
+    /// not on the page the system's sheet hides.
+    @Test func aToastWhileTheSheetIsUpShowsAboveIt() async {
+        let bench = await Bench(), phone = PhoneApp(app: bench.app, line: HandKeyboard())
+        let shown = Shown(phone)
+        phone.startNotetaker()
+        #expect(phone.isSheetUp)
+        bench.app.toasts.show(.noMicrophone {})
+        #expect(await shown.toast(saying: Toast.noMicrophoneTitle, inSheet: true))
+    }
+
+    /// VoiceOver says a toast once: not again when the other tab's stack shows it, nor when the sheet rises over it.
+    @Test func voiceOverSaysAToastOnce() async {
+        let bench = await Bench(), phone = PhoneApp(app: bench.app, line: HandKeyboard())
+        let shown = Shown(phone)
+        // One that waits for the person, so it is still there at the end.
+        bench.app.toasts.show(Toast(.warning, "The speech model did not load", line: "Try again in a moment.", isSticky: true))
+        #expect(await shown.toast(saying: "The speech model did not load"))
+        phone.page = .dictation
+        #expect(await shown.toast(saying: "The speech model did not load"))
+        phone.page = .notetaker
+        phone.startNotetaker()
+        #expect(await shown.toast(saying: "The speech model did not load", inSheet: true))
+        #expect(shown.heard.count == 1, "VoiceOver said: \(shown.heard)")
+    }
 }
 
 /// The phone's app in a window of its own that nothing shows, read through what VoiceOver reads.
 @MainActor private final class Shown {
     private let window: NSWindow
+    /// What VoiceOver was told, in turn.
+    private(set) var heard: [String] = []
 
     init(_ phone: PhoneApp) {
         window = Unseen.window(size: CGSize(width: 390, height: 844))
-        window.contentView = NSHostingView(rootView: PhoneShell(phone: phone))
+        let heard = Announce { [weak self] in self?.heard.append($0) }
+        window.contentView = NSHostingView(rootView: PhoneShell(phone: phone).environment(\.announce, heard))
         window.orderFront(nil)
     }
 
     isolated deinit { window.orderOut(nil) }
 
-    /// A toast with these words comes, within a few layouts.
-    func toast(saying words: String) async -> Bool {
+    /// One toast with these words comes, within a few layouts: in the sheet when `inSheet`, on the page when not.
+    func toast(saying words: String, inSheet: Bool = false) async -> Bool {
         await settle(within: .seconds(5)) {
             window.contentView?.layoutSubtreeIfNeeded()
-            return Self.texts(in: window.contentView, underToast: false).contains { $0.contains(words) }
+            let toasts = Self.toasts(in: window.contentView, inSheet: false)
+            return toasts.count == 1 && toasts.allSatisfy { $0.inSheet == inSheet && $0.texts.contains { $0.contains(words) } }
         }
     }
 
-    private static func texts(in node: NSObject?, underToast: Bool) -> [String] {
+    /// Each toast shown, its words and whether it stands in a sheet.
+    private static func toasts(in node: NSObject?, inSheet: Bool) -> [(texts: [String], inSheet: Bool)] {
         guard let node else { return [] }
-        let isToast = underToast || (read(node, "accessibilityIdentifier") as? String) == "toast"
-        let own = isToast ? [read(node, "accessibilityLabel"), read(node, "accessibilityValue")].compactMap { $0 as? String } : []
-        return own + (read(node, "accessibilityChildren") as? [NSObject] ?? []).flatMap { texts(in: $0, underToast: isToast) }
+        let identifier = read(node, "accessibilityIdentifier") as? String, isInSheet = inSheet || identifier == "sheet"
+        if identifier == "toast" { return [(texts(in: node), isInSheet)] }
+        return (read(node, "accessibilityChildren") as? [NSObject] ?? []).flatMap { toasts(in: $0, inSheet: isInSheet) }
+    }
+
+    private static func texts(in node: NSObject) -> [String] {
+        [read(node, "accessibilityLabel"), read(node, "accessibilityValue")].compactMap { $0 as? String }
+            + (read(node, "accessibilityChildren") as? [NSObject] ?? []).flatMap(texts(in:))
     }
 
     private static func read(_ node: NSObject, _ name: String) -> Any? {

@@ -56,26 +56,30 @@ public struct PhoneShell: View {
         let sheet = sheet
         return ZStack {
             PageTabs(selection: $phone.page, items: [.init(.notetaker, "Notetaker", symbol: "waveform"), .init(.dictation, "Dictation", symbol: "mic")]) { page in
-                // The toasts stand on every page of either tab, a note or Settings pushed over it too.
+                // The toasts stand on every page of either tab, a note or Settings pushed over it too, while no sheet is up.
                 Group {
                     switch page {
                     case .notetaker: notetaker
                     case .dictation: dictation
                     }
                 }
-                .toastFoot { PhoneToasts(toasts: phone.app.toasts) }
+                .toastFoot { if sheet == nil { PhoneToasts(toasts: phone.app.toasts) } }
             }
             .onAppear { Signposts.end(.launchToPage) }
             SheetLayer(isShown: sheet != nil, close: { close(sheet) }) {
-                switch sheet ?? shown {
-                case .recording: RecordingPage(phone: phone).halfSheet()
-                case .search:
-                    NavigationStack {
-                        SearchPage(phone: phone, place: .page).frame(maxWidth: .infinity, maxHeight: .infinity).pane(.page)
-                            .sheetBar("Search") { phone.search.close() }
-                            .pageSearch("Titles and words", text: phone.search.text) { phone.search.type($0) }
+                // While a sheet is up the toasts stand in it, over what it covers: the system's sheet hides the page under it.
+                Group {
+                    switch sheet ?? shown {
+                    case .recording: RecordingPage(phone: phone).halfSheet()
+                    case .search:
+                        NavigationStack {
+                            SearchPage(phone: phone, place: .page).frame(maxWidth: .infinity, maxHeight: .infinity).pane(.page)
+                                .sheetBar("Search") { phone.search.close() }
+                                .pageSearch("Titles and words", text: phone.search.text) { phone.search.type($0) }
+                        }
                     }
                 }
+                .toastFoot { if sheet != nil { PhoneToasts(toasts: phone.app.toasts) } }
             }
         }
         .onChange(of: sheet) { _, now in if let now { shown = now } }

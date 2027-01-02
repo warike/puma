@@ -40,6 +40,7 @@ Feature: Puma on the iPhone and the iPad
     Then no sheet rises, and the Mac's toast says "Puma can't use the microphone", with Turn on to open Settings
     And it is a toast at the foot of the page, under the record button and over the tabs, never an alert of iOS, and the list scrolls on above it
     And a toast shows on whatever page stands, the Dictation tab, a note or Settings too, so none is missed
+    And a toast raised while the recording sheet is up, as the microphone refused, shows above the sheet, in it, and only there
 
   Scenario: The microphone goes while a note is recorded
     Then the note stops by itself, the sheet or the bar goes, and what was heard is kept

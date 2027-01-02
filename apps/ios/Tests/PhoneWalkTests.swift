@@ -98,6 +98,17 @@ import XCTest
         noteAndSearch(in: app)
     }
 
+    /// The microphone goes away while a note is recorded: the note stops by itself and a toast says so, above the sheet
+    /// while it is still up, else at the foot of the notes.
+    func testALostMicrophoneSaysSoInAToast() {
+        let (app, _) = apps(lostAfter: 3)
+        app.launch()
+        XCTAssertTrue(app.buttons["Start Notetaker"].waitForExistence(timeout: 10))
+        app.buttons["Start Notetaker"].tap()
+        XCTAssertTrue(app.staticTexts["The microphone went away"].waitForExistence(timeout: 20), "a toast says the microphone went away")
+        picture("R18-7-toast", of: app)
+    }
+
     /// The note's three pages and its menu, then the search: its picture, and the note it finds by a word that was said.
     private func noteAndSearch(in app: XCUIApplication) {
         for (index, page) in ["Transcript", "Summary", "My thoughts"].enumerated() {

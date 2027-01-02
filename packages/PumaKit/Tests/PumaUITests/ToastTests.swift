@@ -14,6 +14,18 @@ import Testing
 }
 
 @MainActor @Suite struct ToastTests {
+    /// VoiceOver says a toast once, though the other tab's stack or the sheet's shows it anew; a new one is said.
+    @Test func voiceOverSaysEachToastOnce() async {
+        let bench = await Bench(), toasts = bench.app.toasts
+        toasts.show(.noSpeech)
+        let first = toasts.front?.id ?? UUID()
+        #expect(toasts.say(first))
+        #expect(!toasts.say(first), "shown again in another stack, it is not said again")
+        toasts.show(Toast(.success, "Copied"))
+        #expect(toasts.say(toasts.front?.id ?? UUID()))
+        #expect(!toasts.say(UUID()), "one that is not on show is not said")
+    }
+
     @Test func oneGoesAfterFourAndAHalfSeconds() async {
         let bench = await Bench(), toasts = bench.app.toasts, hands = Hands(toasts)
         toasts.show(Toast(.success, "Copied"))

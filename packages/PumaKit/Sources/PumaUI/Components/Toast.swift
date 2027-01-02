@@ -10,16 +10,20 @@ public struct ToastStack: View {
     private let act: (Toast) -> Void
     private let dismiss: (UUID) -> Void
     private let hold: (Bool) -> Void
+    private let say: (UUID) -> Bool
     @Environment(\.accessibilityReduceMotion) private var isStill
 
     /// `toasts`: newest first. `act`: its button was pressed. `hold`: the pointer came or left; the pill tells it itself.
+    /// `say`: whether VoiceOver says the one in front as it shows; where the same toast can show again, in another tab or
+    /// over a sheet, the one who keeps them answers yes once.
     public init(_ toasts: [Toast], in place: Place, act: @escaping (Toast) -> Void, dismiss: @escaping (UUID) -> Void,
-                hold: @escaping (Bool) -> Void = { _ in }) {
+                hold: @escaping (Bool) -> Void = { _ in }, say: @escaping (UUID) -> Bool = { _ in true }) {
         self.toasts = place == .island ? Array(toasts.prefix(1)) : toasts
         self.place = place
         self.act = act
         self.dismiss = dismiss
         self.hold = hold
+        self.say = say
     }
 
     public var body: some View {
@@ -28,10 +32,10 @@ public struct ToastStack: View {
                 // Those behind show only their edge: the front one's shape, a little smaller and higher.
                 ForEach(Array(toasts.dropFirst().enumerated().reversed()), id: \.element.id) { index, _ in
                     let depth = CGFloat(index + 1)
-                    ToastCard(front, in: place, isBehind: true, act: {}, dismiss: {})
+                    ToastCard(front, in: place, isBehind: true, act: {}, dismiss: {}, say: { _ in false })
                         .scaleEffect(1 - depth * Opacity.toastShrink, anchor: .bottom).offset(y: -depth * Metrics.toastPeek)
                 }
-                ToastCard(front, in: place, isBehind: false) { act(front) } dismiss: { dismiss(front.id) }
+                ToastCard(front, in: place, isBehind: false, act: { act(front) }, dismiss: { dismiss(front.id) }, say: say)
                     .id(front.id).arrives(place == .window ? .rise : .veil)
             }
         }
@@ -49,14 +53,22 @@ private struct ToastCard: View {
     private let isBehind: Bool
     private let act: () -> Void
     private let dismiss: () -> Void
+    private let say: (UUID) -> Bool
+    @Environment(\.announce) private var announce
+    @Environment(\.dynamicTypeSize) private var textSize
 
-    init(_ toast: Toast, in place: ToastStack.Place, isBehind: Bool, act: @escaping () -> Void, dismiss: @escaping () -> Void) {
+    init(_ toast: Toast, in place: ToastStack.Place, isBehind: Bool, act: @escaping () -> Void, dismiss: @escaping () -> Void,
+         say: @escaping (UUID) -> Bool) {
         self.toast = toast
         self.place = place
         self.isBehind = isBehind
         self.act = act
         self.dismiss = dismiss
+        self.say = say
     }
+
+    /// Two lines each, as on the Mac; at the largest sizes of the phone's text, every word.
+    private var lines: Int? { textSize.isAccessibilitySize ? nil : 2 }
 
     private var isIsland: Bool { place == .island }
 
@@ -76,8 +88,8 @@ private struct ToastCard: View {
                 Image(systemName: sign.symbol).font(Typeface.symbol(16)).foregroundStyle(sign.color).accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: Space.xxs) {
-                Text(toast.title).textStyle(isIsland ? .strong : .bodyStrong, isIsland ? .island : .ink).lineLimit(2)
-                if let line = toast.line { Text(line).textStyle(isIsland ? .detail : .body, isIsland ? .islandSoft : .soft).lineLimit(2) }
+                Text(toast.title).textStyle(isIsland ? .strong : .bodyStrong, isIsland ? .island : .ink).lineLimit(lines)
+                if let line = toast.line { Text(line).textStyle(isIsland ? .detail : .body, isIsland ? .islandSoft : .soft).lineLimit(lines) }
             }
             .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             if let action = toast.action {
@@ -87,15 +99,43 @@ private struct ToastCard: View {
         }
         .opacity(isBehind ? 0 : 1)
         .padding(.leading, Space.l).padding(.trailing, isIsland ? Space.l : Space.m).padding(.vertical, isIsland ? Space.l : Space.m)
-        .frame(width: isIsland ? Metrics.Side.callCard.width : nil)
-        // A window's toast is as wide as its line beside a button, or as the phone where that is narrower.
-        .frame(maxWidth: isIsland ? nil : Metrics.toast)
+        .modifier(ToastWidth(isIsland: isIsland))
         .modifier(ToastGround(isIsland: isIsland))
         .accessibilityElement(children: isBehind ? .ignore : .contain).accessibilityHidden(isBehind).accessibilityIdentifier(isBehind ? "" : "toast")
         .task(id: isBehind ? nil : toast.id) {
-            guard !isBehind else { return }
-            AccessibilityNotification.Announcement([toast.title, toast.line].compactMap(\.self).joined(separator: ". ")).post()
+            guard !isBehind, say(toast.id) else { return }
+            announce.say([toast.title, toast.line].compactMap(\.self).joined(separator: ". "))
         }
+    }
+}
+
+/// The Mac's toast is as wide as its line beside a button; the phone's as wide, or as the phone where that is narrower.
+private struct ToastWidth: ViewModifier {
+    let isIsland: Bool
+
+    func body(content: Content) -> some View {
+        #if os(macOS)
+        content.frame(width: isIsland ? Metrics.Side.callCard.width : Metrics.toast)
+        #else
+        if isIsland { content.frame(width: Metrics.Side.callCard.width) } else { content.frame(maxWidth: Metrics.toast) }
+        #endif
+    }
+}
+
+/// How VoiceOver is told a toast: as an announcement of the system. A test hears it instead.
+struct Announce: Sendable {
+    let say: @MainActor @Sendable (String) -> Void
+}
+
+// A key by hand, not `@Entry`: its macro comes with Xcode only, and the app also builds with the Command Line Tools.
+private struct AnnounceKey: EnvironmentKey {
+    static let defaultValue = Announce { AccessibilityNotification.Announcement($0).post() }
+}
+
+extension EnvironmentValues {
+    var announce: Announce {
+        get { self[AnnounceKey.self] }
+        set { self[AnnounceKey.self] = newValue }
     }
 }
 
