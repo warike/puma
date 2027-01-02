@@ -87,9 +87,9 @@ import UIKit
     }
 
     @Test func aNarrowBlackBarStaysInItsRoomAtThePillsHeight() {
-        // The bar is as wide as the screen over the tabs: 220 is narrower than any phone gives it, and there the bars give way.
-        for width: CGFloat in [361, 300, 220] {
-            let bar = RecordingBar(name: "New note", time: "0:46", levels: Array(repeating: 0.5, count: 12), open: {}, stop: {})
+        // The bar is as wide as the screen over the tabs; at 200, narrower than a phone gives it, its 24 bars give way.
+        for width: CGFloat in [361, 300, 200] {
+            let bar = RecordingBar(name: "New note", time: "0:46", levels: Array(repeating: 0.5, count: 24), open: {}, stop: {})
             #expect(fit(bar, width: width).width <= width)
             #expect(fit(bar, width: width).height == Metrics.Phone.pill)
         }
