@@ -28,7 +28,7 @@ import XCTest
     private func makeReady(_ app: XCUIApplication) {
         tab("Dictation", in: app)
         app.buttons["Make Puma ready"].tap()
-        XCTAssertTrue(app.buttons["Puma is ready"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["End the ready time"].waitForExistence(timeout: 10))
     }
 
     /// Waits until the recording's words show live in `target`: the event itself, not a fixed time.
@@ -152,9 +152,9 @@ import XCTest
         XCTAssertTrue(app.buttons["Make Puma ready"].waitForExistence(timeout: 10))
         picture("R20-1-dictation", of: app)
         app.buttons["Make Puma ready"].tap()
-        XCTAssertTrue(app.buttons["Puma is ready"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["End the ready time"].waitForExistence(timeout: 10))
         picture("R20-2-dictation-ready", of: app)
-        app.buttons["Puma is ready"].tap()
+        app.buttons["End the ready time"].tap()
         XCTAssertTrue(app.buttons["Make Puma ready"].waitForExistence(timeout: 10))
         app.buttons["Settings"].tap()
         let menu = app.buttons["Ready in the background"]

@@ -44,6 +44,8 @@ public struct PageTabs<Value: Hashable, Page: View>: View {
                 Tab(item.name, systemImage: item.symbol, value: item.id) { page(item.id) }
             }
         }
+        // The chosen tab in Puma's ink, not the system's blue.
+        .tint(Palette.ink)
         #endif
     }
 }

@@ -103,18 +103,30 @@ import Testing
         #expect((keptOn.last ?? .distantFuture) <= Date())
     }
 
-    /// Just made ready for 5 minutes, the bar says 5, not 6; a minute and a bit says 2; Never says no minutes.
+    /// Five minutes left say 5; a minute and a half, 2; twenty seconds, 1; Until I stop it, no minutes.
     @Test func theBarCountsTheMinutesLeft() {
         let now = Date()
-        #expect(ReadyBar.minutes(until: now.addingTimeInterval(300.2), at: now) == 5)
+        #expect(ReadyBar.minutes(until: now.addingTimeInterval(300), at: now) == 5)
         #expect(ReadyBar.minutes(until: now.addingTimeInterval(90), at: now) == 2)
         #expect(ReadyBar.minutes(until: now.addingTimeInterval(20), at: now) == 1)
         #expect(ReadyBar.minutes(until: .distantFuture, at: now) == nil)
     }
 
+    /// Made ready at a time off the minute, with 5 minutes chosen: the bar says 5 at once, and 4 a minute later, as the
+    /// timeline hands it its dates.
+    @Test func fiveMinutesChosenReadFive() {
+        let now = Date(timeIntervalSinceReferenceDate: 820_000_030), until = now.addingTimeInterval(300)
+        func shown(at date: Date) -> Int? {
+            ReadyBar.schedule(until: until).entries(from: date, mode: .normal).first { _ in true }.flatMap { ReadyBar.minutes(until: until, at: $0) }
+        }
+        #expect(shown(at: now) == 5)
+        #expect(shown(at: now.addingTimeInterval(61)) == 4)
+        #expect(shown(at: now.addingTimeInterval(299)) == 1)
+    }
+
     /// At once: after a dictation Puma is no longer ready; Never: it stays ready.
     @Test func afterADictationTheReadyTimeFollowsTheChoice() async {
-        for (choice, staysReady) in [(ReadyTime.atOnce, false), (.never, true)] {
+        for (choice, staysReady) in [(ReadyTime.oneDictation, false), (.untilStopped, true)] {
             let bench = await Bench()
             bench.app.preferences.readyTime = choice
             let line = HandKeyboard(), bridge = KeyboardBridge(app: bench.app, line: line)

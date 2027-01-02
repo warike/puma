@@ -66,15 +66,15 @@ extension ButtonTests {
         "phoneNotes: Start Notetaker": .changes([.recording]),
         "phoneRecording: Stop": .changes([.recording]),
         // The phone's tabs, the Dictation page and its Settings.
-        "Back": .changes([.page]), "Make Puma ready": .changes([.panel]), "Puma is ready": .changes([.panel]),
+        "Back": .changes([.page]), "Make Puma ready": .changes([.panel]), "End the ready time": .changes([.panel]),
         // On the Mac, where the phone's pages run only in tests, a dropdown's list is drawn by a window's layer, and the
         // phone's shell has none: the system's menu opens it on the phone, shown by the walk's pictures.
         "Ready in the background": .nothing(because: "its list is the system's menu on the phone, drawn by no layer on the Mac"),
         // The Dictation tab, where it is found behind another press: after Stop, or after the Notetaker's tab.
         "Built-in microphone": .changes([.setting]), "Dictation": .changes([.page]),
-        "At once": .leaves(or: [.panel]) { $0.preferences.readyTime == .atOnce }, "5 minutes": .leaves(or: [.panel]) { $0.preferences.readyTime == .fiveMinutes },
+        "For one dictation": .leaves(or: [.panel]) { $0.preferences.readyTime == .oneDictation }, "5 minutes": .leaves(or: [.panel]) { $0.preferences.readyTime == .fiveMinutes },
         "15 minutes": .leaves(or: [.panel]) { $0.preferences.readyTime == .fifteenMinutes }, "1 hour": .leaves(or: [.panel]) { $0.preferences.readyTime == .hour },
-        "Never": .leaves(or: [.panel]) { $0.preferences.readyTime == .never },
+        "Until I stop it": .leaves(or: [.panel]) { $0.preferences.readyTime == .untilStopped },
         // The black bar brings the sheet back, as does the note's own line while it is recorded.
         "phoneBar: Untitled": .changes([.panel]), "phoneBar: Untitled, Recording": .changes([.panel]),
         "Stop recording": .changes([.recording]), "phoneRecording: Untitled": .nothing(because: "the sheet it brings back is up"),
