@@ -23,7 +23,7 @@ public struct SoftNotice<Actions: View>: View {
         VStack(alignment: .leading, spacing: Space.s) {
             SpreadRow {
                 HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                    if let symbol { Image(systemName: symbol).font(Typeface.symbol(14)).foregroundStyle(Palette.soft).edgeIcon(text).accessibilityHidden(true) }
+                    if let symbol { NoticeGlyph(symbol, beside: text) }
                     VStack(alignment: .leading, spacing: Space.xxs) {
                         if let title { Text(title).textStyle(.bodyStrong).accessibilityAddTraits(.isHeader) }
                         Text(text).textStyle(.body, .soft).fixedSize(horizontal: false, vertical: true)
@@ -85,8 +85,23 @@ public struct Hint: View {
 
     public var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-            Image(systemName: symbol).font(Typeface.symbol(14)).foregroundStyle(Palette.soft).edgeIcon(text).accessibilityHidden(true)
+            NoticeGlyph(symbol, beside: text)
             Text(text).textStyle(.detail, .soft).fixedSize(horizontal: false, vertical: true)
         }
+    }
+}
+
+/// The quiet glyph before the words of a notice or a hint; VoiceOver reads the words alone.
+private struct NoticeGlyph: View {
+    private let symbol: String
+    private let text: String
+
+    init(_ symbol: String, beside text: String) {
+        self.symbol = symbol
+        self.text = text
+    }
+
+    var body: some View {
+        Image(systemName: symbol).font(Typeface.symbol(14)).foregroundStyle(Palette.soft).edgeIcon(text).accessibilityHidden(true)
     }
 }
