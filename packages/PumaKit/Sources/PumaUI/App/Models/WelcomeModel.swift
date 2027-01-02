@@ -35,10 +35,13 @@ import PumaCore
             if access.microphone == .denied { access.open(.microphone) }
             asking = Task { [weak self, access] in
                 if access.microphone == .notAsked { _ = await access.askForMicrophone() }
-                self?.asking = nil
-                self?.move(.next)
+                guard let self else { return }
+                asking = nil
+                // Only from the step that asked: a Skip that came first has moved on already.
+                if step == .microphone { move(.next) }
             }
         case .keyboard, .fullAccess:
+            // On the phone every pane is Puma's own page in Settings, where its keyboard and Full Access are turned on.
             access.open(.microphone)
             move(.next)
         case .tryIt: move(.finish)
@@ -50,7 +53,8 @@ import PumaCore
 
     /// Puma came to the front again, as from Settings: a keyboard heard lately passes the keyboard's steps.
     public func look() {
-        if heardLately() { move(.keyboardHeard) }
+        guard [.keyboard, .fullAccess].contains(step), heardLately() else { return }
+        move(.keyboardHeard)
     }
 
     public func type(_ words: String) { tried = words }

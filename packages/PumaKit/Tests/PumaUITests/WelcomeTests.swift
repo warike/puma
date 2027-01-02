@@ -47,6 +47,42 @@ import Testing
         #expect(welcome.step == .keyboard)
     }
 
+    /// Refused before: the button opens Settings, asks nothing, and goes on.
+    @Test func aRefusedMicrophoneOpensSettingsAndGoesOn() async {
+        let bench = await Bench(microphone: .denied)
+        let welcome = WelcomeModel(store: store(), access: bench.access) { false }
+        welcome.go()
+        await welcome.asking?.value
+        #expect(bench.access.panes == [.microphone])
+        #expect(bench.access.askedForMicrophone == 0)
+        #expect(welcome.step == .keyboard)
+    }
+
+    /// Two quick presses ask once; a Skip before the answer is not followed by a second step on.
+    @Test func theMicrophonesAnswerMovesOnlyFromItsOwnStep() async {
+        let bench = await Bench(microphone: .notAsked)
+        let welcome = WelcomeModel(store: store(), access: bench.access) { false }
+        welcome.go()
+        welcome.go()
+        welcome.skip()
+        await welcome.asking?.value
+        #expect(bench.access.askedForMicrophone == 1)
+        #expect(welcome.step == .keyboard)
+    }
+
+    /// Once finished, coming back to Puma reads nothing for the first start.
+    @Test func aFinishedFirstStartLooksAtNothing() async {
+        let bench = await Bench()
+        var looked = 0
+        let welcome = WelcomeModel(store: store(), access: bench.access) { looked += 1; return true }
+        #expect(welcome.step == .tryIt)
+        let before = looked
+        welcome.go()
+        welcome.look()
+        #expect(welcome.step == .finished)
+        #expect(looked == before)
+    }
+
     @Test func theKeyboardsStepsOpenSettingsThenGoOn() async {
         let bench = await Bench()
         let welcome = WelcomeModel(store: store(), access: bench.access) { false }

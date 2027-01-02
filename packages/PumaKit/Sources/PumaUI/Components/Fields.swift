@@ -85,20 +85,29 @@ public struct TitleField: View {
     }
 }
 
-/// Room to write as much as one wants.
+/// Room to write as much as one wants. `prompt`: shown in grey while nothing is written.
 public struct LongTextField: View {
     private let name: String
+    private let prompt: String?
     private let text: String
     private let edit: @MainActor (String) -> Void
 
-    public init(_ name: String, text: String, edit: @escaping @MainActor (String) -> Void) {
+    public init(_ name: String, prompt: String? = nil, text: String, edit: @escaping @MainActor (String) -> Void) {
         self.name = name
+        self.prompt = prompt
         self.text = text
         self.edit = edit
     }
 
     public var body: some View {
         TextEditor(text: Binding(reading: text, edit: edit)).textStyle(.reading).scrollContentBackground(.hidden).accessibilityLabel(name)
+            .overlay(alignment: .topLeading) {
+                if let prompt, text.isEmpty {
+                    // Where the editor puts its first letter, and no finger lands on it.
+                    Text(prompt).textStyle(.reading, .faint).padding(.horizontal, Space.xs).padding(.vertical, Space.s)
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
     }
 }
 
