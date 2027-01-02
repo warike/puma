@@ -62,18 +62,45 @@ extension ButtonTests {
         "Stop listening": .leaves { $0.keyboard.listening == nil }, "Remove shortcut": .changes([.setting]),
         "Reset to default": .leaves(or: [.setting]) { $0.preferences.shortcuts == ShortcutMap() },
         "Norwegian": .changes([.setting]), "Portuguese": .changes([.setting]), "Spanish": .changes([.setting]), "Swedish": .changes([.setting]),
-        // The iPhone's and the iPad's app; at the end, each line of its notes, named by its time, opens its note there.
-        "phoneNotes: Start Notetaker": .changes([.recording]), "phoneFreshNotes: Start Notetaker": .changes([.recording]),
+        // The iPhone's and the iPad's app.
+        "phoneNotes: Start Notetaker": .changes([.recording]),
         "phoneRecording: Stop": .changes([.recording]),
-        // Search opens the phone's search; where it is open already, it stays so.
-        "Search notes": .changes([.panel]), "phoneSearchEmpty: Search notes": .nothing(because: "the search is open already"),
-        "phoneSearchResults: Search notes": .nothing(because: "the search is open already"),
+        // The black bar brings the sheet back, as does the note's own line while it is recorded.
+        "phoneBar: Untitled": .changes([.panel]), "phoneBar: Untitled, Recording": .changes([.panel]),
+        "Stop recording": .changes([.recording]), "phoneRecording: Untitled": .nothing(because: "the sheet it brings back is up"),
+        // Right after Start Notetaker its sheet is up, so the bar and the note's line have nothing to bring back.
+        "Untitled, Recording": .nothing(because: "the sheet it brings back is up"), "Supplier call": .nothing(because: "the sheet it brings back is up"),
+        "Supplier call, Recording": .nothing(because: "the sheet it brings back is up"), "Untitled, Writing the summary…": .nothing(because: "its note opens once it is written"),
+        "phoneMeetings: Supplier call, Now": .changes([.recording]),
+        "Fold the calendar card": .changes([.setting]),
+        "phoneMistake: Keep": .changes([.panel]), "phoneMistake: Discard": .changes([.note]),
         // The Puma keyboard asks the app, which plays it here by hand; its keys type into the field without Puma.
         "keyboardReady: Dictate": .changes([.asked]), "keyboardListening: Finish and paste": .changes([.asked]),
         "keyboardListening: Cancel": .changes([.asked]),
         "Space": .changes([.typed]), "Delete": .changes([.typed]), "Return": .changes([.typed]), "Next keyboard": .changes([.typed]),
-    ].merging(Stage.notes.map { ("\($0.shortTitle), \($0.date.time)", .changes([.page])) }) { first, _ in first }
+    ].merging(phonePlaces.flatMap { place in
+        // Settings come with their own page; Search opens the search, where it is not open already. Each line of the
+        // notes, named by its time, opens its note.
+        [("\(place.rawValue): Settings", Expected.nothing(because: "its page comes with it")), ("\(place.rawValue): Search", search(in: place))]
+            + Stage.notes.map { ("\(place.rawValue): \($0.shortTitle), \($0.date.time)", noteLine(in: place)) }
+    }) { first, _ in first }
         .merging(found) { first, _ in first }
+
+    private static let phonePlaces = ButtonTests.Place.allCases.filter { $0.rawValue.hasPrefix("phone") }
+
+    /// A note's line opens it; while one is recorded, any line brings the sheet back, or finds it up already.
+    private static func noteLine(in place: ButtonTests.Place) -> Expected {
+        switch place {
+        case .phoneBar: .changes([.panel])
+        case .phoneRecording: .nothing(because: "the sheet it brings back is up")
+        default: .changes([.page])
+        }
+    }
+
+    /// The header's Search opens the search of the notes.
+    private static func search(in place: ButtonTests.Place) -> Expected {
+        [.phoneSearchEmpty, .phoneSearchResults].contains(place) ? .nothing(because: "the search is open already") : .changes([.panel])
+    }
 
     /// Each note the phone's search finds opens, named by its day and the words around what was searched for.
     private static var found: [String: Expected] {

@@ -21,7 +21,8 @@ import Testing
         let content: AnyView, link = HandApp()
         self.link = link
         switch place {
-        case .phoneNotes, .phoneFreshNotes, .phoneRecording, .phoneNoteThoughts, .phoneNoteTranscript, .phoneNoteSummary, .phoneSearchEmpty, .phoneSearchResults, .phoneSearchList:
+        case .phoneNotes, .phoneFreshNotes, .phoneRecording, .phoneBar, .phoneMistake, .phoneFolded, .phoneAllSet, .phoneMeetings, .phoneNoteThoughts,
+             .phoneNoteTranscript, .phoneNoteSummary, .phoneSearchEmpty, .phoneSearchResults, .phoneSearchList:
             let line = HandKeyboard(), phone = PhoneApp(app: app, line: line)
             // The keyboard has written once, so it has Full Access; a fresh phone has not heard it yet.
             if place != .phoneFreshNotes {
@@ -29,7 +30,15 @@ import Testing
                 phone.wake()
             }
             switch place {
-            case .phoneRecording: phone.startNotetaker()
+            case .phoneRecording, .phoneBar:
+                phone.startNotetaker()
+                if place == .phoneBar { phone.pullDown() }
+            case .phoneFolded: app.preferences.foldsCalendar = true
+            // A short note, as the notetaker tells it: the page asks whether it was started by mistake.
+            case .phoneMistake:
+                if let short = app.notes.saved.first(where: { $0.title == "Hallway chat" })?.id {
+                    for news in [NotetakerModel.News.began(short), .stopped(short), .short(short)] { app.notetaker.onNews(news) }
+                }
             case .phoneNoteThoughts, .phoneNoteTranscript, .phoneNoteSummary:
                 if let note = app.notes.saved.first(where: { $0.title == "Weekly design call" }) { phone.read(note) } else { Issue.record("\(place.rawValue): no note to open") }
                 app.meeting.tab = [.phoneNoteThoughts: .thoughts, .phoneNoteTranscript: .transcript][place] ?? .summary
@@ -64,9 +73,10 @@ import Testing
         window.orderFront(nil)
     }
 
-    /// What a press here can change besides the app: the note that is read, the search, the keyboard's asks and its keys.
+    /// What a press here can change besides the app: the note that is read, the recording sheet and the search, the keyboard's
+    /// asks and its keys.
     func look() -> [Change: String] {
-        [.page: "\(String(describing: phone?.reading))", .panel: "\(String(describing: phone?.search.stage))",
+        [.page: "\(String(describing: phone?.reading))", .panel: "\(String(describing: phone?.recording)) \(String(describing: phone?.search.stage))",
          .asked: "\(link.asks.map(\.act)) \(link.opened)", .typed: "\(typed)"]
     }
 

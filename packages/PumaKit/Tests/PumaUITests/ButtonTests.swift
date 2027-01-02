@@ -19,6 +19,7 @@ import Testing
         case shortcuts, shortcutListening, shortcutConflict, shortcutSaved
         case phoneNotes, phoneFreshNotes, phoneRecording, keyboardReady, keyboardListening
         case phoneNoteThoughts, phoneNoteTranscript, phoneNoteSummary, phoneSearchEmpty, phoneSearchResults, phoneSearchList
+        case phoneBar, phoneMistake, phoneFolded, phoneAllSet, phoneMeetings
         case toastWindow, toastStack, notchToast, assigning, answer, homeSettings
     }
 
@@ -386,8 +387,10 @@ struct Button: Hashable {
         case .summaries, .claudeWaiting, .wrongCode, .chatgptWaiting, .toolMissing, .noNetwork, .connected, .opening, .tookTooLong, .codeExpired, .refused,
              .signedOut, .notChosen, .macOff:
             await signIn()
-        case .phoneNotes, .phoneFreshNotes, .phoneRecording, .keyboardReady, .keyboardListening, .phoneNoteThoughts, .phoneNoteTranscript, .phoneNoteSummary,
-             .phoneSearchEmpty, .phoneSearchResults, .phoneSearchList:
+        case .phoneAllSet: bench.calendar.show([])
+        case .phoneMeetings: bench.calendar.show([MeetingEvent(id: "b", title: "Supplier call", start: soon.addingTimeInterval(-600), end: soon.addingTimeInterval(1_800))])
+        case .phoneNotes, .phoneFreshNotes, .phoneRecording, .phoneBar, .phoneMistake, .phoneFolded, .keyboardReady, .keyboardListening, .phoneNoteThoughts,
+             .phoneNoteTranscript, .phoneNoteSummary, .phoneSearchEmpty, .phoneSearchResults, .phoneSearchList:
             await handheld?.settle()  // see Handheld
         }
     }
