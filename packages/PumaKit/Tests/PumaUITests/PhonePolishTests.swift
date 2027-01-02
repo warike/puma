@@ -67,10 +67,7 @@ import Testing
     private let window: NSWindow
 
     init(_ phone: PhoneApp) {
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 390, height: 844), styleMask: [.borderless], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        window.ignoresMouseEvents = true
-        window.alphaValue = 0
+        window = Unseen.window(size: CGSize(width: 390, height: 844))
         window.contentView = NSHostingView(rootView: PhoneShell(phone: phone))
         window.orderFront(nil)
     }
