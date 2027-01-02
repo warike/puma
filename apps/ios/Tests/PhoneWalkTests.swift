@@ -41,8 +41,8 @@ import XCTest
         hears(PhoneWalk.words, in: app)
         picture("R5-2-notetaker", of: app)
         app.buttons["Stop"].tap()
-        // Headers stand in small capitals, which is what the label says.
-        let header = app.staticTexts.matching(NSPredicate(format: "label ==[c] 'Summary' OR label ==[c] 'Transcript'")).firstMatch
+        // The note opens on its pages: the segmented control names them.
+        let header = app.buttons.matching(NSPredicate(format: "label ==[c] 'Summary' OR label ==[c] 'Transcript'")).firstMatch
         XCTAssertTrue(header.waitForExistence(timeout: 30))
         picture("R5-3-note", of: app)
         noteAndSearch(in: app)
