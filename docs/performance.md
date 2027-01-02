@@ -243,3 +243,21 @@ Simulator numbers, as the ground a phone's numbers will be compared with: one Ma
 A Release build of the after tree for the simulator: the keyboard is 4,875,280 bytes and has none of those symbols either, and the app holds no `RecordedMicrophone` symbol (`nm -a`; `PhoneSound` has 252, so the check reads the binary).
 
 At launch the app asked the sound system for its input on the main thread; in two crash reports of a simulator build it gave no answer for about 9 s and iOS ended the app. After, the main thread only starts the open: the engine answers on a queue of its own, and no answer within 3 s counts as a failure (`PhoneSoundTests.theMainActorIsFreeWhileTheSoundSystemHangs`). How long each step takes on a phone is measured with the signposts in [bench.md](bench.md#the-phone-and-its-keyboard-signposts).
+
+## The Puma keyboard on the simulator (R17)
+
+Before is the keyboard of `ios/app` at fac8cf5: the mic and four keys of the host's own (space, delete, return, the globe). After is this row: the letter keys of the glass design, typing without Puma, and the listening pane. Both are Debug builds for an iOS 26.2 iPhone simulator on one Mac with Xcode 26, each walked once by `testTheKeyboardsMoments` through `tools/native/phone-moments.sh` (`n=1`, no spread). The route's budgets are for a phone; a Debug simulator build is not one, so these numbers are the ground a phone's will be compared with, not a pass or a fail of the budgets.
+
+| | Budget | Before | After |
+| --- | --- | --- | --- |
+| Keyboard memory, most over the walk (typing, the keyboard shown 5 times, 5 dictations) | at rest 30 MB, recording 35 MB | 47 MB | 76 MB |
+| Speech or engine symbols in the keyboard (`nm`: tinyasr, FluidAudio, SpeechEngine, AVAudioEngine, SFSpeech) | 0 | 0 | 0 |
+| Libraries of them the keyboard links (`otool -L`) | 0 | 0 | 0 |
+| Keyboard code (`PumaKeyboard.debug.dylib`) | | 9,649,584 bytes | 10,685,232 bytes (+10.7%) |
+| Keyboard on screen, warm | 250 ms | not measured | not measured |
+| Key to letter, median and p95 | 8 ms, 16 ms | not measured | not measured |
+| Mic to "Listening" | 150 ms | not measured | not measured |
+
+- **Memory.** The sampler could not tell rest from recording: it splits them at the first "mic tap" signpost, and it read none (below), so each number is the most over the whole walk. After is 29 MB more than before, and over both budgets. Before had no letter keys; after draws about 35 keys on the glass ground, each with its fill and its hard edge. Where the 29 MB go (the glass, the keys' shadows, or a Debug build's own weight) is not known yet: it is measured on a phone, in a Release build, with Instruments' allocations, as a follow-up.
+- **The three times are not measured.** `phone-moments.sh` streams the simulator's log for the signposts of [bench.md](bench.md#the-phone-and-its-keyboard-signposts), and in both runs it read none: `log stream` does not show signposts, and `log show --signpost` read after the walk found none either, so the simulator keeps no signposts of the keyboard's process for either tool. Reading them needs a trace (`xctrace record`, as bench.md says) or `XCTOSSignpostMetric` in the walk; until then no time is given, and none is estimated.
+- **What the code does for the times.** A key press redraws only the keys' own view, and only where the plane, the field or the finger changed; the keys' places are worked out once per width and rows; the keys themselves are one view that is skipped when nothing they draw changed; a long dictation's live words are cut to their newest 400 characters; and the letters are not built while Puma listens. Tests hold each of these (`TypingModelTests.aPressThatChangesNoKeyRedrawsNone`, `KeyboardPartsTests.onlyTheSideThatShowsIsBuilt`, `KeyboardPartsTests.liveWordsTakeOnlyTheirEnd`).
