@@ -54,7 +54,9 @@ extension View {
         #if os(iOS)
         let sheet = sheet()
         self.sheet(isPresented: .choice(isUp) { if !$0 { pull() } }) {
-            sheet.presentationDetents([.medium, .large]).presentationBackground { SheetGround() }.accessibilityIdentifier("Recording sheet")
+            // The ground stands behind the sheet's content, so where it thins the system's own glass shows.
+            sheet.frame(maxWidth: .infinity, maxHeight: .infinity).background { SheetGround().ignoresSafeArea() }
+                .presentationDetents([.medium, .large]).accessibilityIdentifier("Recording sheet")
         }
         #else
         overlay(alignment: .bottom) {
@@ -80,6 +82,6 @@ struct SheetGround: View {
     }
 
     /// Clear at the rim, nearly solid by the words, and as solid down to where the pill stands.
-    static let stops: [Gradient.Stop] = [.init(color: .clear, location: 0), .init(color: .black.opacity(Opacity.solidSheet), location: Opacity.sheetRim),
-                                         .init(color: .black.opacity(Opacity.solidSheet), location: 1 - Opacity.sheetRim), .init(color: .clear, location: 1)]
+    static let stops: [Gradient.Stop] = [.init(color: .clear, location: 0), .init(color: .black.opacity(Opacity.solidSheet), location: Metrics.Phone.sheetRim),
+                                         .init(color: .black.opacity(Opacity.solidSheet), location: 1 - Metrics.Phone.sheetRim), .init(color: .clear, location: 1)]
 }

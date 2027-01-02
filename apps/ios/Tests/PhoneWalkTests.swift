@@ -18,9 +18,16 @@ import XCTest
     }
 
     /// Waits until the recording's words show live in `target`: the event itself, not a fixed time.
-    private func hears(_ words: String, in target: XCUIApplication) {
+    @discardableResult private func hears(_ words: String, in target: XCUIApplication) -> XCUIElement {
         let said = target.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", words)).firstMatch
         XCTAssertTrue(said.waitForExistence(timeout: 30), "never heard \(words)")
+        return said
+    }
+
+    /// Waits until `element` has gone: the event itself, not a fixed time.
+    private func gone(_ element: XCUIElement) {
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: element)
+        waitForExpectations(timeout: 10)
     }
 
     /// `tools/native/phone-walk.sh` runs this one alone, right after a fresh install: the keyboard has never talked to Puma.
@@ -43,12 +50,13 @@ import XCTest
         picture("R18-1-folded", of: app)
         app.buttons["Start Notetaker"].tap()
         XCTAssertTrue(app.buttons["Stop"].waitForExistence(timeout: 5))
-        hears(PhoneWalk.words, in: app)
+        let words = hears(PhoneWalk.words, in: app)
         picture("R18-2-sheet", of: app)
-        app.otherElements["Recording sheet"].firstMatch.swipeDown(velocity: .fast)
+        // A person pulls the sheet down by what it shows.
+        words.swipeDown(velocity: .fast)
+        gone(app.buttons["Stop"])
         let bar = app.otherElements["Black bar"].firstMatch
-        XCTAssertTrue(bar.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["Stop"].exists, "the sheet went into the bar")
+        XCTAssertTrue(bar.exists, "the sheet went into the black bar")
         picture("R18-3-bar", of: app)
         bar.tap()
         XCTAssertTrue(app.buttons["Stop"].waitForExistence(timeout: 5))
@@ -66,12 +74,14 @@ import XCTest
         app.launch()
         XCTAssertTrue(app.buttons["Start Notetaker"].waitForExistence(timeout: 10))
         app.buttons["Start Notetaker"].tap()
-        hears("wait", in: app)
+        // Whatever the two words are heard as: once they show, the note's line is named by them.
+        let named = app.buttons.matching(NSPredicate(format: "label ENDSWITH ', Recording' AND NOT (label BEGINSWITH 'Untitled')")).firstMatch
+        XCTAssertTrue(named.waitForExistence(timeout: 30), "never heard the two words")
         app.buttons["Stop"].tap()
         XCTAssertTrue(app.staticTexts["Started by mistake?"].waitForExistence(timeout: 30))
         picture("R18-6-mistake", of: app)
         app.buttons["Keep"].tap()
-        XCTAssertFalse(app.staticTexts["Started by mistake?"].waitForExistence(timeout: 2))
+        gone(app.staticTexts["Started by mistake?"])
     }
 
     /// The host app's field with the Puma keyboard up.

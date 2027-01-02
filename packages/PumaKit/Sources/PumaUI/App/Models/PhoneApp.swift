@@ -111,7 +111,14 @@ import PumaCore
         return true
     }
 
+    /// Opens a note. While one is recorded its line, or any other, brings the sheet back; while the last of it is written,
+    /// nothing opens until it is.
     public func read(_ note: Note) {
+        switch recording {
+        case .recording: return openSheet()
+        case .writing: return
+        case .none, .mistaken: break
+        }
         app.open(note)
         reading = note.id
     }
@@ -125,10 +132,19 @@ import PumaCore
     }
 
     /// The notes, a day at a time, the newest first.
-    /// The note being recorded stands first, before it has words and is saved.
+    /// The saved notes, a day at a time, the newest first. The note being recorded or written stands apart, in its own line
+    /// (`drafting`), so the list does not change with every word of it.
     public var days: [NoteDay] {
-        let draft = app.notes.draft
-        return NoteDay.group((draft.map { [$0] } ?? []) + app.notes.saved.filter { $0.id != draft?.id })
+        let draft = drafting
+        return NoteDay.group(app.notes.saved.filter { $0.id != draft })
+    }
+
+    /// The note being recorded, or whose last words are being written.
+    public var drafting: UUID? {
+        switch recording {
+        case .recording(let id, _), .writing(let id): id
+        case .none, .mistaken: nil
+        }
     }
 
     /// The microphone's input moved: the keyboard hears that Puma is ready, or no longer is, on the main actor's next turn,

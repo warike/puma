@@ -38,7 +38,7 @@ public struct LiveWords: View {
             }
         case .sheet:
             if words.isEmpty {
-                Text("Listening…").font(Typeface.liveSheet).foregroundStyle(Palette.faint).frame(maxWidth: .infinity, alignment: .leading)
+                Text("Listening…").font(Typeface.liveSheet).foregroundStyle(Palette.soft).frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 newest(.leading).font(Typeface.liveSheet).foregroundStyle(Palette.ink)
             }

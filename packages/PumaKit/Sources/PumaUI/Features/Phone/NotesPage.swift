@@ -16,8 +16,8 @@ struct NotesPage: View {
                     let words = IslandModel.Question.keep(id).words
                     SoftNotice(words.about, title: words.title) {
                         HStack(spacing: Space.s) {
-                            Button(words.yes) { phone.keep(isYes: true) }.buttonStyle(.filled())
-                            Button(words.no) { phone.keep(isYes: false) }.buttonStyle(.filled())
+                            Button(words.yes) { phone.keep(isYes: true) }.buttonStyle(.filled(isMain: true, height: Metrics.touch))
+                            Button(words.no) { phone.keep(isYes: false) }.buttonStyle(.filled(height: Metrics.touch))
                         }
                     }
                 }
@@ -30,22 +30,19 @@ struct NotesPage: View {
                     SoftNotice("Full Access lets the keyboard talk to Puma. Nothing leaves this phone.", symbol: "keyboard")
                 }
                 ComingUp(phone: phone)
+                // The note being recorded stands first, under today, in a line of its own that alone follows its words.
+                if let drafting = phone.drafting {
+                    SectionHeader(Date().dayTitle).padding(.top, Space.m)
+                    DraftLine(phone: phone, id: drafting)
+                }
                 ForEach(phone.days) { day in
-                    SectionHeader(day.day.dayTitle).padding(.top, Space.m)
-                    ForEach(day.notes) { note in
-                        // The note being recorded brings its sheet back.
-                        NoteRow(note.shortTitle, stage: stage(of: note)) { if phone.isRecording(note.id) { phone.openSheet() } else { phone.read(note) } }
-                    }
+                    if phone.drafting == nil || !Calendar.current.isDateInToday(day.day) { SectionHeader(day.day.dayTitle).padding(.top, Space.m) }
+                    ForEach(day.notes) { note in NoteLine(phone: phone, note: note) }
                 }
             }
             .padding(.horizontal, Space.l).padding(.bottom, Space.l).frame(maxWidth: Metrics.Phone.page).frame(maxWidth: .infinity)
         }
         .floatingFoot { NotesFoot(phone: phone) }
         .centredBar("Notetaker", leading: BarButton("gearshape", "Settings", act: openSettings), trailing: BarButton("magnifyingglass", "Search", act: openSearch))
-    }
-
-    private func stage(of note: Note) -> NoteRow.Stage {
-        if phone.isRecording(note.id) { return .recording }
-        return phone.isWriting(note.id) ? .writing : .saved(time: note.date.time)
     }
 }

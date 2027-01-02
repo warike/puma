@@ -49,7 +49,7 @@ import Testing
         phone.startNotetaker()
         let id = bench.app.notes.draft?.id ?? UUID()
         #expect(phone.recording == .recording(id, .up) && phone.isSheetUp)
-        #expect(phone.days.first?.notes.first?.id == id, "the note being recorded stands first in the list")
+        #expect(phone.drafting == id && !phone.days.flatMap(\.notes).contains { $0.id == id }, "the note being recorded stands in its own line")
         #expect(phone.isRecording(id))
         phone.isSheetUp = false
         #expect(phone.recording == .recording(id, .bar) && !phone.isSheetUp)
@@ -106,6 +106,25 @@ import Testing
         bench.sounds.sources[.room]?.lose()
         #expect(await bench.settle { phone.recording == .none })
         #expect(bench.store.notes.count == 1)
+    }
+
+    /// While a note is recorded, another note's line brings the sheet back instead of opening over the recording; while
+    /// its last words are written, nothing opens.
+    @Test func anotherNoteWaitsForTheRecording() async {
+        var saved = Note(kind: .notetaker, date: Date().addingTimeInterval(-3_600))
+        saved.title = "Lantern order"
+        saved.write([Turn(who: "You", sentences: ["The lanterns come on Monday."])])
+        let bench = await Bench(notes: [saved]), phone = PhoneApp(app: bench.app, line: HandKeyboard())
+        phone.startNotetaker()
+        phone.pullDown()
+        phone.read(saved)
+        #expect(phone.isSheetUp && phone.reading == nil)
+        phone.stopNotetaker()
+        phone.read(saved)
+        #expect(phone.reading == nil, "the note opens once the recording is written")
+        #expect(await bench.settle { phone.recording == .none })
+        phone.read(saved)
+        #expect(phone.reading == saved.id)
     }
 
     /// Without the microphone nothing starts, and no sheet rises.

@@ -128,6 +128,8 @@ public enum Metrics {
         public static let row: CGFloat = 44
         /// A note's card in the Notetaker's list, and the calendar's slim rows beside it.
         public static let noteRow: CGFloat = 64
+        /// The share of the recording sheet's height, at each end, where its ground thins to the system's glass.
+        public static let sheetRim: CGFloat = 0.06
         public static let page: CGFloat = 640
         public static let start: CGFloat = 420
     }

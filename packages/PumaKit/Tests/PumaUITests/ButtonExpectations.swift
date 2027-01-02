@@ -70,7 +70,7 @@ extension ButtonTests {
         "Stop recording": .changes([.recording]), "phoneRecording: Untitled": .nothing(because: "the sheet it brings back is up"),
         // Right after Start Notetaker its sheet is up, so the bar and the note's line have nothing to bring back.
         "Untitled, Recording": .nothing(because: "the sheet it brings back is up"), "Supplier call": .nothing(because: "the sheet it brings back is up"),
-        "Supplier call, Recording": .nothing(because: "the sheet it brings back is up"), "Untitled, Writing the summary…": .changes([.page]),
+        "Supplier call, Recording": .nothing(because: "the sheet it brings back is up"), "Untitled, Writing the summary…": .nothing(because: "its note opens once it is written"),
         "phoneMeetings: Supplier call, Now": .changes([.recording]),
         "Fold the calendar card": .changes([.setting]),
         "phoneMistake: Keep": .changes([.panel]), "phoneMistake: Discard": .changes([.note]),
@@ -81,10 +81,19 @@ extension ButtonTests {
     ].merging(phonePlaces.flatMap { place in
         // Settings and Search come with their own pages; each line of the notes, named by its time, opens its note.
         ["Settings", "Search"].map { ("\(place.rawValue): \($0)", Expected.nothing(because: "its page comes with it")) }
-            + Stage.notes.map { ("\(place.rawValue): \($0.shortTitle), \($0.date.time)", Expected.changes([.page])) }
+            + Stage.notes.map { ("\(place.rawValue): \($0.shortTitle), \($0.date.time)", noteLine(in: place)) }
     }) { first, _ in first }
 
     private static let phonePlaces = ButtonTests.Place.allCases.filter { $0.rawValue.hasPrefix("phone") }
+
+    /// A note's line opens it; while one is recorded, any line brings the sheet back, or finds it up already.
+    private static func noteLine(in place: ButtonTests.Place) -> Expected {
+        switch place {
+        case .phoneBar: .changes([.panel])
+        case .phoneRecording: .nothing(because: "the sheet it brings back is up")
+        default: .changes([.page])
+        }
+    }
 }
 
 /// What a person sees change, or what a port of the app is asked to do.
