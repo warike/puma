@@ -120,11 +120,11 @@ public struct Typing: Equatable, Sendable {
     /// The accents a held letter offers, for Spanish, Dutch, German and French; none for a key without.
     public static func accents(of text: String) -> [String] {
         let small = text.lowercased()
-        guard let found = accents[small] else { return [] }
+        guard let found = accentTable[small] else { return [] }
         return small == text ? found : found.map { $0.uppercased() }.filter { $0.count == 1 }
     }
 
-    private static let accents: [String: [String]] = [
+    private static let accentTable: [String: [String]] = [
         "a": ["à", "á", "â", "ä", "æ"], "e": ["è", "é", "ê", "ë"], "i": ["í", "î", "ï"], "o": ["ó", "ô", "ö", "œ"],
         "u": ["ù", "ú", "û", "ü"], "c": ["ç"], "n": ["ñ"], "y": ["ÿ"], "s": ["ß"], "?": ["¿"], "!": ["¡"],
         "\"": ["«", "»", "„", "“", "”"], "'": ["‘", "’"], "-": ["–", "—"],

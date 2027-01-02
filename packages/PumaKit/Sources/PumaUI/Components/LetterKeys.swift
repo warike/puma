@@ -4,102 +4,112 @@ import SwiftUI
 /// The keys of the Puma keyboard in the rows of the system's keyboard, as the field asks (`KeyLayout`). A finger presses
 /// the key nearest to it, so the room between keys and beside the edge keys counts too; a letter shows over the key
 /// while it is held on an iPhone, a held letter offers its accents, a held delete repeats, and the held space moves the
-/// cursor. It takes its size from the `LetterKeyboard` it stands in, and hands each touch's outcome to `act`.
+/// cursor. Each finger that lands counts, so two thumbs typing fast lose no key. It takes its size from the
+/// `LetterKeyboard` it stands in; the finger on it (`KeyTouch`) is its model's, which `send` moves and which does
+/// what comes back. VoiceOver presses a key, or types one of its accents, through `act`.
 public struct LetterKeys: View {
-    private struct Spot: Identifiable {
-        let id: Int
-        let key: Key
-        let frame: CGRect
-    }
-
     private let lines: [KeyLine]
     private let plane: KeyPlane
     private let returnWord: String?
+    private let touch: KeyTouch
+    private let send: (KeyTouch.Event) -> Void
     private let act: (KeyTouch.Effect) -> Void
-    @State private var touch = KeyTouch.idle
-    /// Times the hold of the key under the finger, or the repeats of a held delete.
-    @State private var hold: Task<Void, Never>?
+    /// Each key's place, worked out again only when the rows, the width or the size of the keyboard change.
+    @State private var spots: [KeySpot] = []
     @State private var width: CGFloat = 0
     @Environment(\.keyboardFit) private var fit
 
     /// `lines`: the rows, from `KeyLayout.lines`; `returnWord`: the field's word on the return key, nil for the glyph.
-    public init(lines: [KeyLine], plane: KeyPlane, returnWord: String?, act: @escaping (KeyTouch.Effect) -> Void) {
+    public init(lines: [KeyLine], plane: KeyPlane, returnWord: String?, touch: KeyTouch, send: @escaping (KeyTouch.Event) -> Void,
+                act: @escaping (KeyTouch.Effect) -> Void) {
         self.lines = lines
         self.plane = plane
         self.returnWord = returnWord
+        self.touch = touch
+        self.send = send
         self.act = act
     }
 
-    private var spots: [Spot] {
-        let rowHeight = Double(fit.key + fit.gap), perRow = lines.map(\.keys.count).max() ?? 0
-        return KeyLayout.frames(lines, width: Double(width), rowHeight: rowHeight).enumerated().map { index, spot in
-            Spot(id: index * (perRow + 1), key: spot.key, frame: spot.frame)
-        }
+    /// What the places depend on.
+    private struct Room: Equatable {
+        let lines: [KeyLine]
+        let width: CGFloat
+        let fit: KeyboardFit
     }
 
     public var body: some View {
-        let spots = spots
         ZStack(alignment: .topLeading) {
-            ForEach(spots) { spot in
-                Button { act(.press(spot.key)) } label: { KeyCap(spot.key, plane: plane, returnWord: returnWord) }
-                    .buttonStyle(.plain).accessibilityLabel(KeyCap.name(of: spot.key, plane: plane))
-                    .accessibilityAddTraits(spot.key == .shift && plane != .small && plane.isLetters ? [.isKeyboardKey, .isSelected] : .isKeyboardKey)
-                    .frame(width: spot.frame.width, height: spot.frame.height).offset(x: spot.frame.minX, y: spot.frame.minY)
-            }
+            KeyGrid(spots: spots, plane: plane, returnWord: returnWord, act: act).equatable()
             if let spot = spots.first(where: { $0.key == touch.shown }), case .text(let text) = spot.key, fit != .pad {
-                KeyBalloon(text, over: spot.frame)
+                KeyBalloon(text, over: spot.rect)
             }
             if case .choosing(let key, let accents, let chosen) = touch, let spot = spots.first(where: { $0.key == key }) {
-                AccentBalloon(accents, chosen: chosen, over: accentFrame(spot.frame, count: accents.count))
+                AccentBalloon(accents, chosen: chosen, over: Self.accentFrame(spot.rect, count: accents.count, width: width))
             }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading).frame(height: CGFloat(lines.count) * (fit.key + fit.gap), alignment: .top)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .contentShape(.rect)
-        .highPriorityGesture(DragGesture(minimumDistance: 0).onChanged { moved($0, in: spots) }.onEnded { _ in send(.up) })
+        .onChange(of: Room(lines: lines, width: width, fit: fit), initial: true) { _, room in
+            spots = KeyLayout.spots(room.lines, width: Double(room.width), rowHeight: Double(room.fit.key + room.fit.gap))
+        }
+        .overlay { TouchSurface { finger in Self.event(for: finger, touch: touch, spots: spots, width: width).map(send) } }
+        // The letters give way to the listening pane, or the keyboard hides, with a finger on them: nothing held counts.
+        .onDisappear { send(.cancel) }
     }
 
-    private func nearest(_ point: CGPoint, in spots: [Spot]) -> Key? { KeyLayout.nearest(to: point, in: spots.map { ($0.key, $0.frame) }) }
-
-    /// The accents stand over the held key from its left, and end at the keyboard's right edge where they would pass it.
-    private func accentFrame(_ key: CGRect, count: Int) -> CGRect {
-        let wide = key.width * CGFloat(count)
-        return CGRect(x: min(key.minX, width - wide), y: key.minY, width: wide, height: key.height)
-    }
-
-    private func moved(_ drag: DragGesture.Value, in spots: [Spot]) {
-        switch touch {
-        case .idle:
-            guard let key = nearest(drag.startLocation, in: spots) else { return }
-            send(.down(key))
-        case .pressing(let key):
-            guard let under = nearest(drag.location, in: spots), under != key else { return }
-            send(.over(under))
-        case .choosing(let key, let accents, _):
-            guard let spot = spots.first(where: { $0.key == key }) else { return }
-            let frame = accentFrame(spot.frame, count: accents.count)
-            send(.chose(Int((drag.location.x - frame.minX) / max(spot.frame.width, 1))))
-        case .moving: send(.slide(Double(drag.translation.width)))
-        case .deleting: break
+    /// What a finger on the surface is to the touch: the key nearest to where it landed or went, the accent under it,
+    /// how far the held space went, its lift, or its loss. Nil: nothing for the touch.
+    static func event(for finger: TouchSurface.Event, touch: KeyTouch, spots: [KeySpot], width: CGFloat) -> KeyTouch.Event? {
+        switch (finger, touch) {
+        case (.down(let point), _): return KeyLayout.nearest(x: Double(point.x), y: Double(point.y), in: spots).map(KeyTouch.Event.down)
+        case (.moved(let point, _), .pressing(let key)):
+            guard let under = KeyLayout.nearest(x: Double(point.x), y: Double(point.y), in: spots), under != key else { return nil }
+            return .over(under)
+        case (.moved(let point, _), .choosing(let key, let accents, _)):
+            guard let spot = spots.first(where: { $0.key == key }) else { return nil }
+            let frame = accentFrame(spot.rect, count: accents.count, width: width)
+            return .chose(Int((point.x - frame.minX) / max(spot.rect.width, 1)))
+        case (.moved(let point, let start), .moving): return .slide(Double(point.x - start.x))
+        case (.moved, .idle), (.moved, .deleting): return nil
+        case (.up, _): return .up
+        case (.cancelled, _): return .cancel
         }
     }
 
-    /// Moves the touch, does what comes back, and times what the new state waits for.
-    private func send(_ event: KeyTouch.Event) {
-        let before = touch
-        for effect in touch.take(event) { act(effect) }
-        guard touch != before else { return }
-        switch touch {
-        case .deleting(0):
-            hold?.cancel()
-            hold = later(Typing.firstRepeat) { hold = every(Typing.repeatEvery) { send(.tick) } }
-        case .pressing:
-            hold?.cancel()
-            hold = later(Typing.hold) { send(.held) }
-        case .idle, .choosing, .moving:
-            hold?.cancel()
-            hold = nil
-        case .deleting: break
+    /// The accents stand over the held key from its left, and end at the keyboard's right edge where they would pass it.
+    static func accentFrame(_ key: CGRect, count: Int, width: CGFloat) -> CGRect {
+        let wide = key.width * CGFloat(count)
+        return CGRect(x: min(key.minX, width - wide), y: key.minY, width: wide, height: key.height)
+    }
+}
+
+private extension KeySpot {
+    /// Its place, as SwiftUI draws it.
+    var rect: CGRect { CGRect(x: frame.x, y: frame.y, width: frame.width, height: frame.height) }
+}
+
+/// The keys themselves, drawn again only when their places, their plane or the return key's word change: a press that
+/// changes none of them, or a finger moving, leaves them as they were. Each is a button for VoiceOver, with its accents
+/// as actions; a finger reaches them through the surface over them.
+private struct KeyGrid: View, Equatable {
+    let spots: [KeySpot]
+    let plane: KeyPlane
+    let returnWord: String?
+    let act: (KeyTouch.Effect) -> Void
+
+    static func == (one: KeyGrid, other: KeyGrid) -> Bool {
+        one.spots == other.spots && one.plane == other.plane && one.returnWord == other.returnWord
+    }
+
+    var body: some View {
+        ForEach(spots) { spot in
+            Button { act(.press(spot.key)) } label: { KeyCap(spot.key, plane: plane, returnWord: returnWord) }
+                .buttonStyle(.plain).accessibilityLabel(KeyCap.named(spot.key, plane: plane))
+                .accessibilityAddTraits(spot.key == .shift && plane != .small && plane.isLetters ? [.isKeyboardKey, .isSelected] : .isKeyboardKey)
+                .accessibilityActions {
+                    ForEach(KeyAccent.all(KeyCap.accents(of: spot.key))) { accent in Button(accent.text) { act(.type(accent.text)) } }
+                }
+                .frame(width: spot.rect.width, height: spot.rect.height).offset(x: spot.rect.minX, y: spot.rect.minY)
         }
     }
 }
@@ -131,11 +141,14 @@ struct KeyCap: View {
             }
         }
         isLetter = if case .text = key { true } else { key == .space }
-        name = Self.name(of: key, plane: plane)
+        name = Self.named(key, plane: plane)
     }
 
+    /// The accents VoiceOver offers on a letter key, as a held finger does.
+    static func accents(of key: Key) -> [String] { if case .text(let text) = key { Typing.accents(of: text) } else { [] } }
+
     /// What VoiceOver says for the key.
-    static func name(of key: Key, plane: KeyPlane) -> String {
+    static func named(_ key: Key, plane: KeyPlane) -> String {
         switch key {
         case .text(let text): text
         case .space: "Space"

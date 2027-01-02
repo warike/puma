@@ -24,7 +24,7 @@ import UIKit
 
     private func keyboard(_ fit: KeyboardFit, isListening: Bool) -> some View {
         LetterKeyboard(fit: fit, isListening: isListening, openPuma: {}, dictate: {}) {
-            LetterKeys(lines: KeyLayout.lines(.capitals, kind: .letters, showsGlobe: false), plane: .capitals, returnWord: nil, act: { _ in })
+            LetterKeys(lines: KeyLayout.lines(.capitals, kind: .letters, showsGlobe: false), plane: .capitals, returnWord: nil, touch: .idle, send: { _ in }, act: { _ in })
         } listening: {
             ListeningKeys(levels: [0.2, 0.8], words: "Move the design review to Thursday", microphone: "ACME Microphone", cancel: {}, finish: {})
         }
@@ -56,18 +56,62 @@ import UIKit
     /// Every field's keys fill the keyboard: the bar and four rows, idle, with a pad of digits or the letters.
     @Test func everyFieldsKeysFillTheKeyboard() {
         for kind: Field.Kind in [.letters, .email, .web, .digits] {
-            let keys = LetterKeys(lines: KeyLayout.lines(.small, kind: kind, showsGlobe: true), plane: .small, returnWord: "go", act: { _ in })
+            let keys = LetterKeys(lines: KeyLayout.lines(.small, kind: kind, showsGlobe: true), plane: .small, returnWord: "go", touch: .idle, send: { _ in }, act: { _ in })
             #expect(fit(keys.environment(\.keyboardFit, .phone), width: 400).height == 4 * (KeyboardFit.phone.key + KeyboardFit.phone.gap), "\(kind)")
         }
     }
 
     /// What VoiceOver says for each key: its letter, or what it does, as the system's keyboard says it.
     @Test func eachKeyHasTheNameTheSystemsKeyboardGivesIt() {
-        #expect(KeyCap.name(of: .text("q"), plane: .small) == "q")
-        #expect(KeyCap.name(of: .shift, plane: .locked) == "Shift" && KeyCap.name(of: .shift, plane: .figures) == "Symbols")
-        #expect(KeyCap.name(of: .shift, plane: .symbols) == "Numbers" && KeyCap.name(of: .flip, plane: .small) == "Numbers")
-        #expect(KeyCap.name(of: .flip, plane: .figures) == "Letters" && KeyCap.name(of: .newLine, plane: .small) == "Return")
-        #expect(KeyCap.name(of: .space, plane: .small) == "Space" && KeyCap.name(of: .globe, plane: .small) == "Next keyboard")
+        #expect(KeyCap.named(.text("q"), plane: .small) == "q")
+        #expect(KeyCap.named(.shift, plane: .locked) == "Shift" && KeyCap.named(.shift, plane: .figures) == "Symbols")
+        #expect(KeyCap.named(.shift, plane: .symbols) == "Numbers" && KeyCap.named(.flip, plane: .small) == "Numbers")
+        #expect(KeyCap.named(.flip, plane: .figures) == "Letters" && KeyCap.named(.newLine, plane: .small) == "Return")
+        #expect(KeyCap.named(.space, plane: .small) == "Space" && KeyCap.named(.globe, plane: .small) == "Next keyboard")
+    }
+
+    /// A finger on the keys, as the touch hears it: the nearest key where it lands, the way the held space went, and a
+    /// touch iOS takes away is a cancel, so a held key types nothing more.
+    @Test func aFingerOnTheKeysIsWhatTheTouchHears() {
+        let spots = KeyLayout.spots(KeyLayout.lines(.small, kind: .letters, showsGlobe: false), width: 400, rowHeight: 50)
+        #expect(LetterKeys.event(for: .down(CGPoint(x: 20, y: 25)), touch: .idle, spots: spots, width: 400) == .down(.text("q")))
+        #expect(LetterKeys.event(for: .down(CGPoint(x: 60, y: 25)), touch: .pressing(.text("q")), spots: spots, width: 400) == .down(.text("w")))
+        #expect(LetterKeys.event(for: .moved(CGPoint(x: 60, y: 25), from: CGPoint(x: 20, y: 25)), touch: .pressing(.text("q")), spots: spots, width: 400) == .over(.text("w")))
+        #expect(LetterKeys.event(for: .moved(CGPoint(x: 38, y: 190), from: CGPoint(x: 20, y: 190)), touch: .moving(moved: 0), spots: spots, width: 400) == .slide(18))
+        #expect(LetterKeys.event(for: .moved(CGPoint(x: 60, y: 25), from: .zero), touch: .deleting(repeats: 3), spots: spots, width: 400) == nil)
+        #expect(LetterKeys.event(for: .up, touch: .deleting(repeats: 3), spots: spots, width: 400) == .up)
+        #expect(LetterKeys.event(for: .cancelled, touch: .deleting(repeats: 3), spots: spots, width: 400) == .cancel)
+    }
+
+    /// The bar says why a tap started nothing: Puma taking notes, or no microphone; and Puma getting ready.
+    @Test func theBarSaysWhyTheMicStartedNothing() {
+        #expect(KeyboardPage.mic(.failed(.closed(.busy))) == .busy)
+        #expect(KeyboardPage.mic(.failed(.closed(.noMicrophone))) == .noMicrophone)
+        #expect(KeyboardPage.mic(.gettingReady) == .gettingReady)
+        #expect(KeyboardPage.mic(.failed(.noAnswer)) == .ready && KeyboardPage.mic(.idle(readyUntil: nil)) == .ready)
+        #expect(KeyboardMic.busy.note != nil && KeyboardMic.noMicrophone.note != nil && KeyboardMic.ready.note == nil)
+    }
+
+    /// VoiceOver offers a letter's accents, as a held finger does; keys without accents offer none.
+    @Test func voiceOverOffersALettersAccents() {
+        #expect(KeyCap.accents(of: .text("e")) == ["è", "é", "ê", "ë"])
+        #expect(KeyCap.accents(of: .text("N")) == ["Ñ"])
+        #expect(KeyCap.accents(of: .text("q")).isEmpty && KeyCap.accents(of: .delete).isEmpty)
+    }
+
+    /// While Puma listens the letters are not built at all, nor the pane while the letters show.
+    @Test func onlyTheSideThatShowsIsBuilt() {
+        var letters = 0, panes = 0
+        for isListening in [true, false] {
+            _ = fit(LetterKeyboard(fit: .phone, isListening: isListening, openPuma: {}, dictate: {}) {
+                let _ = letters += 1
+                Color.clear
+            } listening: {
+                let _ = panes += 1
+                Color.clear
+            }, width: 400)
+            #expect(isListening ? letters == 0 && panes > 0 : letters > 0, "listening \(isListening): letters \(letters), panes \(panes)")
+        }
     }
 
     @Test func theKeyboardStandsOnItsOwnGreyGlassWithASolidGroundForLessTransparency() {

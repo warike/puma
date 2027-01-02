@@ -23,17 +23,12 @@ struct KeyBalloon: View {
 
 /// The accents of a held letter, over it in a row; the one under the finger in the strong fill. Lifting types it.
 struct AccentBalloon: View {
-    private struct Accent: Identifiable {
-        let id: Int
-        let text: String
-    }
-
-    private let accents: [Accent]
+    private let accents: [KeyAccent]
     private let chosen: Int
     private let frame: CGRect
 
     init(_ accents: [String], chosen: Int, over frame: CGRect) {
-        self.accents = accents.enumerated().map { Accent(id: $0, text: $1) }
+        self.accents = KeyAccent.all(accents)
         self.chosen = chosen
         self.frame = frame
     }
@@ -51,4 +46,12 @@ struct AccentBalloon: View {
         .offset(x: frame.minX, y: frame.minY - frame.height - Metrics.Keys.balloonLift / 2)
         .allowsHitTesting(false).accessibilityHidden(true)
     }
+}
+
+/// One accent of a held letter, by its place among them.
+struct KeyAccent: Identifiable, Equatable {
+    let id: Int
+    let text: String
+
+    static func all(_ accents: [String]) -> [KeyAccent] { accents.enumerated().map { KeyAccent(id: $0, text: $1) } }
 }

@@ -189,6 +189,18 @@ import Testing
         guard case .ready = line.answers.last else { Issue.record("not ready: \(line.answers)"); return }
     }
 
+    /// The microphone was refused, or did not open: the keyboard hears so at once, and stops saying "Getting ready…".
+    @Test func aFailedInputClosesTheKeyboardsGettingReady() async {
+        let bench = await Bench()
+        var input = PhoneInput.opening
+        let line = HandKeyboard(), bridge = KeyboardBridge(app: bench.app, line: line, input: { input })
+        bridge.wake()
+        #expect(line.answers.last == .gettingReady)
+        input = .failed(.notAllowed)
+        bridge.beat()
+        #expect(line.answers.last == .closed(.noMicrophone))
+    }
+
     @Test func theKeyboardIsToldTheMicrophonePumaHearsWith() async {
         let bench = await Bench()
         let line = HandKeyboard(), bridge = KeyboardBridge(app: bench.app, line: line, microphone: { "ACME Microphone" })

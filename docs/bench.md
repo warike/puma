@@ -54,12 +54,12 @@ The iPhone and iPad app and the Puma keyboard mark five intervals with `OSSignpo
 | Interval | From | To | Where |
 | --- | --- | --- | --- |
 | keyboard load to first appear | the keyboard's model is made | its view first appears | `KeyboardModel.init`, `KeyboardShell` |
-| key press to insertText | a key counts: it is let go, or a held delete repeats | what it does is done to the field | `TypingModel.take` |
+| key press to insertText | UIKit hands the keys a touch that types: a key let go, a delete touched or repeating, an accent chosen | what it does is done to the field | `TypingModel.send` |
 | mic tap to listening | the round mic is tapped while Puma is ready, and the keyboard asks | the app says it listens to that ask. A tap that opens Puma at once starts no interval; a tap that gets no answer within `Link.askPatience` ends it with the message "Puma opened", counted apart as "mic tap to Puma opened" | `KeyboardModel.perform` |
 | finish to text inserted | ✓ is tapped | the text is in the field | `KeyboardModel.finish`, `KeyboardModel.perform` |
 | app launch to first page | the app's model is made at launch | the notes first appear | `PhoneApp.init`, `PhoneShell` |
 
-The keyboard runs in a process of its own, `PumaKeyboard`; the last interval is in `Puma`.
+The keyboard runs in a process of its own, `PumaKeyboard`; the last interval is in `Puma`. The export of a trace counts the taps that opened Puma as "mic tap to listening" too: read them apart by their end message, "Puma opened", as `phone-moments.sh` does.
 
 ```sh
 # A simulator: the intervals as they happen

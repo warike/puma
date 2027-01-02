@@ -47,6 +47,7 @@ Feature: The Puma keyboard on the iPhone and the iPad
     When the person taps the mic and Puma opens
     Then Puma asks for the microphone, and while it opens it the keyboard says "Getting ready…"
     And once it is on, the keyboard's mic starts a dictation
+    And when the microphone is refused or does not open, the keyboard stops saying "Getting ready…" and its mic opens Puma
 
   Scenario: Another link only wakes Puma
     When Puma is opened by any link but the keyboard's own
@@ -60,7 +61,7 @@ Feature: The Puma keyboard on the iPhone and the iPad
   Scenario: The notetaker has the microphone
     Given the notetaker is running
     When the person taps the mic
-    Then the keyboard says Puma is busy and starts nothing
+    Then the keyboard says "Puma is taking notes" beside its mic and starts nothing
 
   Scenario: Text is never lost
     Given the keyboard that asked is gone, or does not say it put the text in within a second
@@ -80,12 +81,16 @@ Feature: The Puma keyboard on the iPhone and the iPad
     And a held letter offers its accents in Spanish, Dutch, German and French, and lifting on one types it
     And on an iPhone the letter shows larger over the key while the finger is on it, and the keys click as the person set
     And a held space moves the cursor as the finger slides
+    And a finger that lands while another is still down counts the other's key, so two thumbs typing fast lose none
+    And a touch iOS takes away, or keys that go away under the finger, type nothing more: a held delete stops
+    And VoiceOver offers a letter's accents as actions of its key
     And nothing typed is corrected, kept or sent anywhere
 
   Scenario: The keys the field asks for
     Given a field that asks for an e-mail address, a web address, a search, a number or a figure
     Then the keys beside the space are what it needs: @ and a full stop, a full stop, a slash and .com, or a full stop
     And a field for a number shows a pad of digits, with a decimal point where it wants one
+    And where iOS draws no globe, the pad has one at its bottom left
     And the return key shows the field's word, as "go", "search", "send" or "done"
 
   Scenario: One keyboard for every language
@@ -94,7 +99,7 @@ Feature: The Puma keyboard on the iPhone and the iPad
 
   Scenario: The mark opens Puma
     When the person taps Puma's mark on the left of the keyboard's bar
-    Then Puma opens on its notes, where its languages and microphone are, and asks for nothing
+    Then Puma opens on its notes, where its languages and microphone are, closing a note that was open, and asks for nothing
 
   Scenario: Nothing moves while Puma listens
     When the person taps the round mic

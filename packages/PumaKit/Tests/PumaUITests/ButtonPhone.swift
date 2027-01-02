@@ -33,13 +33,18 @@ import SwiftUI
             self.phone = phone
             keyboard = nil
             content = AnyView(PhoneShell(phone: phone))
-        case .keyboardReady, .keyboardGettingReady, .keyboardListening, .keyboardWriting, .keyboardEmail, .keyboardDigits:
+        case .keyboardReady, .keyboardGettingReady, .keyboardListening, .keyboardWriting, .keyboardEmail, .keyboardDigits, .keyboardBusy:
             let keyboard = KeyboardModel(link: link)
             link.say(place == .keyboardGettingReady ? .gettingReady : .ready(until: Date().addingTimeInterval(200)))
             if place == .keyboardListening || place == .keyboardWriting {
                 keyboard.tapMic()
                 if let id = link.asks.last?.id { link.say(.listening(id: id, levels: [0.2, 0.6, 0.4], words: "Bring the blue folder", microphone: "ACME Microphone")) }
                 if place == .keyboardWriting { keyboard.finish() }
+            }
+            // The notetaker has the microphone: the tap started nothing, and the bar says so.
+            if place == .keyboardBusy {
+                keyboard.tapMic()
+                link.say(.closed(.busy))
             }
             typing.enter(place == .keyboardEmail ? Field(kind: .email, returnKey: .go) : place == .keyboardDigits ? Field(kind: .digits) : Field())
             phone = nil
@@ -59,7 +64,7 @@ import SwiftUI
 
     /// What a press here can change besides the app: the note that is read, the keyboard's asks and its keys.
     func look() -> [Change: String] {
-        [.page: "\(String(describing: phone?.reading))", .asked: "\(link.asks.map(\.act)) \(link.opened) \(openedPuma)", .typed: "\(typed) \(typing.typing.plane)"]
+        [.page: "\(String(describing: phone?.reading))", .asked: "\(link.asks.map(\.act)) \(link.opened) \(openedPuma)", .typed: "\(typed) \(typing.plane)"]
     }
 }
 #endif

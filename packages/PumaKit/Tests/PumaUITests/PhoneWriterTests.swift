@@ -66,4 +66,14 @@ import Testing
         PhoneApp(app: bench.app, line: HandKeyboard()).start()
         #expect(bench.app.preferences.writer == nil)
     }
+
+    /// The mark on the keyboard's bar opens Puma on its notes: a note that was open closes.
+    @Test func theMarksLinkOpensPumaOnItsNotes() async throws {
+        let bench = await Bench()
+        let phone = PhoneApp(app: bench.app, line: HandKeyboard())
+        phone.startNotetaker()
+        #expect(phone.reading != nil)
+        await phone.opened(try #require(URL(string: PhoneApp.notesLink)))
+        #expect(phone.reading == nil)
+    }
 }

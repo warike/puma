@@ -46,7 +46,7 @@ final class KeyboardController: UIInputViewController {
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
-        keyboard?.show(false)
+        host?.didHide()
     }
 
     /// Another field, or the text or the cursor moved by the app: the keys follow.

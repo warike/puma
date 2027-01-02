@@ -44,6 +44,38 @@ public struct KeyLine: Equatable, Sendable {
     }
 }
 
+/// A key and its place on the keyboard, in points from its top left: where it is drawn, and where a touch finds it.
+public struct KeySpot: Identifiable, Equatable, Sendable {
+    /// Its row and its place in the row: the same key keeps it while the keys show another plane.
+    public let id: Int
+    public let key: Key
+    public let frame: Frame
+
+    /// Where a key stands, without the geometry of a framework of screens.
+    public struct Frame: Equatable, Sendable {
+        public let x, y, width, height: Double
+
+        public init(x: Double, y: Double, width: Double, height: Double) {
+            self.x = x
+            self.y = y
+            self.width = width
+            self.height = height
+        }
+
+        /// How far a point is from it, squared: 0 inside.
+        func distance(x pointX: Double, y pointY: Double) -> Double {
+            let dx = max(x - pointX, 0, pointX - x - width), dy = max(y - pointY, 0, pointY - y - height)
+            return dx * dx + dy * dy
+        }
+    }
+
+    public init(id: Int, key: Key, frame: Frame) {
+        self.id = id
+        self.key = key
+        self.frame = frame
+    }
+}
+
 /// Which keys stand where, as on the system's keyboard of iOS 26: ten keys wide, four rows, the last one as the field
 /// asks. The one place the rows are made, for the keys that draw them and the touches that find them.
 public enum KeyLayout {
@@ -61,7 +93,7 @@ public enum KeyLayout {
     /// The rows for `plane` in a field of `kind`; `showsGlobe`: iOS draws no globe under the keyboard, so it has one.
     public static func lines(_ plane: KeyPlane, kind: Field.Kind, showsGlobe: Bool) -> [KeyLine] {
         switch kind {
-        case .digits, .decimal: return digits(decimal: kind == .decimal)
+        case .digits, .decimal: return digits(decimal: kind == .decimal, showsGlobe: showsGlobe)
         case .letters, .figures, .email, .web, .search:
             let rows = plane.rows, third = rows[2]
             let between = (row - 2 * shift) / Double(third.count)
@@ -88,31 +120,35 @@ public enum KeyLayout {
         return start + middle + [KeyPlace(.newLine, wideKey)]
     }
 
-    /// The pad of digits: three in a row, and 0 with delete under them, beside the decimal point where the field wants one.
-    private static func digits(decimal: Bool) -> [KeyLine] {
+    /// The pad of digits: three in a row, and 0 with delete under them, beside the decimal point where the field wants
+    /// one. Where iOS draws no globe, the globe stands at the bottom left, so a number field can go to another keyboard.
+    private static func digits(decimal: Bool, showsGlobe: Bool) -> [KeyLine] {
         let third = row / 3
         let lines = ["123", "456", "789"].map { figures in KeyLine(figures.map { KeyPlace(.text(String($0)), third) }) }
-        let last = decimal ? KeyLine([KeyPlace(.text("."), third), KeyPlace(.text("0"), third), KeyPlace(.delete, third)])
-            : KeyLine(inset: third, [KeyPlace(.text("0"), third), KeyPlace(.delete, third)])
+        let zero = [KeyPlace(.text("0"), third), KeyPlace(.delete, third)]
+        let last = switch (decimal, showsGlobe) {
+        case (true, true): KeyLine([KeyPlace(.globe, third / 2), KeyPlace(.text("."), third / 2)] + zero)
+        case (true, false): KeyLine([KeyPlace(.text("."), third)] + zero)
+        case (false, true): KeyLine([KeyPlace(.globe, third)] + zero)
+        case (false, false): KeyLine(inset: third, zero)
+        }
         return lines + [last]
     }
 
     /// The key a touch at `point` presses: the one under it, or else the nearest, so a touch between keys or beside the
-    /// edge keys still types, as on the system's keyboard. `frames`: each key's place, row by row.
-    public static func nearest(to point: CGPoint, in frames: [(key: Key, frame: CGRect)]) -> Key? {
-        frames.min { distance(point, $0.frame) < distance(point, $1.frame) }?.key
+    /// edge keys still types, as on the system's keyboard. `spots`: each key's place, row by row, read where they are.
+    public static func nearest(x: Double, y: Double, in spots: [KeySpot]) -> Key? {
+        spots.min { $0.frame.distance(x: x, y: y) < $1.frame.distance(x: x, y: y) }?.key
     }
 
-    private static func distance(_ point: CGPoint, _ frame: CGRect) -> CGFloat {
-        let dx = max(frame.minX - point.x, 0, point.x - frame.maxX), dy = max(frame.minY - point.y, 0, point.y - frame.maxY)
-        return dx * dx + dy * dy
-    }
-
-    /// Each key's place in a keyboard `width` wide whose rows are `rowHeight` tall, row by row from the top.
-    public static func frames(_ lines: [KeyLine], width: Double, rowHeight: Double) -> [(key: Key, frame: CGRect)] {
-        lines.enumerated().flatMap { index, line in
-            zip(line.keys, line.places(in: width)).map { place, at in
-                (place.key, CGRect(x: at.x, y: Double(index) * rowHeight, width: at.width, height: rowHeight))
+    /// Each key's place in a keyboard `width` wide whose rows are `rowHeight` tall, row by row from the top: worked out
+    /// once for a width and a plane, and read at every move of a finger.
+    public static func spots(_ lines: [KeyLine], width: Double, rowHeight: Double) -> [KeySpot] {
+        let perRow = (lines.map(\.keys.count).max() ?? 0) + 1
+        return lines.enumerated().flatMap { index, line in
+            zip(line.keys, line.places(in: width)).enumerated().map { column, pair in
+                KeySpot(id: index * perRow + column, key: pair.0.key,
+                        frame: KeySpot.Frame(x: pair.1.x, y: Double(index) * rowHeight, width: pair.1.width, height: rowHeight))
             }
         }
     }

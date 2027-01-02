@@ -67,6 +67,7 @@ extension ButtonTests {
         "phoneRecording: Stop": .changes([.recording]),
         // The Puma keyboard asks the app, which plays it here by hand; its keys type into the field without Puma.
         "keyboardReady: Dictate": .changes([.asked]), "keyboardEmail: Dictate": .changes([.asked]), "keyboardDigits: Dictate": .changes([.asked]),
+        "keyboardBusy: Dictate": .changes([.asked]),
         "keyboardListening: Finish and paste": .changes([.asked]), "keyboardListening: Cancel": .changes([.asked]), "Open Puma": .changes([.asked]),
         "keyboardWriting: Finish and paste": .nothing(because: "Puma writes the words down: turned off"),
         "keyboardWriting: Cancel": .nothing(because: "Puma writes the words down: turned off"),

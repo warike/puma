@@ -1,19 +1,33 @@
 import SwiftUI
 
+/// What the bar's microphone shows: ready to tap; Puma opening its microphone, which a tap cannot hurry; or why the
+/// last tap started nothing, beside a mic that opens Puma.
+public enum KeyboardMic: Sendable, Equatable {
+    case ready, gettingReady, busy, noMicrophone
+
+    /// The line beside the mic, and what VoiceOver says of it.
+    var note: (text: LocalizedStringKey, spoken: String)? {
+        switch self {
+        case .ready: nil
+        case .gettingReady: ("Getting ready…", "Getting ready")
+        case .busy: ("Puma is taking notes", "Puma is taking notes")
+        case .noMicrophone: ("No microphone", "No microphone")
+        }
+    }
+}
+
 /// The letter keyboard of iOS 26 with Puma's bar on top: the mark and the microphone over the letters, or, while Puma
 /// listens, one calm pane in their place. It is as tall in both and stands on the same grey glass, with round top
 /// corners and a thin line along them, so nothing moves between the two. Its keys and pane take their size from it.
 public struct LetterKeyboard<Letters: View, Listening: View>: View {
-    /// What the bar's microphone shows: ready to tap, or Puma opening its microphone, which a tap cannot hurry.
-    public enum Mic: Sendable { case ready, gettingReady }
-
     private let given: KeyboardFit?
     private let isListening: Bool
-    private let mic: Mic
+    private let mic: KeyboardMic
     private let openPuma: () -> Void
     private let dictate: () -> Void
-    private let letters: Letters
-    private let listening: Listening
+    /// Built only for the side that shows: no letters while Puma listens, no pane while the letters show.
+    private let letters: () -> Letters
+    private let listening: () -> Listening
 
     #if !os(macOS)
     @Environment(\.horizontalSizeClass) private var horizontal
@@ -22,15 +36,15 @@ public struct LetterKeyboard<Letters: View, Listening: View>: View {
 
     /// `letters`: a `LetterKeys`. `listening`: a `ListeningKeys`, shown in their place while `isListening`, in one motion
     /// that only fades with Reduce Motion. `fit`: nil takes it from the size classes it is shown in.
-    public init(fit: KeyboardFit? = nil, isListening: Bool, mic: Mic = .ready, openPuma: @escaping () -> Void, dictate: @escaping () -> Void,
-                @ViewBuilder letters: () -> Letters, @ViewBuilder listening: () -> Listening) {
+    public init(fit: KeyboardFit? = nil, isListening: Bool, mic: KeyboardMic = .ready, openPuma: @escaping () -> Void, dictate: @escaping () -> Void,
+                @ViewBuilder letters: @escaping () -> Letters, @ViewBuilder listening: @escaping () -> Listening) {
         given = fit
         self.isListening = isListening
         self.mic = mic
         self.openPuma = openPuma
         self.dictate = dictate
-        self.letters = letters()
-        self.listening = listening()
+        self.letters = letters
+        self.listening = listening
     }
 
     private var fit: KeyboardFit {
@@ -45,18 +59,18 @@ public struct LetterKeyboard<Letters: View, Listening: View>: View {
         let ground = UnevenRoundedRectangle(topLeadingRadius: Metrics.Keys.groundRadius, topTrailingRadius: Metrics.Keys.groundRadius), fit = fit
         ZStack(alignment: .top) {
             if isListening {
-                listening.arrives(.veil)
+                listening().arrives(.veil)
             } else {
                 VStack(spacing: 0) {
                     HStack {
                         RoundButton(.mark, "Open Puma", size: .keyWide, act: openPuma)
                         Spacer(minLength: 0)
-                        if mic == .gettingReady { Text("Getting ready…").textStyle(.small, .soft).lineLimit(1) }
+                        if let note = mic.note { Text(note.text).textStyle(.small, .soft).lineLimit(1).accessibilityHidden(true) }
                         RoundButton(.symbol("mic.fill"), "Dictate", tone: .main, size: fit.dot, act: dictate)
-                            .disabled(mic == .gettingReady).accessibilityValue(mic == .gettingReady ? "Getting ready" : "")
+                            .disabled(mic == .gettingReady).accessibilityValue(mic.note?.spoken ?? "")
                     }
                     .padding(.horizontal, Space.s).frame(height: fit.bar).dynamicTypeSize(...KeyboardFit.largestBar)
-                    letters
+                    letters()
                 }
                 .padding(.horizontal, fit == .pad ? Space.s : Space.xxs).arrives(.fade)
             }

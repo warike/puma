@@ -17,7 +17,7 @@ import Testing
         case noPaste, summaries, claudeWaiting, wrongCode, chatgptWaiting, toolMissing, noNetwork, connected
         case opening, tookTooLong, codeExpired, refused, signedOut, notChosen, macOff, macOffNote
         case shortcuts, shortcutListening, shortcutConflict, shortcutSaved
-        case phoneNotes, phoneFreshNotes, phoneRecording, keyboardReady, keyboardGettingReady, keyboardListening, keyboardWriting, keyboardEmail, keyboardDigits
+        case phoneNotes, phoneFreshNotes, phoneRecording, keyboardReady, keyboardGettingReady, keyboardListening, keyboardWriting, keyboardEmail, keyboardDigits, keyboardBusy
         case toastWindow, toastStack, notchToast, assigning, answer, homeSettings
     }
 
@@ -383,7 +383,7 @@ struct Button: Hashable {
              .signedOut, .notChosen, .macOff:
             await signIn()
         case .phoneNotes, .phoneFreshNotes, .phoneRecording, .keyboardReady, .keyboardGettingReady, .keyboardListening, .keyboardWriting, .keyboardEmail,
-             .keyboardDigits: break  // see Handheld
+             .keyboardDigits, .keyboardBusy: break  // see Handheld
         }
     }
 

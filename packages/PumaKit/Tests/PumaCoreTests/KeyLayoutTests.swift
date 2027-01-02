@@ -34,6 +34,9 @@ import Testing
         #expect(keys(.search) == [.flip, .space, .text("."), .newLine])
         #expect(keys(.digits) == [.text("0"), .delete])
         #expect(keys(.decimal) == [.text("."), .text("0"), .delete])
+        // Where iOS draws no globe, a number field keeps a way to another keyboard: the globe at the pad's bottom left.
+        #expect(keys(.digits, globe: true) == [.globe, .text("0"), .delete])
+        #expect(keys(.decimal, globe: true) == [.globe, .text("."), .text("0"), .delete])
         #expect(KeyLayout.lines(.small, kind: .digits, showsGlobe: true).flatMap(\.keys).map(\.key).prefix(3) == [.text("1"), .text("2"), .text("3")])
     }
 
@@ -45,14 +48,21 @@ import Testing
     }
 
     @Test func aTouchPressesTheKeyUnderItOrTheNearest() {
-        let frames = KeyLayout.frames(KeyLayout.lines(.small, kind: .letters, showsGlobe: false), width: 400, rowHeight: 50)
+        let frames = KeyLayout.spots(KeyLayout.lines(.small, kind: .letters, showsGlobe: false), width: 400, rowHeight: 50)
         // On Q, between Q and W, in the half key left of A, under the last row, and above the first.
-        #expect(KeyLayout.nearest(to: CGPoint(x: 20, y: 25), in: frames) == .text("q"))
-        #expect(KeyLayout.nearest(to: CGPoint(x: 41, y: 25), in: frames) == .text("w"))
-        #expect(KeyLayout.nearest(to: CGPoint(x: 5, y: 75), in: frames) == .text("a"))
-        #expect(KeyLayout.nearest(to: CGPoint(x: 200, y: 260), in: frames) == .space)
-        #expect(KeyLayout.nearest(to: CGPoint(x: 395, y: -20), in: frames) == .text("p"))
-        #expect(KeyLayout.nearest(to: .zero, in: []) == nil)
+        #expect(KeyLayout.nearest(x: 20, y: 25, in: frames) == .text("q"))
+        #expect(KeyLayout.nearest(x: 41, y: 25, in: frames) == .text("w"))
+        #expect(KeyLayout.nearest(x: 5, y: 75, in: frames) == .text("a"))
+        #expect(KeyLayout.nearest(x: 200, y: 260, in: frames) == .space)
+        #expect(KeyLayout.nearest(x: 395, y: -20, in: frames) == .text("p"))
+        #expect(KeyLayout.nearest(x: 0, y: 0, in: []) == nil)
+    }
+
+    /// Each key has an identity of its own, its row and place, and keeps it when shift shows the capitals.
+    @Test func eachSpotHasItsOwnIdentity() {
+        let spots = KeyLayout.spots(KeyLayout.lines(.small, kind: .email, showsGlobe: true), width: 400, rowHeight: 50)
+        #expect(Set(spots.map(\.id)).count == spots.count)
+        #expect(spots.map(\.id) == KeyLayout.spots(KeyLayout.lines(.capitals, kind: .email, showsGlobe: true), width: 400, rowHeight: 50).map(\.id))
     }
 
     @Test func theRowsAreLaidWithoutHoles() {

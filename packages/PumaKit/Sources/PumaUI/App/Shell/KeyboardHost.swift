@@ -24,11 +24,11 @@ public final class KeyboardHost: ClearHost<KeyboardShell> {
         self.opener = opener
         self.controller = controller
         super.init(rootView: KeyboardShell(keyboard: keyboard, typing: typing, needsGlobe: true) { opener.action = $0 })
-        keyboard.onOpenPuma = { URL(string: PhoneApp.notesLink).map { opener.action?($0) } }
+        keyboard.onOpenPuma = { if let notes = URL(string: PhoneApp.notesLink) { opener.action?(notes) } }
         keyboard.onInsert = { [weak controller] in controller?.textDocumentProxy.insertText($0) }
         typing.before = { [weak controller] in controller?.textDocumentProxy.documentContextBeforeInput ?? "" }
         typing.onEdit = { [weak controller] edit in if let controller { Self.edit(edit, in: controller) } }
-        typing.onClick = Self.click
+        typing.onClick = { Self.click() }
     }
 
     private var shell: KeyboardShell {
@@ -48,6 +48,12 @@ public final class KeyboardHost: ClearHost<KeyboardShell> {
         needsGlobe = controller.needsInputModeSwitchKey
         typing.enter(Self.field(of: controller.textDocumentProxy))
         keyboard.show(true)
+    }
+
+    /// The keyboard went away: a key still held types nothing more, and the app ends a dictation whose keyboard is gone.
+    public func didHide() {
+        typing.stop()
+        keyboard.show(false)
     }
 
     /// Another field, or the text or the cursor moved by the app: the keys follow.

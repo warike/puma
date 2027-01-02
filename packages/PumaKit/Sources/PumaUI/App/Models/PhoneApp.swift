@@ -50,8 +50,10 @@ import PumaCore
     /// The link the keyboard's mic opens, whole: no path, no query.
     public static let keyboardsLink = "puma://dictate"
 
-    /// Puma was opened by a link: only the keyboard's own may ask for the microphone.
+    /// Puma was opened by a link: only the keyboard's own may ask for the microphone. The mark's opens it on its notes,
+    /// closing a note that was open.
     public func opened(_ url: URL) async {
+        if url.absoluteString == Self.notesLink { closeNote() }
         guard url.absoluteString == Self.keyboardsLink else { return wake() }
         await openedByKeyboard()
     }

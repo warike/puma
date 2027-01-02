@@ -110,7 +110,9 @@ import PumaCore
             switch input() {
             case .on: line.answer(.ready(until: readyUntil))
             case .opening: line.answer(.gettingReady)
-            case .off, .failed: break
+            // The microphone was refused or never opened: the keyboard stops saying "Getting ready…", and its mic opens Puma.
+            case .failed: line.answer(.closed(.noMicrophone))
+            case .off: break
             }
         }
     }

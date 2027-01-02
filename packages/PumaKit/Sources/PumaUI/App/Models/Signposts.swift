@@ -8,7 +8,7 @@ import os
     public enum Interval: CaseIterable {
         /// The keyboard's model is made → its view first appears.
         case keyboardLoad
-        /// A key of the host's own (space, delete, return) is pressed → the text is in the field.
+        /// UIKit hands the keys a finger's touch that types (a lift, a delete, a repeat, an accent) → the text is in the field.
         case keyPress
         /// The round mic is tapped → the app says it listens.
         case micToListening
