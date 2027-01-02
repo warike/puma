@@ -33,6 +33,7 @@ lint-swift: library ## Compile with every warning an error, and a limit on slow 
 
 test: library ## Run the Swift tests
 	swift test --quiet --package-path $(KIT) $(TESTING)
+	FULL_POOL=1 swift test --quiet --skip-build --package-path $(KIT) $(TESTING) --filter SharedPoolTests
 
 ios: ## Build PumaKit for the iPhone simulator. Needs rustup and Xcode
 	IOS=1 bash tools/native/vendor.sh library

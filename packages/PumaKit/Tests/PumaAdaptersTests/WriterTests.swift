@@ -260,8 +260,9 @@ final class FullPool: @unchecked Sendable {
     func release() { for _ in 0..<threads { taken.signal() } }
 }
 
-/// One at a time: two full pools would share its threads, and neither would fill.
-@MainActor @Suite(.serialized) struct SharedPoolTests {
+/// One at a time: two full pools would share its threads, and neither would fill. And alone in the process, as `make test`
+/// starts them: a window another test animates needs these threads too, and would wait for them for good.
+@MainActor @Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["FULL_POOL"] != nil)) struct SharedPoolTests {
     /// Every thread of the shared pool is taken, as while AppKit animates: the summary still gets its words and comes back.
     @Test func aSummaryComesBackWhileTheSharedPoolIsFull() async throws {
         final class Written { var text: String? }
