@@ -51,6 +51,15 @@ import Testing
         #expect(await bench.settle { phone.recording == .none })
         #expect(await shown.toast(saying: Toast.noSpeech.title))
     }
+
+    /// A toast raised away from the Notetaker, as by a dictation from the keyboard, shows on the page that stands.
+    @Test func aToastShowsOnTheDictationTabToo() async {
+        let bench = await Bench(), phone = PhoneApp(app: bench.app, line: HandKeyboard())
+        phone.page = .dictation
+        let shown = Shown(phone)
+        bench.app.toasts.show(.noSpeech)
+        #expect(await shown.toast(saying: Toast.noSpeech.title))
+    }
 }
 
 /// The phone's app in a window of its own that nothing shows, read through what VoiceOver reads.
