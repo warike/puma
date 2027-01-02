@@ -21,6 +21,9 @@ public struct GlassTint: Sendable, Equatable {
     public static let dark = GlassTint(tint: Palette.Island.fill, ink: Palette.Island.ink, solid: Palette.Island.fill, line: Palette.Island.line,
                                        isLive: false)
 
+    /// The grey glass of the letter keyboard, in the idle keyboard and while it listens.
+    public static let keys = GlassTint(tint: Palette.Keys.ground, ink: Palette.ink, solid: Palette.Keys.ground, line: .clear, isLive: false)
+
     /// The same glass on something that can be pressed.
     public var live: GlassTint { GlassTint(tint: tint, ink: ink, solid: solid, line: line, isLive: true) }
 }

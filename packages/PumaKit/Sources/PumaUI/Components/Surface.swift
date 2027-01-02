@@ -83,8 +83,9 @@ extension View {
         if case .glass = surface { self.surface(surface, in: Rectangle()) } else { background(surface.fill) }
     }
 
-    func castShadow(_ shadow: Shadow) -> some View {
-        self.shadow(color: Palette.scrim.opacity(shadow.opacity), radius: shadow.radius, y: shadow.drop)
+    /// `color`: the scrim's, unless the shadow is the hard edge of something drawn on a ground of its own, as a key.
+    func castShadow(_ shadow: Shadow, color: Color = Palette.scrim) -> some View {
+        self.shadow(color: color.opacity(shadow.opacity), radius: shadow.radius, y: shadow.drop)
     }
 }
 

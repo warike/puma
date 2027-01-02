@@ -78,8 +78,10 @@ public struct Shadow: Sendable {
     public static let bar = Shadow(opacity: 0.05, radius: 6, drop: 3)
     /// A bar under the pointer, a little higher.
     public static let lifted = Shadow(opacity: 0.08, radius: 8, drop: 4)
+    /// The hard edge under a key of the letter keyboard, as the system's keys have.
+    public static let key = Shadow(opacity: 0.3, radius: 0, drop: 1)
     public static let list = Shadow(opacity: 0.12, radius: 8, drop: 4)
     public static let card = Shadow(opacity: 0.1, radius: 12, drop: 4)
-    public static let sheet = Shadow(opacity: 0.28, radius: 22, drop: 9)
     public static let toast = Shadow(opacity: 0.14, radius: 16, drop: 6)
+    public static let sheet = Shadow(opacity: 0.28, radius: 22, drop: 9)
 }

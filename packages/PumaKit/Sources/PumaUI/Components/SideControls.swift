@@ -91,12 +91,13 @@ public struct SideCapsule<Content: View>: View {
 
 /// The black label beside the pill: a name, a hint, or the words as they are heard. Its words read left to right, and it
 /// stands against the pill on either side.
-public struct SideLabel: View {
-    private let text: Text
+public struct SideLabel<Words: View>: View {
+    private let text: Words
 
-    public init(_ text: LocalizedStringKey) { self.text = Text(text) }
-    public init(_ text: Text) { self.text = text }
-    public init(words: String) { text = Text(verbatim: words) }
+    public init(_ text: LocalizedStringKey) where Words == Text { self.text = Text(text) }
+    public init(_ text: Text) where Words == Text { self.text = text }
+    /// The words as they are heard: `LiveWords`, in the label's own type.
+    public init(words: String) where Words == LiveWords { text = LiveWords(words, in: .side) }
 
     public var body: some View {
         text.font(Typeface.body).foregroundStyle(Palette.Island.ink).padding(.horizontal, Space.l).padding(.vertical, Metrics.Side.labelInset)
