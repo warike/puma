@@ -23,11 +23,29 @@ import PumaCore
         public let words: String
     }
 
+    /// What the fields say: nothing, one waits for a key, or a key was refused and why. It goes on whether the sheet
+    /// shows or not: a refusal is still there when the sheet opens again.
+    public enum Field: Equatable, Sendable {
+        case idle, listening(Slot), refused(Refusal)
+
+        enum Move: Equatable, Sendable { case listen(Slot), stop, refuse(Refusal), clear }
+
+        /// Where `move` takes the fields; nil: it is refused and nothing changes. Only a field that listens stops or is
+        /// refused, and only a refusal is cleared.
+        func after(_ move: Move) -> Self? {
+            switch (self, move) {
+            case (_, .listen(let slot)): .listening(slot)
+            case (.listening, .stop): .idle
+            case (.listening, .refuse(let refusal)): .refused(refusal)
+            case (.refused, .clear): .idle
+            default: nil
+            }
+        }
+    }
+
     /// The sheet is open. Closed in any way, a field stops listening.
     public var isShown = false { didSet { if !isShown { stopListening() } } }
-    /// The field that waits for a key.
-    public private(set) var listening: Slot?
-    public private(set) var refusal: Refusal?
+    public private(set) var field = Field.idle
     /// What can be live, as last asked.
     public private(set) var mac: ShortcutMap.Mac
 
@@ -44,6 +62,10 @@ import PumaCore
         self.toasts = toasts
         mac = keys.mac
     }
+
+    /// The field that waits for a key.
+    public var listening: Slot? { if case .listening(let slot) = field { slot } else { nil } }
+    public var refusal: Refusal? { if case .refused(let refusal) = field { refusal } else { nil } }
 
     public var names: ShortcutNames { preferences.shortcuts.names(on: mac) }
     /// The keys bound now.
@@ -69,26 +91,27 @@ import PumaCore
     // MARK: Changing a key
 
     public func listen(for slot: Slot) {
-        refusal = nil
         beforeListening()
-        listening = slot
+        move(.listen(slot))
         keys.listen { [weak self] in self?.heard($0, for: slot) }
     }
 
     public func stopListening() {
         guard listening != nil else { return }
-        listening = nil
+        move(.stop)
         keys.stopListening()
     }
 
     private func heard(_ shortcut: Shortcut?, for slot: Slot) {
-        listening = nil
-        guard let shortcut else { return }
+        guard let shortcut else { return move(.stop) }
         mac = keys.mac
         if let problem = preferences.shortcuts.problem(adding: shortcut, to: slot.action, replacing: slot.key, on: mac) { return refuse(problem, slot) }
         let before = preferences.shortcuts
         preferences.shortcuts.put(shortcut, in: slot.action, replacing: slot.key, on: mac)
-        guard rebind().contains(shortcut) else { return saved() }
+        guard rebind().contains(shortcut) else {
+            move(.stop)
+            return saved()
+        }
         preferences.shortcuts = before
         rebind()
         refuse(.refused, slot)
@@ -96,7 +119,7 @@ import PumaCore
 
     public func remove(_ shortcut: Shortcut, from action: ShortcutAction) {
         stopListening()
-        refusal = nil
+        move(.clear)
         preferences.shortcuts.remove(shortcut, from: action, on: mac)
         rebind()
         saved()
@@ -104,14 +127,17 @@ import PumaCore
 
     public func reset() {
         stopListening()
-        refusal = nil
+        move(.clear)
         let before = preferences.shortcuts
         preferences.shortcuts.reset()
         rebind()
         if preferences.shortcuts != before { saved() }
     }
 
-    private func refuse(_ problem: ShortcutMap.Problem, _ slot: Slot) { refusal = Refusal(slot: slot, words: problem.words) }
+    private func refuse(_ problem: ShortcutMap.Problem, _ slot: Slot) { move(.refuse(Refusal(slot: slot, words: problem.words))) }
 
     private func saved() { toasts.show(.shortcutSaved) }
+
+    /// The one place the fields move.
+    private func move(_ move: Field.Move) { if let next = field.after(move) { field = next } }
 }

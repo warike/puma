@@ -10,20 +10,11 @@ const UI = 'packages/PumaKit/Sources/PumaUI/';
 const MODELS = `${UI}App/Models/`, PREFERENCES = `${MODELS}Preferences.swift`;
 
 /**
- * The machines older than the rule, each named by its model and the fields the rule finds there, to be made one enum in
- * their own PR. A machine that changes is found again, and an entry that matches nothing any more is found too, so the
- * list only shrinks. New code gets no entry.
+ * The machines older than the rule, each named by its model and the fields the rule finds there, with why. Each is one
+ * enum now, so it is empty. A machine that changes is found again, and an entry that matches nothing any more is found
+ * too, so the list only shrinks. New code gets no entry.
  */
-export const DEBT = [
-  { path: `${MODELS}MeetingModel.swift`, type: 'MeetingModel', fields: ['showsHint', 'isAssigning', 'id', 'search'],
-    why: 'the look of the note on screen, reset field by field when another note comes' },
-  { path: `${MODELS}NotetakerModel.swift`, type: 'NotetakerModel', fields: ['resumesNext', 'isQuitting'],
-    why: 'what follows a finished note: hand it over, resume, or quit; quitting wins over a resume asked before' },
-  { path: `${MODELS}Preferences.swift`, type: 'Preferences', fields: ['hasChosenWriter', 'writer'],
-    why: 'not chosen, nobody, or one writer: false with a writer says two things' },
-  { path: `${MODELS}TalkModel.swift`, type: 'TalkModel', fields: ['isBusy', 'asked', 'trouble'],
-    why: 'a question: none, waiting for a writer, being answered, answered, or failed' },
-];
+export const DEBT = [];
 
 /** The declared type's members: its stored `var`s, one per name, and its functions. */
 function membersOf(type) {

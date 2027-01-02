@@ -8,18 +8,36 @@ import PumaCore
     /// Where the controls float: a pill at the side of the screen, or the black around the camera.
     public enum Place: String, CaseIterable, Sendable { case side, notch }
     public enum Side: String, Sendable { case left, right }
+    /// Who writes summaries: not chosen yet, nobody, or one writer. Once chosen, it is never not chosen again.
+    public enum Summarizer: Equatable, Sendable {
+        case notChosen, nobody, writer(Writer)
+
+        /// What every version kept: nothing before the choice, `off` for nobody, or the writer's name. A name this
+        /// version does not know reads as nobody.
+        init(stored: String?) {
+            guard let stored else { self = .notChosen; return }
+            self = Writer(rawValue: stored).map(Self.writer) ?? .nobody
+        }
+
+        var stored: String? {
+            switch self {
+            case .notChosen: nil
+            case .nobody: "off"
+            case .writer(let writer): writer.rawValue
+            }
+        }
+
+        /// After the person chose `writer`, or nobody with nil.
+        func after(choosing writer: Writer?) -> Self { writer.map(Self.writer) ?? .nobody }
+    }
 
     private enum Key: String { case languages, liveText, hearsMac, noticesCalls, microphone, theme, brain, connected, me, people, lastLanguage, place, side, height, shortcuts }
-    /// What is kept once the person said that nobody may write.
-    private static let nobody = "off"
 
     @ObservationIgnored private let store: UserDefaults
 
     /// The languages to listen for, at least one.
     public private(set) var languages: [String] { didSet { keep(languages, .languages) } }
-    public private(set) var writer: Writer?
-    /// False: nobody writes until the person said who may.
-    public private(set) var hasChosenWriter: Bool
+    public private(set) var summarizer: Summarizer { didSet { keep(summarizer.stored, .brain) } }
     /// The providers the person connected in Puma. Signed in to the command line alone is not connected.
     public private(set) var connected: Set<Provider> { didSet { keep(connected.map(\.rawValue).sorted(), .connected) } }
     /// Names given to speakers before, to pick from the next time.
@@ -41,6 +59,10 @@ import PumaCore
     /// The keys the person chose; the defaults for the rest. Kept only for the actions they changed.
     public var shortcuts: ShortcutMap { didSet { keep(shortcuts.stored.isEmpty ? nil : shortcuts.stored, .shortcuts) } }
 
+    public var writer: Writer? { if case .writer(let writer) = summarizer { writer } else { nil } }
+    /// False: nobody writes until the person said who may.
+    public var hasChosenWriter: Bool { summarizer != .notChosen }
+
     public init(store: UserDefaults, name: String = NSFullUserName()) {
         self.store = store
         let text = { (key: Key) in store.string(forKey: key.rawValue) }
@@ -48,8 +70,7 @@ import PumaCore
         let list = { (key: Key) in store.stringArray(forKey: key.rawValue) }
         languages = list(.languages) ?? Language.usual
         people = list(.people) ?? []
-        writer = text(.brain).flatMap(Writer.init)
-        hasChosenWriter = text(.brain) != nil
+        summarizer = Summarizer(stored: text(.brain))
         // Before Connect, choosing Claude was all it took.
         connected = Set((list(.connected) ?? (text(.brain) == Writer.claude.rawValue ? [Provider.claude.rawValue] : [])).compactMap(Provider.init))
         liveText = isOn(.liveText, false)
@@ -79,11 +100,8 @@ import PumaCore
         self.height = min(max(height, 0), 1)
     }
 
-    public func choose(_ writer: Writer?) {
-        self.writer = writer
-        hasChosenWriter = true
-        keep(writer?.rawValue ?? Self.nobody, .brain)
-    }
+    /// The one place who writes summaries moves.
+    public func choose(_ writer: Writer?) { summarizer = summarizer.after(choosing: writer) }
 
     public func connect(_ provider: Provider) { connected.insert(provider) }
     public func disconnect(_ provider: Provider) { connected.remove(provider) }
