@@ -41,6 +41,7 @@ Feature: Puma on the iPhone and the iPad
     And it is a toast at the foot of the page, under the record button and over the tabs, never an alert of iOS, and the list scrolls on above it
     And a toast shows on whatever page stands, the Dictation tab, a note or Settings too, so none is missed
     And a toast raised while the recording sheet is up, as the microphone refused, shows above the sheet, in it, and only there
+    And while the sheet goes down the toast waits, and comes at the foot of the page once the sheet is gone, never half under it
 
   Scenario: The microphone goes while a note is recorded
     Then the note stops by itself, the sheet or the bar goes, and what was heard is kept
@@ -52,7 +53,7 @@ Feature: Puma on the iPhone and the iPad
 
   Scenario: What the keyboard may do
     Given the Puma keyboard has not talked to Puma yet
-    Then the notes say "Full Access lets the keyboard talk to Puma. Nothing leaves this phone."
+    Then the notes say "Full Access lets the keyboard talk to Puma. Nothing leaves this phone.", with the same room above and below as the mistake's notice
     And once the keyboard has talked to Puma, which it can only with Full Access, the line goes
 
   Scenario: Ready for the keyboard

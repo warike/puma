@@ -81,4 +81,23 @@ import Testing
         await phone.opened(try #require(URL(string: PhoneApp.notesLink)))
         #expect(phone.reading == nil)
     }
+
+    /// A writer ready or not, the one chosen, how many words the note has, and what the Summary page says.
+    struct SummaryCase: Sendable, CustomTestStringConvertible {
+        let ready: Set<Writer>, writer: Writer?, words: Int, wait: PhoneApp.SummaryWait?
+        var testDescription: String { "\(writer.map { "\($0)" } ?? "no writer"), ready \(ready), \(words) words → \(wait.map { "\($0)" } ?? "the button")" }
+    }
+
+    nonisolated static let summaryCases = [SummaryCase(ready: [], writer: nil, words: 30, wait: .noWriter), SummaryCase(ready: [], writer: .mac, words: 30, wait: .writerOff),
+                               SummaryCase(ready: [.mac], writer: .mac, words: 3, wait: .tooFewWords), SummaryCase(ready: [.mac], writer: .mac, words: 30, wait: nil)]
+
+    /// The Summary page says in one line why nothing can be written, and offers Write the summary only when it can be.
+    @Test(arguments: summaryCases) func theSummaryPageSaysWhyItCannotWrite(_ given: SummaryCase) async {
+        var note = Note(kind: .notetaker, date: Date())
+        note.thoughts = Array(repeating: "pricing", count: given.words).joined(separator: " ")
+        let bench = await Bench(notes: [note], writing: ScriptedWriting(ready: given.ready)), phone = PhoneApp(app: bench.app, line: HandKeyboard())
+        bench.app.preferences.choose(given.writer)
+        bench.app.open(note)
+        #expect(phone.summaryWait == given.wait)
+    }
 }

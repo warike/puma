@@ -17,16 +17,27 @@ extension PhoneWalkTests {
         XCTAssertTrue(app.buttons["Make Puma ready"].waitForExistence(timeout: 10))
         app.buttons["Search"].tap()
         XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: 10))
-        picture("INT-2-dictation-search", of: app)
     }
 
-    /// The dictations by day; the round button makes Puma ready, said by the bar in its place; Settings over it, with
-    /// the system's menu of how long Puma stays ready.
+    /// The dictations by day, a whole one first, dictated from the keyboard to its last word; the round button makes
+    /// Puma ready, said by the bar in its place; Settings over it, with the system's menu of how long Puma stays ready;
+    /// then the search of the dictations.
     func testTheDictationPageAndItsSettings() {
-        let (app, _) = apps()
+        let (app, host) = apps()
         app.launch()
-        tab("Dictation", in: app)
+        makeReady(app)
+        host.launch()
+        let (field, keyboard) = pumaKeyboard(in: host)
+        keyboard.buttons["Dictate"].tap()
+        XCTAssertTrue(host.buttons["Finish and paste"].waitForExistence(timeout: 10))
+        hears(PhoneWalk.words, in: host)
+        finish(in: host)
+        fieldGets(PhoneWalk.words, field)
+        app.activate()
+        app.buttons["End the ready time"].tap()
         XCTAssertTrue(app.buttons["Make Puma ready"].waitForExistence(timeout: 10))
+        // The Dictation page shows the dictation to its last word.
+        hears(PhoneWalk.words, in: app)
         picture("R20-1-dictation", of: app)
         app.buttons["Make Puma ready"].tap()
         XCTAssertTrue(app.buttons["End the ready time"].waitForExistence(timeout: 10))
@@ -43,6 +54,11 @@ extension PhoneWalkTests {
         picture("R20-4-settings-menu", of: app)
         choice.tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "value ==[c] '15 minutes'")).firstMatch.waitForExistence(timeout: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.buttons["Make Puma ready"].waitForExistence(timeout: 10))
+        app.buttons["Search"].tap()
+        XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: 10))
+        picture("INT-2-dictation-search", of: app)
     }
 
     /// The host app's field with the Puma keyboard up.

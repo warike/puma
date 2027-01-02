@@ -5,10 +5,15 @@ Feature: A note and the search on the iPhone and the iPad
   Scenario: A note's three pages
     Given a note is open
     Then it is headed by the Mac's title, which can be edited there, or by its first words until it has one
+    And a long title takes two lines on the phone's page before it is cut
     And under it the day, the time and how long, as "Yesterday • 16:40 • 24 min"
     And the system's segmented control shows My thoughts, Transcript and Summary, one at a time
     And My thoughts is room to write, Transcript is who said what, and Summary is the Mac's: being written, written, or why it is not
-    And without Apple Intelligence the summary says "Nothing on this phone can write a summary: it needs Apple Intelligence."
+    And Write the summary shows only when it can be pressed; in its place one quiet line says why not:
+      | Why                              | The line                                                                                 |
+      | no Apple Intelligence            | Nothing on this phone can write a summary: it needs Apple Intelligence.                  |
+      | Apple Intelligence turned off    | Needs Apple Intelligence, which is off. Turn it on in Settings, Apple Intelligence & Siri. |
+      | fewer than 20 words              | Only a few words were captured: too few for a summary.                                   |
 
   Scenario: What a note can do
     When I press the three dots on a note

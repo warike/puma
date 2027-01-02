@@ -145,4 +145,25 @@ import UIKit
         #expect(words > 100, "the words themselves take many lines")
         #expect(card >= words)
     }
+
+    #if os(iOS)
+    /// On its own page a long title takes a second line, and no more: the note's first words show, not a few of them.
+    @Test func aNotesTitleTakesTwoLinesOnThePhone() {
+        let words = "Move the design review to Thursday at three and send the new pricing page"
+        let height = { (prompt: String) in self.fit(TitleField(prompt, text: "") { _ in }, width: 343).height }
+        let one = height("Pricing"), two = height(words), more = height(words + " " + words + " " + words)
+        #expect(two > one * 1.5, "a long title stays on one line: \(two) against \(one)")
+        #expect(abs(more - two) < 1, "a title takes more than two lines: \(more) against \(two)")
+    }
+
+    /// The search field's cursor is Puma's ink, as the tabs are, not the system's blue, in light and in dark.
+    @Test func theSearchFieldsCursorIsPumasInk() {
+        _ = Text("Dictation").pageSearch("Search dictations", text: "") { _ in }
+        let tint = UISearchBar.appearance().tintColor
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            let traits = UITraitCollection(userInterfaceStyle: style)
+            #expect(tint?.resolvedColor(with: traits) == UIColor(Palette.ink).resolvedColor(with: traits), "\(style.rawValue)")
+        }
+    }
+    #endif
 }

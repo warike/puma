@@ -268,6 +268,16 @@ Before is the keyboard of `ios/app` at fac8cf5: the mic and four keys of the hos
 
 **What it would take to meet 30 and 35 MB.** The simulator cannot say whether a phone meets them; a phone in Release, with Instruments' allocations, can. If it does not, the keys are the part that is left: drawing the keyboard as one view (one `Canvas` for the keys, and one accessibility element a key made by hand for VoiceOver) in place of a SwiftUI view a key would take back up to the 7 MB the keys cost here, without changing the look. That changes how the keys are built, and is its own row.
 
+**On a real iPhone.** A Release build at 5833c1f on iOS 27.0.1, six recordings of the keyboard's process:
+
+| Keyboard on a real iPhone | Budget | Memory | CPU at most | Result |
+| --- | --- | --- | --- | --- |
+| Open on the screen | 30 MB | 14 MB | 0.7% | passed |
+| Asleep | 30 MB | 13 MB | 0.7% | passed |
+| While dictating | 35 MB | not read yet | | open |
+
+The simulator's 47 MB says nothing about a phone. The number while dictating is still to be read on the phone.
+
 - **The three times are not measured.** `phone-moments.sh` streams the simulator's log for the signposts of [bench.md](bench.md#the-phone-and-its-keyboard-signposts), and it read none: `log stream` does not show signposts, and `log show --signpost` read after the walk found none either. Reading them needs a trace (`xctrace record`, as bench.md says) or `XCTOSSignpostMetric` in the walk; until then no time is given, and none is estimated.
 - **Speech stays out of the keyboard.** Its binary has no speech or engine symbols (`nm`: tinyasr, FluidAudio, SpeechEngine, AVAudioEngine, SFSpeech: 0 before and after) and links none of their libraries (`otool -L`: 0).
 - **What the code does for the times.** A key press redraws only the keys' own view, and only where the plane, the field or the finger changed; the keys' places are worked out once per width and rows; the keys themselves are one view that is skipped when nothing they draw changed; a long dictation's live words are cut to their newest 400 characters; and the letters are not built while Puma listens. Tests hold each of these (`TypingModelTests.aPressThatChangesNoKeyRedrawsNone`, `KeyboardPartsTests.onlyTheSideThatShowsIsBuilt`, `KeyboardPartsTests.liveWordsTakeOnlyTheirEnd`).

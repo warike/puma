@@ -6,11 +6,14 @@ import SwiftUI
 public struct SheetLayer<Sheet: View>: View {
     private let isShown: Bool
     private let close: (() -> Void)?
+    private let gone: (() -> Void)?
     private let sheet: Sheet
 
-    public init(isShown: Bool, close: (() -> Void)? = nil, @ViewBuilder sheet: () -> Sheet) {
+    /// `gone`: called once the sheet has gone down, after its slide; on the Mac, as soon as it is taken down.
+    public init(isShown: Bool, close: (() -> Void)? = nil, gone: (() -> Void)? = nil, @ViewBuilder sheet: () -> Sheet) {
         self.isShown = isShown
         self.close = close
+        self.gone = gone
         self.sheet = sheet()
     }
 
@@ -23,13 +26,14 @@ public struct SheetLayer<Sheet: View>: View {
                 sheet.accessibilityIdentifier("sheet").arrives(.rise)
             }
         }
+        .onChange(of: isShown) { _, isUp in if !isUp { gone?() } }
     }
     #else
     public var body: some View {
         let close = close
         // An empty ground that takes no touch holds the system's sheet; the owner's `isShown` says whether it is up.
         Rectangle().fill(.clear).allowsHitTesting(false).accessibilityHidden(true)
-            .sheet(isPresented: .choice(isShown) { isUp in if !isUp { close?() } }) {
+            .sheet(isPresented: .choice(isShown) { isUp in if !isUp { close?() } }, onDismiss: gone) {
                 sheet.accessibilityIdentifier("sheet").interactiveDismissDisabled(!Self.swipesAway(close: close))
             }
     }

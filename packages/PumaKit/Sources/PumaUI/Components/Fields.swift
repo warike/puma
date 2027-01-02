@@ -1,4 +1,7 @@
 import SwiftUI
+#if os(iOS)
+import UIKit
+#endif
 
 /// A search that closes on its cross and on Escape. It reports what was typed; the owner keeps it, or drops it when it closes.
 public struct SearchField: View {
@@ -47,6 +50,7 @@ extension View {
     @ViewBuilder public func pageSearch(_ prompt: String, text: String, place: SearchPlace = .page, isOpen: Bool? = nil,
                                         turn: @escaping @MainActor (Bool) -> Void = { _ in }, edit: @escaping @MainActor (String) -> Void) -> some View {
         #if os(iOS)
+        let _ = SearchInk.isSet
         let typed = Binding(reading: text, edit: edit), words = Text(prompt)
         let placement: SearchFieldPlacement = place == .page ? .navigationBarDrawer(displayMode: .always) : .sidebar
         switch isOpen {
@@ -75,10 +79,28 @@ public struct TitleField: View {
     }
 
     public var body: some View {
+        #if os(iOS)
+        // On the phone's narrow page a long title takes a second line, and so do the first words that stand for it: the
+        // system's field keeps its grey words to one line, so they are drawn under it. A return types no new line.
+        ZStack(alignment: .topLeading) {
+            if text.isEmpty { Text(prompt).textStyle(.noteTitle, .faint).lineLimit(2).accessibilityHidden(true) }
+            TextField(prompt, text: Binding(reading: text) { edit($0.replacing("\n", with: " ")) }, prompt: Text(verbatim: ""), axis: .vertical)
+                .lineLimit(1...2).textFieldStyle(.plain).textStyle(.noteTitle)
+        }
+        #else
         TextField(prompt, text: Binding(reading: text, edit: edit), prompt: Text(prompt).foregroundStyle(Palette.faint))
             .textFieldStyle(.plain).textStyle(.noteTitle)
+        #endif
     }
 }
+
+#if os(iOS)
+/// The search field's cursor and its Cancel in Puma's ink, as the tabs are, not the system's blue. UIKit draws the field
+/// and reads its tint from its appearance, not from SwiftUI's `tint`, so it is set once, before the first field shows.
+@MainActor private enum SearchInk {
+    static let isSet: Void = { UISearchBar.appearance().tintColor = UIColor(Palette.ink) }()
+}
+#endif
 
 /// Room to write as much as one wants. `prompt`: shown in grey while nothing is written.
 public struct LongTextField: View {

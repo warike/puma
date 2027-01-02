@@ -7,13 +7,52 @@ import SwiftUI
 /// finds takes the list's place.
 public struct PhoneShell: View {
     /// The sheet that is up: never two at once, as the system shows one sheet at a time.
-    private enum Sheet: Equatable { case recording, search }
+    enum Sheet: Equatable, Sendable { case recording, search }
+
+    /// The one sheet on the screen, from the moment it rises until it has gone down; moved only by `after(_:)`. While it
+    /// goes down the toasts wait, and come at the foot of the page once it is gone, so none stands half under it.
+    enum Stage: Equatable, Sendable {
+        case gone
+        case up(Sheet)
+        case going(Sheet)
+
+        enum Move: Equatable, Sendable {
+            /// The owner put this sheet up, over nothing, over one going down, or in place of the other.
+            case raise(Sheet)
+            /// The owner took it down; the system slides it away.
+            case lower
+            /// The system has finished sliding it away.
+            case isGone
+        }
+
+        /// Where `move` takes it; nil: refused. The end of a slide that comes once the sheet is up again takes nothing away.
+        func after(_ move: Move) -> Stage? {
+            switch (self, move) {
+            case (.gone, .raise(let sheet)), (.going, .raise(let sheet)): .up(sheet)
+            case (.up(let now), .raise(let sheet)) where sheet != now: .up(sheet)
+            case (.up(let sheet), .lower): .going(sheet)
+            case (.going, .isGone): .gone
+            default: nil
+            }
+        }
+
+        /// What the sheet shows, while it is up and while it goes.
+        var sheet: Sheet? {
+            switch self {
+            case .gone: nil
+            case .up(let sheet), .going(let sheet): sheet
+            }
+        }
+
+        /// The toasts stand at the foot of the page only once no sheet is on the screen.
+        var letsThePageShowToasts: Bool { self == .gone }
+    }
 
     @Bindable private var phone: PhoneApp
     /// Where the search stands when a test says so; nil: as wide as the screen is.
     private let placed: SearchPlace?
-    /// The last sheet that was up, so a sheet that goes keeps what it showed until it is gone.
-    @State private var shown = Sheet.recording
+    /// The sheet on the screen, so a sheet that goes keeps what it showed, and the toasts wait, until it is gone.
+    @State private var stage = Stage.gone
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var width
     #endif
@@ -63,13 +102,13 @@ public struct PhoneShell: View {
                     case .dictation: dictation
                     }
                 }
-                .toastFoot { if sheet == nil { PhoneToasts(toasts: phone.app.toasts) } }
+                .toastFoot { if sheet == nil, stage.letsThePageShowToasts { PhoneToasts(toasts: phone.app.toasts) } }
             }
             .onAppear { Signposts.end(.launchToPage) }
-            SheetLayer(isShown: sheet != nil, close: { close(sheet) }) {
+            SheetLayer(isShown: sheet != nil, close: { close(sheet) }, gone: { move(.isGone) }) {
                 // While a sheet is up the toasts stand in it, over what it covers: the system's sheet hides the page under it.
                 Group {
-                    switch sheet ?? shown {
+                    switch sheet ?? stage.sheet ?? .recording {
                     case .recording: RecordingPage(phone: phone).halfSheet()
                     case .search:
                         NavigationStack {
@@ -82,7 +121,11 @@ public struct PhoneShell: View {
                 .toastFoot { if sheet != nil { PhoneToasts(toasts: phone.app.toasts) } }
             }
         }
-        .onChange(of: sheet) { _, now in if let now { shown = now } }
+        .onChange(of: sheet, initial: true) { _, now in move(now.map { .raise($0) } ?? .lower) }
+    }
+
+    private func move(_ move: Stage.Move) {
+        if let next = stage.after(move) { stage = next }
     }
 
     /// A swipe down pulls the recording's sheet into the black bar, and closes the search.

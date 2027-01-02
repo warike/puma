@@ -24,7 +24,9 @@ struct NotesPage: View {
                         .pane(.card)
                 }
                 if !phone.keyboardHasFullAccess {
+                    // The same room around it as the mistake's notice, clear of the header and of Coming up.
                     SoftNotice("Full Access lets the keyboard talk to Puma. Nothing leaves this phone.", symbol: "keyboard")
+                        .padding(.vertical, Space.m)
                 }
                 ComingUp(phone: phone)
                 // The note being recorded stands first, under today, in a line of its own that alone follows its words.

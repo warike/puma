@@ -24,14 +24,14 @@ import XCTest
     }
 
     /// Opening Puma makes nothing ready: the Dictation page's round button does, and the bar says so.
-    private func makeReady(_ app: XCUIApplication) {
+    func makeReady(_ app: XCUIApplication) {
         tab("Dictation", in: app)
         app.buttons["Make Puma ready"].tap()
         XCTAssertTrue(app.buttons["End the ready time"].waitForExistence(timeout: 10))
     }
 
     /// Waits until the recording's words show live in `target`: the event itself, not a fixed time.
-    @discardableResult private func hears(_ words: String, in target: XCUIApplication) -> XCUIElement {
+    @discardableResult func hears(_ words: String, in target: XCUIApplication) -> XCUIElement {
         let said = target.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", words)).firstMatch
         XCTAssertTrue(said.waitForExistence(timeout: 30), "never heard \(words)")
         return said
@@ -171,8 +171,9 @@ import XCTest
         XCTAssertTrue(keyboard.buttons["Dictate"].waitForExistence(timeout: 10))
     }
 
-    /// The microphone goes away halfway: what was said still lands in the field.
-    func testALostMicrophoneStillPutsTheWordsIn() {
+    /// The microphone goes away halfway: what was said still lands in the field. Its sound ends after three seconds, so
+    /// its dictation is cut there; named to run after the Dictation page's pictures, which show a whole one.
+    func testTheMicrophoneGoingAwayStillPutsTheWordsIn() {
         let (app, host) = apps(lostAfter: 3)
         app.launch()
         makeReady(app)

@@ -28,7 +28,7 @@ Feature: The Dictation page and its Settings on the iPhone and the iPad
 
   Scenario: Search
     When the person taps Search and types some words
-    Then the system's field shows, only after Search is tapped
+    Then the system's field shows, only after Search is tapped, its cursor in Puma's ink as the tabs are
     And only the dictations with those words show, and Cancel shows them all again and hides the field
 
   Scenario: Settings

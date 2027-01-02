@@ -161,3 +161,32 @@ struct Step<State: Equatable & Sendable, Move: Sendable>: Sendable, CustomTestSt
         #expect(Preferences(store: store, name: "Sam").summarizer == writer.map(Summarizer.writer) ?? .nobody)
     }
 }
+
+/// The phone's one sheet on the screen: every move it allows, and every move it refuses.
+@Suite struct PhoneSheetStageTests {
+    typealias Stage = PhoneShell.Stage
+
+    static let allowed: [Step<Stage, Stage.Move>] = [
+        Step(.gone, .raise(.recording), .up(.recording)), Step(.gone, .raise(.search), .up(.search)),
+        // A recording started from the search takes the search's place.
+        Step(.up(.search), .raise(.recording), .up(.recording)), Step(.up(.recording), .raise(.search), .up(.search)),
+        Step(.up(.recording), .lower, .going(.recording)), Step(.going(.recording), .isGone, .gone),
+        // Put up again while it still goes down: up, and the end of the old slide comes too late to take it away.
+        Step(.going(.recording), .raise(.recording), .up(.recording)), Step(.going(.search), .raise(.recording), .up(.recording)),
+    ]
+
+    static let refused: [Step<Stage, Stage.Move>] = [
+        Step(.gone, .lower, nil), Step(.gone, .isGone, nil), Step(.up(.recording), .raise(.recording), nil),
+        Step(.up(.recording), .isGone, nil), Step(.going(.search), .lower, nil),
+    ]
+
+    @Test(arguments: allowed) func anAllowedMoveLands(_ step: Step<Stage, Stage.Move>) { #expect(step.from.after(step.move) == step.to) }
+    @Test(arguments: refused) func aRefusedMoveChangesNothing(_ step: Step<Stage, Stage.Move>) { #expect(step.from.after(step.move) == nil) }
+
+    /// The toasts come to the foot of the page only once the sheet has gone down, never while it slides over them.
+    @Test func thePageShowsTheToastsOnlyOnceTheSheetIsGone() {
+        #expect(Stage.gone.letsThePageShowToasts)
+        #expect(!Stage.up(.recording).letsThePageShowToasts && !Stage.going(.recording).letsThePageShowToasts)
+        #expect(Stage.going(.search).sheet == .search)
+    }
+}

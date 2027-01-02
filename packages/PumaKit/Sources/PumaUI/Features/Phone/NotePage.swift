@@ -48,10 +48,11 @@ struct NotePage: View {
             // The Mac's summary page, in the phone's room: no choice of writer, since the phone writes with its own model only.
             PageScroll {
                 SummaryContent(meeting.summaryStage, step: meeting.step.map { ($0.doing, $0.rawValue) }) {} missing: {
-                    if phone.app.preferences.writer != nil {
-                        Button("Write the summary") { phone.app.after.summarize(meeting.note.id) }.buttonStyle(.filled()).disabled(!meeting.hasSomethingToRead)
+                    // No grey button: either it can be pressed, or one line says why not.
+                    if let wait = phone.summaryWait {
+                        Hint(wait.words, symbol: "info.circle")
                     } else {
-                        Text("Nothing on this phone can write a summary: it needs Apple Intelligence.").textStyle(.body, .soft)
+                        Button("Write the summary") { phone.app.after.summarize(meeting.note.id) }.buttonStyle(.filled())
                     }
                 }
             }
