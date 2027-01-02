@@ -35,7 +35,7 @@ import UIKit
         let largest = fit(row.environment(\.dynamicTypeSize, .accessibility5), width: 360).height
         #expect(usual >= Metrics.touch)
         #expect(usual >= Metrics.Phone.noteRow)
-        #expect(largest >= usual)
+        #expect(largest > usual)
     }
 
     @Test func aSmallButtonTakesAFingersRoomOnTouchAndKeepsItsSizeOnTheMac() {
@@ -81,7 +81,7 @@ import UIKit
         #expect(lying.width == 300)
     }
 
-    @Test func aNarrowBlackBarKeepsTheTimeAndStaysInItsRoom() {
+    @Test func aNarrowBlackBarStaysInItsRoomAtThePillsHeight() {
         for width: CGFloat in [340, 220, 150] {
             let bar = RecordingBar(name: "New note", time: "0:46", levels: [0.2, 0.6, 0.4], open: {}, stop: {})
             #expect(fit(bar, width: width).width <= width)

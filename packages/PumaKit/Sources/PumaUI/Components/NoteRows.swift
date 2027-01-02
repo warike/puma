@@ -23,7 +23,7 @@ public struct NoteFace<Detail: View>: View {
             RowIcon(symbol, look: .file)
             VStack(alignment: .leading, spacing: Space.xxs) {
                 if let open {
-                    Text(name).textStyle(.row, tone).lineLimit(1).accessibilityAddTraits(.isButton).accessibilityAction(open)
+                    Text(name).textStyle(.row, tone).lineLimit(1).accessibilityAddTraits(.isButton).accessibilityAction { open() }
                 } else {
                     Text(name).textStyle(.row, tone).lineLimit(1)
                 }

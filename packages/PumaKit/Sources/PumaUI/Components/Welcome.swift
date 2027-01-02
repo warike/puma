@@ -35,7 +35,7 @@ public struct WelcomeStep<Picture: View>: View {
                 ScrollView { middle.padding(.vertical, Space.xl) }
             }
             VStack(spacing: Space.l) {
-                BigStart(button, act: go)
+                WideButton(button, act: go)
                 PageDots(page: page, of: pages)
             }
         }
@@ -95,5 +95,24 @@ public struct SwitchPicture: View {
         }
         .allowsHitTesting(Self.answersTouch)
         .accessibilityElement(children: .ignore).accessibilityLabel(spoken).accessibilityAddTraits(.isImage)
+    }
+}
+
+/// The one wide button of a step: black on light, white on dark, as tall as a finger and more, its words never cut.
+private struct WideButton: View {
+    let name: String
+    let act: () -> Void
+
+    init(_ name: String, act: @escaping () -> Void) {
+        self.name = name
+        self.act = act
+    }
+
+    var body: some View {
+        Button(action: act) {
+            Text(name).font(Typeface.heading).foregroundStyle(Palette.onStrong).padding(.vertical, Space.s)
+                .frame(maxWidth: Metrics.Phone.start, minHeight: Metrics.Phone.pill).background(Palette.strong, in: .capsule).contentShape(.capsule)
+        }
+        .buttonStyle(.plain).padding(.horizontal, Space.l).frame(maxWidth: .infinity)
     }
 }
