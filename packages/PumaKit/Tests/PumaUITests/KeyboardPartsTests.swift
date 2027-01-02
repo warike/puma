@@ -61,6 +61,14 @@ import UIKit
         }
     }
 
+    /// The keys stand where their places are, over one another's rows, never stacked one under the other.
+    @Test func theKeysStandInTheirRows() {
+        let rowHeight = Double(KeyboardFit.phone.key + KeyboardFit.phone.gap)
+        let spots = KeyLayout.spots(KeyLayout.lines(.small, kind: .letters, showsGlobe: true), width: 400, rowHeight: rowHeight)
+        let grid = KeyGrid(spots: spots, plane: .small, returnWord: nil, act: { _ in }).environment(\.keyboardFit, .phone)
+        #expect(abs(fit(grid, width: 400, height: 10_000).height - 4 * rowHeight) < 1)
+    }
+
     /// What VoiceOver says for each key: its letter, or what it does, as the system's keyboard says it.
     @Test func eachKeyHasTheNameTheSystemsKeyboardGivesIt() {
         #expect(KeyCap.named(.text("q"), plane: .small) == "q")

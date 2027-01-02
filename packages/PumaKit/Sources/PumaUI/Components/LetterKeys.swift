@@ -105,7 +105,7 @@ private extension KeySpot {
 /// The keys themselves, drawn again only when their places, their plane or the return key's word change: a press that
 /// changes none of them, or a finger moving, leaves them as they were. Each is a button for VoiceOver, with its accents
 /// as actions; a finger reaches them through the surface over them.
-private struct KeyGrid: View, Equatable {
+struct KeyGrid: View, Equatable {
     let spots: [KeySpot]
     let plane: KeyPlane
     let returnWord: String?
@@ -116,14 +116,17 @@ private struct KeyGrid: View, Equatable {
     }
 
     var body: some View {
-        ForEach(spots) { spot in
-            Button { act(.press(spot.key)) } label: { KeyCap(spot.key, plane: plane, returnWord: returnWord) }
-                .buttonStyle(.plain).accessibilityLabel(KeyCap.named(spot.key, plane: plane))
-                .accessibilityAddTraits(spot.key == .shift && plane != .small && plane.isLetters ? [.isKeyboardKey, .isSelected] : .isKeyboardKey)
-                .accessibilityActions {
-                    ForEach(KeyAccent.all(KeyCap.accents(of: spot.key))) { accent in Button(accent.text) { act(.type(accent.text)) } }
-                }
-                .placed(at: spot.rect)
+        // Its own stack: the keys of a body that is more than one view would be stacked one under the other.
+        ZStack(alignment: .topLeading) {
+            ForEach(spots) { spot in
+                Button { act(.press(spot.key)) } label: { KeyCap(spot.key, plane: plane, returnWord: returnWord) }
+                    .buttonStyle(.plain).accessibilityLabel(KeyCap.named(spot.key, plane: plane))
+                    .accessibilityAddTraits(spot.key == .shift && plane != .small && plane.isLetters ? [.isKeyboardKey, .isSelected] : .isKeyboardKey)
+                    .accessibilityActions {
+                        ForEach(KeyAccent.all(KeyCap.accents(of: spot.key))) { accent in Button(accent.text) { act(.type(accent.text)) } }
+                    }
+                    .placed(at: spot.rect)
+            }
         }
     }
 }
