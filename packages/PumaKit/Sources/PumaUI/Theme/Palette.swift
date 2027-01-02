@@ -27,6 +27,9 @@ public enum Palette {
     public static let dashed = Color(0xB3B2AE, 0x55534F)
     public static let warm = Color(0xFCEED8, 0x43351F)
     public static let alarm = Color(0x99331B, 0xE08A72)
+    /// The signs of a toast: it went well, or look at this. Danger is `alarm`.
+    public static let good = Color(0x2F7D5B, 0x55B685)
+    public static let caution = Color(0xA66D26, 0xD9A05B)
     public static let calendar = Color(0x2B6CE0, 0x8FB4F5)
     public static let toggle = Color(0x1F4E45, 0x55B685)
     public static let recording = Color(0x43946C)

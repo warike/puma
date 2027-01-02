@@ -51,16 +51,16 @@ import PumaCore
     private let sounds: any SoundSources
     private let access: any MacAccess
     private let preferences: Preferences
-    private let notices: Notices
+    private let toasts: Toasts
 
     public init(speech: any SpeechService, sorter: any VoiceSorter, sounds: any SoundSources, access: any MacAccess, preferences: Preferences,
-                notices: Notices) {
+                toasts: Toasts) {
         self.speech = speech
         self.sorter = sorter
         self.sounds = sounds
         self.access = access
         self.preferences = preferences
-        self.notices = notices
+        self.toasts = toasts
     }
 
     public var mode: Mode {
@@ -82,7 +82,7 @@ import PumaCore
         do {
             try await speech.load(last: preferences.lastLanguage)
             if case .loading = state { state = .ready }
-        } catch { notices.say("Model failed to load: \(error.localizedDescription)", for: 20) }
+        } catch { toasts.show(.modelFailed { [weak self] in Task { await self?.load() } }) }
     }
 
     // MARK: Starting
@@ -91,27 +91,27 @@ import PumaCore
     public func start(_ kind: Kind, onLost: @escaping @MainActor () -> Void) -> Bool {
         guard isFree, mayListen else { return false }
         let began = Date()
-        var trouble: String?, tracks: [Track] = []
+        var trouble: Toast?, tracks: [Track] = []
         reset(began)
         for side in kind == .noting && preferences.hearsMac ? Side.allCases : [.room] {
             do { tracks.append(try open(side, kind, began, onLost)) } catch {
                 // Without the microphone there is nothing to do; without the call the room is still worth writing down.
-                trouble = error.localizedDescription
+                trouble = side == .room ? .microphoneFailed : .callSoundFailed
                 if side == .room { break }
             }
         }
-        if let trouble { notices.say(trouble, for: 5) } else { notices.clear() }
+        if let trouble { toasts.show(trouble) }
         guard !tracks.isEmpty else { return false }
+        toasts.dismiss(titled: Toast.noMicrophoneTitle)
         state = .recording(kind, tracks)
         return true
     }
 
     private var isFree: Bool {
         switch mode {
-        case .idle: if isReady { return true } else { notices.say("Loading the model…") }
-        case .noting: notices.say("Notetaker is running")
-        case .dictating: notices.say("Dictation is running")
-        case .finishing: break
+        case .idle: if isReady { return true } else { toasts.show(.stillLoading) }
+        // The pill shows it.
+        case .noting, .dictating, .finishing: break
         }
         return false
     }
@@ -121,13 +121,14 @@ import PumaCore
         case .granted: return true
         case .notAsked:
             // The key is no longer held once the question is answered: the next press records.
-            Task { notices.say(await access.askForMicrophone() ? "Ready. Press again to talk" : "No microphone access", for: 3) }
-        case .denied:
-            notices.say("Turn on the microphone for Puma in System Settings", for: 4)
-            access.open(.microphone)
+            Task { toasts.show(await access.askForMicrophone() ? .microphoneOn : noMicrophone) }
+        case .denied: toasts.show(noMicrophone)
         }
         return false
     }
+
+    /// Settings opens only when the person presses Turn on.
+    private var noMicrophone: Toast { .noMicrophone { [weak self] in self?.access.open(.microphone) } }
 
     private func reset(_ began: Date) {
         startedAt = began

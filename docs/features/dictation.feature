@@ -13,9 +13,9 @@ Feature: Dictation
   Scenario: Puma may not paste
     Given Accessibility is not allowed
     Then the text stays on the clipboard and nothing is pasted
-    And the island says Puma can't paste yet, with Turn on, which opens Accessibility in System Settings
+    And a warning toast says Puma can't paste yet, "Your words are on the clipboard.", with Turn on, which opens Accessibility in System Settings
     And General in Settings has a line to turn it on, until it is allowed
-    And coming back to Puma after allowing it takes the question and the line away
+    And coming back to Puma after allowing it takes the toast and the line away
 
   Scenario: Tap to start, tap to finish
     When the person taps fn, speaks, and taps fn again

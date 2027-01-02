@@ -39,14 +39,12 @@ struct NotetakerPage: View {
     }
 
     private var header: some View {
-        SpreadRow(spacing: Space.s) {
-            Title("Notetaker", .page)
-        } trailing: {
+        PageHeader("Notetaker") {
             IconButton("gearshape", "Notetaker settings", isTipBelow: true) { library.settings = .notetaker }
             if let search = library.search {
                 SearchField("Search notes…", text: search, edit: { library.search = $0 }, close: { library.search = nil })
-                    .padding(.horizontal, Space.m).frame(width: Metrics.searchField, height: Metrics.control).surface(.quiet, radius: Metrics.controlRadius)
-            } else { Button("Search", systemImage: "magnifyingglass") { library.search = "" }.buttonStyle(.filled()) }
+                    .padding(.horizontal, Space.m).frame(minWidth: Metrics.leastSearchField, maxWidth: Metrics.searchField).frame(height: Metrics.control).surface(.quiet, radius: Metrics.controlRadius)
+            } else { FoldingButton("Search", symbol: "magnifyingglass") { library.search = "" } }
             StartButton(app: app)
         }
     }

@@ -17,6 +17,6 @@ struct PreviewPane: View {
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Space.l).padding(.vertical, Space.xxl)
             }
         }
-        .pane(.preview)
+        .givesWayToToasts().pane(.preview)
     }
 }

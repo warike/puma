@@ -20,6 +20,10 @@ public enum Metrics {
     public static let iconBar: CGFloat = iconButton + 2 * Space.edge
     public static let largeControl: CGFloat = 36
     public static let bar: CGFloat = 48
+    /// A toast in the corner of a window, wide enough for its line on one line beside a button; and how far each one behind
+    /// it peeks out.
+    public static let toast: CGFloat = 420
+    public static let toastPeek: CGFloat = 10
     public static let nameField: CGFloat = 50
     public static let chip: CGFloat = 28
     public static let tag: CGFloat = 26
@@ -34,7 +38,12 @@ public enum Metrics {
     public static let dropdownList = CGSize(width: 340, height: 300)
     /// The card of who may write: a name, at most one line under it, and the buttons.
     public static let writerCard: CGFloat = 60
+    /// An open search in a page's header: this wide where there is room, and never narrower than the least.
     public static let searchField: CGFloat = 220
+    public static let leastSearchField: CGFloat = 140
+    /// The least a page's title is cut to in its header: its first few letters.
+    public static let leastPageTitle: CGFloat = 60
+
     /// The least a finger can reliably press, on the iPhone and the iPad.
     public static let touch: CGFloat = 44
 
@@ -101,6 +110,26 @@ public enum Metrics {
     public static let shortcutField: CGFloat = 240
     public static let shortcutsSheet = CGSize(width: 680, height: 640)
 
+    /// The iPhone and the iPad.
+    public enum Phone {
+        /// The Puma keyboard is as tall in every state: room for the words over the pill is always kept.
+        public static let keyboard: CGFloat = 268
+        public static let words: CGFloat = 76
+        public static let mic: CGFloat = 76
+        public static let key: CGFloat = 46
+        public static let keyWidth: CGFloat = 64
+        public static let keys: CGFloat = 900
+        public static let pill: CGFloat = 56
+        public static let pillWidth: CGFloat = 340
+        public static let bars: CGFloat = 130
+        /// The pill's round buttons: a 44-point target, the least a finger needs.
+        public static let dot: CGFloat = 44
+        /// A note's line in the list is never shorter than a finger's target.
+        public static let row: CGFloat = 44
+        public static let page: CGFloat = 640
+        public static let start: CGFloat = 420
+    }
+
     /// The pill at the side of the screen.
     public enum Side {
         /// The window it stands in: room for the widest and tallest thing beside it.
@@ -130,6 +159,8 @@ public enum Metrics {
         public static let stoppedCard = CGSize(width: 330, height: 78)
         public static let questionCard = CGSize(width: 372, height: 126)
         public static let microphoneCard = CGSize(width: 372, height: 170)
+        /// A toast with its line; one with only a title is a `callCard`.
+        public static let toastCard = CGSize(width: 404, height: 100)
     }
 
     /// The black shape that holds the camera.
@@ -183,7 +214,7 @@ public enum Metrics {
         public static let choices = Form(width: 260, depth: 71, softness: 12, content: 300)
         public static let choicesPast: Double = 51
         public static let choicesBump: Double = 30
-        /// A notice, or the words as they are heard: `lineDepth` deeper for each line.
+        /// The words as they are heard: `lineDepth` deeper for each line.
         public static let words = Form(width: 416, depth: 56, softness: 11, content: 404)
         public static let lineDepth: Double = 18
         public static let talk = Form(width: 424, depth: 238, softness: 13, content: 404)
@@ -191,5 +222,7 @@ public enum Metrics {
         public static let stoppedCard = Form(width: 380, depth: 98, softness: 11, content: 360)
         public static let questionCard = Form(width: 392, depth: 152, softness: 12, content: 372)
         public static let microphoneCard = Form(width: 412, depth: 210, softness: 12, content: 372)
+        /// A toast: under the notch its cross keeps `Space.edge` from the soft corners only this deep, also with a title alone.
+        public static let toastCard = Form(width: 416, depth: 126, softness: 11, content: 404)
     }
 }

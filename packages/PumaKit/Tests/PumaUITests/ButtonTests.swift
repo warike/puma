@@ -3,6 +3,7 @@ import AppKit
 import PumaCore
 import PumaMocks
 @testable import PumaUI
+import SwiftUI
 import Testing
 
 /// Presses every button of the real windows, unseen, and then every button that comes up after it. One that stops the app
@@ -16,6 +17,8 @@ import Testing
         case noPaste, summaries, claudeWaiting, wrongCode, chatgptWaiting, toolMissing, noNetwork, connected
         case opening, tookTooLong, codeExpired, refused, signedOut, notChosen, macOff, macOffNote
         case shortcuts, shortcutListening, shortcutConflict, shortcutSaved
+        case phoneNotes, phoneFreshNotes, phoneRecording, keyboardReady, keyboardListening
+        case toastWindow, toastStack, notchToast, assigning, answer, homeSettings
     }
 
     /// Found, never pressed, and why.
@@ -35,7 +38,10 @@ import Testing
     }
 
     @Test(arguments: Place.allCases) func everyButtonDoesWhatItsNameSays(in place: Place) async {
-        Clipboard.board = NSPasteboard(name: .init("puma-tests"))
+        // A board of this test's own: another run on the same Mac copying to a board of a fixed name would change it under a press.
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        Clipboard.board = board
         // How to get to each button: the ones to press before it. A button is pressed once in every place where it can do
         // something else: the first time it is found, again where the table has a line for that place, or where it is turned
         // off. Pressed again for every way to reach it, each place would walk through the whole app. So a state that shows
@@ -55,6 +61,25 @@ import Testing
         #expect(!here.isEmpty)
         if place == .macOffNote { #expect(here.contains { $0.name.hasPrefix("This Mac, Private. Needs Apple Intelligence") }) }
         if place == .pointedNote { #expect(here.isSuperset(of: ["Open", "Copy transcript", "Move to Trash", "Write the summary"].map { Button(name: $0, number: 0) })) }
+    }
+
+    /// A toast never covers a button: in every place with a window, one with a button stands in the corner of the window
+    /// in front, above the bar to ask anything where the page has one. The window is as large as it opens on a large
+    /// screen, and as small as Puma lets it be; not as the screen of the Mac that runs the tests makes it.
+    @Test(arguments: Place.allCases) func aToastCoversNoButton(in place: Place) async {
+        let stage = await Stage(place)
+        defer { stage.leave() }
+        guard let window = stage.frontWindow else { return }
+        stage.app.windows.didBecomeKey(window)
+        // Two behind it, which peek out above it.
+        for toast in [Toast.copied, .noSpeech, .deafToCall {}] { stage.app.toasts.show(toast) }
+        let sizes = window == .library ? [Metrics.library, Metrics.libraryMinimum] : [Metrics.meeting, Metrics.meetingMinimum]
+        for size in sizes {
+            await stage.resize(window, to: size)
+            let (toast, covered, buttons) = await stage.underToast(in: window)
+            #expect(toast != nil, "\(place.rawValue): no toast in the \(window) window of \(size); its buttons: \(buttons)")
+            for name in covered { Issue.record("\(place.rawValue), \(size): the toast covers \(name)") }
+        }
     }
 
     /// Write it again is there only while someone may write.
@@ -178,6 +203,59 @@ import Testing
         #expect(texts.filter { text in names.contains { text.contains($0) } }.isEmpty, "the languages are said beside their dropdown too")
     }
 
+    /// At the narrowest window, a button of a page's header keeps its words and stays in its column: the title gives way,
+    /// an open search gets narrower and stays clear of Start Notetaker, and Search shows its words or only its icon.
+    @Test(arguments: [(ButtonTests.Place.notetaker, false), (.notetaker, true), (.home, false)])
+    func theHeaderKeepsItsButtonsWordsInTheNarrowestWindow(in place: Place, searching: Bool) async throws {
+        let stage = await Stage(place), start = Button(name: "Start Notetaker", number: 0)
+        defer { stage.leave() }
+        if searching { stage.app.library.search = "" }
+        // Their widths in a window of the size it opens at, where there is room for all of it.
+        _ = await stage.resize(to: Metrics.library)
+        let whole = try #require(stage.width(of: start), "\(place.rawValue): no Start Notetaker"), words = stage.width(of: Button(name: "Search", number: 0))
+        let page = try #require(await stage.resize(to: Metrics.libraryMinimum))
+        let frame = try #require(stage.frame(of: start), "\(place.rawValue): no Start Notetaker")
+        // The right edge of the column the header stands in: before the notes' preview, or Home's numbers.
+        let column = page.maxX - Space.page - (place == .notetaker ? Metrics.previewColumn : Metrics.numbersColumn + Space.l)
+        #expect(frame.width >= whole - 0.5, "\(place.rawValue): Start Notetaker is \(frame.width) pt wide, with room \(whole) pt")
+        #expect(frame.maxX <= column + 0.5, "\(place.rawValue): Start Notetaker ends at \(frame.maxX), its column at \(column)")
+        guard place == .notetaker else { return }
+        if searching {
+            let close = try #require(stage.frame(of: Button(name: "Close search", number: 0)))
+            #expect(close.maxX <= frame.minX, "the open search runs under Start Notetaker")
+            return
+        }
+        let search = try #require(stage.width(of: Button(name: "Search", number: 0))), wide = try #require(words)
+        #expect(search >= wide - 0.5 || abs(search - Metrics.control) < 0.5, "Search is \(search) pt wide: cut, neither its words (\(wide) pt) nor its icon")
+    }
+
+    /// Short of room, a folding button shows only its icon, still says its name, and a press still does what it says.
+    @Test func aFoldingButtonFoldsToItsIconAndStillWorks() async throws {
+        var presses = 0
+        let view = NSHostingView(rootView: FoldingButton("Search", symbol: "magnifyingglass") { presses += 1 }.frame(width: Metrics.control * 1.5))
+        view.frame = CGRect(x: 0, y: 0, width: Metrics.control * 1.5, height: Metrics.control)
+        let window = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView = view
+        defer { window.close() }
+        readTheScreen()
+        let isNamed = await settle(within: .seconds(5)) {
+            view.layoutSubtreeIfNeeded()
+            return Self.node(named: "Search", in: view) != nil
+        }
+        let button = try #require(isNamed ? Self.node(named: "Search", in: view) : nil, "no button names itself Search")
+        let frame = try #require((button.value(forKey: "accessibilityFrame") as? NSValue)?.rectValue)
+        #expect(abs(frame.width - Metrics.control) < 0.5, "folded, Search is \(frame.width) pt wide")
+        _ = button.perform(NSSelectorFromString("accessibilityPerformPress"))
+        #expect(presses == 1)
+    }
+
+    private static func node(named name: String, in node: NSObject) -> NSObject? {
+        func read(_ key: String) -> Any? { node.responds(to: NSSelectorFromString(key)) ? node.value(forKey: key) : nil }
+        if read("accessibilityRole") as? String == "AXButton", read("accessibilityLabel") as? String == name { return node }
+        return (read("accessibilityChildren") as? [NSObject] ?? []).lazy.compactMap { Self.node(named: name, in: $0) }.first
+    }
+
     @Test func aSearchOpensTakesTextAndCloses() async {
         for place in [Place.notetaker, .writtenNote] {
             let stage = await Stage(place)
@@ -190,6 +268,11 @@ import Testing
     }
 }
 
+/// Asks SwiftUI to name its buttons, as it does only while an app that reads the screen asks for it.
+@MainActor private func readTheScreen() {
+    _ = NSApplication.shared.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: true as NSNumber, with: "AXEnhancedUserInterface" as NSString)
+}
+
 /// A button as a person knows it: its name, and which of those with that name.
 struct Button: Hashable {
     let name: String
@@ -197,23 +280,26 @@ struct Button: Hashable {
 }
 
 /// The real windows on in-memory services, in one state of the app.
-@MainActor private struct Stage {
+@MainActor struct Stage {
     private let bench: Bench
     private let shell: AppShell
     private let place: ButtonTests.Place
+    /// The iPhone's app or the keyboard, where the place is one of theirs; nil: the Mac's windows.
+    private let handheld: Handheld?
 
     init(_ place: ButtonTests.Place) async {
         self.place = place
-        bench = await Bench(notes: [.emptyNotetaker, .emptyInsights].contains(place) ? [] : Self.notes, canType: ![.paste, .noPaste].contains(place),
+        bench = await Bench(notes: [.emptyNotetaker, .emptyInsights, .phoneFreshNotes].contains(place) ? [] : Self.notes, canType: ![.paste, .noPaste].contains(place),
                             writing: ScriptedWriting(ready: [.macOff, .macOffNote].contains(place) ? [] : [.mac]))
         shell = AppShell(app: bench.app, isUnseen: true, laysMenusOpen: true)
-        // SwiftUI names its buttons only while an app that reads the screen asks for it.
-        _ = NSApplication.shared.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: true as NSNumber, with: "AXEnhancedUserInterface" as NSString)
+        handheld = Handheld(place, app: bench.app)
+        readTheScreen()
         await enter()
         await draw()
     }
 
-    private static var notes: [Note] {
+    /// Made once: a line of the phone's notes says its time, so every stage shows the same names.
+    static let notes: [Note] = {
         var meeting = Note(kind: .notetaker), dictation = Note(kind: .dictation), bare = Note(kind: .notetaker, date: Date().addingTimeInterval(-90_000))
         meeting.title = "Weekly design call"
         meeting.summary = "The page is ready.\n## Next steps\n- Sam: send it"
@@ -226,7 +312,7 @@ struct Button: Hashable {
         short.title = "Hallway chat"
         short.write([Turn(who: "You", sentences: ["See you Friday."])])
         return [meeting, dictation, bare, short]
-    }
+    }()
 
     private func enter() async {
         let app = bench.app, soon = Date().addingTimeInterval(60)
@@ -263,7 +349,27 @@ struct Button: Hashable {
         case .stopped: app.island.show(.stopped)
         case .keep: app.island.show(.question(.keep(app.notes.saved[0].id)))
         case .language: app.island.show(.question(.add(language: "it")))
-        case .paste: app.island.show(.question(.paste))
+        case .paste: app.dictation.askToPaste()
+        case .notchToast:
+            app.preferences.place = .notch
+            app.toasts.show(.modelFailed { [recorder = app.recorder] in Task { await recorder.load() } })
+        case .answer:
+            if let note = app.notes.saved.first(where: { $0.kind == .notetaker }) { app.open(note) }
+            app.choose(.mac)
+            app.meetingTalk.ask("What did I miss?")
+            _ = await bench.settle(within: .seconds(5)) { !app.meetingTalk.answer.isEmpty }
+        case .homeSettings: app.openLibrary(page: .home, settings: .general)
+        case .assigning:
+            if let note = app.notes.saved.first(where: { $0.kind == .notetaker }) { app.open(note) }
+            app.meeting.isAssigning = true
+        case .toastWindow:
+            app.openLibrary(page: .notetaker)
+            app.windows.didBecomeKey(.library)
+            app.toasts.show(.deafToCall { [access = bench.access] in access.open(.systemAudio) })
+        case .toastStack:
+            app.openLibrary(page: .home)
+            app.windows.didBecomeKey(.library)
+            for toast in [Toast.microphoneLost, .noSpeech, .copied] { app.toasts.show(toast) }
         case .noPaste: app.openLibrary(settings: .general)
         case .settings: app.openLibrary(settings: .general)
         case .longMicrophone:
@@ -276,6 +382,7 @@ struct Button: Hashable {
         case .summaries, .claudeWaiting, .wrongCode, .chatgptWaiting, .toolMissing, .noNetwork, .connected, .opening, .tookTooLong, .codeExpired, .refused,
              .signedOut, .notChosen, .macOff:
             await signIn()
+        case .phoneNotes, .phoneFreshNotes, .phoneRecording, .keyboardReady, .keyboardListening: break  // see Handheld
         }
     }
 
@@ -303,6 +410,11 @@ struct Button: Hashable {
         let isThere = await bench.settle(within: .seconds(5)) { place == .opening ? step().isRunning : !step().isRunning || step().isWaiting }
         #expect(isThere, "\(place.rawValue): the sign-in never got to its step")
         if place == .wrongCode { app.connections.paste("old-code-0123456789abc#state-1234", isAsked: true) }
+        // The card's Paste reads this test's own board, which starts empty: put an invented code there, as a person would copy it.
+        if [.claudeWaiting, .wrongCode].contains(place) {
+            Clipboard.board.clearContents()
+            Clipboard.board.setString("pasted-code-0123456789#state-abcd", forType: .string)
+        }
         if place == .notChosen { app.choose(.mac) }
         if place == .signedOut {
             bench.signIn.logins[.claude] = .signedOut
@@ -321,6 +433,8 @@ struct Button: Hashable {
         case .shortcutListening: keyboard.listen(for: .init(.pushToTalk, .fn))
         case .shortcutConflict, .shortcutSaved:
             keyboard.listen(for: .init(.pasteLast, nil))
+            // Keys are pressed in the window: it is in front, and the toast stands over the sheet.
+            if place == .shortcutSaved { app.windows.didBecomeKey(.library) }
             bench.keys.press(place == .shortcutConflict ? .code(Shortcut.m, "M", [.option]) : .code(35, "P", [.control, .option]))
         default: break
         }
@@ -380,6 +494,12 @@ struct Button: Hashable {
         return nodes()[button].flatMap { $0.responds(to: frame) ? ($0.value(forKey: "accessibilityFrame") as? NSValue)?.rectValue : nil }
     }
 
+    /// A window of this size, whatever the screen: its page as large as `size`.
+    func resize(_ window: WindowsModel.Window, to size: CGSize) async {
+        shell.window(window)?.setContentSize(size)
+        await draw()
+    }
+
     /// What VoiceOver says a button holds: the choice of a dropdown.
     func value(of button: Button) -> String? { nodes()[button].flatMap { Self.read($0, "accessibilityValue") as? String } }
 
@@ -403,6 +523,14 @@ struct Button: Hashable {
     }
 
     var app: AppModel { bench.app }
+
+    /// Makes the main window this size, and tells where it is on the screen.
+    func resize(to size: CGSize) async -> CGRect? {
+        guard let window = shell.window(.library) else { return nil }
+        window.setContentSize(size)
+        await draw()
+        return window.frame
+    }
 
     /// A page of Settings, once the page before it has gone: a dropdown of each page stands for it.
     func show(_ page: LibraryModel.Settings) async {
@@ -443,19 +571,63 @@ struct Button: Hashable {
                 .note: "\(bench.store.all()) \(bench.store.trash)",
                 .clipboard: "\(Clipboard.board.changeCount)",
                 .setting: Mirror(reflecting: app.preferences).children.filter { $0.label != "_$observationRegistrar" }.map { "\($0.value)" }.joined(separator: " "),
-                .notice: app.notices.text ?? "",
+                .toast: app.toasts.all.map(\.title).joined(separator: " | "),
                 .opened: "\(access.panes.count) \(access.links.count)",
                 .signIn: "\(signIn.started) \(signIn.codes) \(signIn.cancelled)",
                 .writing: "\(bench.writing.tasks.count)",
                 .recording: "\(app.recorder.mode)",
-                .calendar: "\(app.agenda.isConnected)"]
+                .calendar: "\(app.agenda.isConnected)"].merging(handheld?.look() ?? [:]) { "\($0) \($1)" }
     }
 
     func buttons() -> [Button] { nodes().keys.sorted { ($0.name, $0.number) < ($1.name, $1.number) } }
 
     func leave() { for window in windows { window.orderOut(nil) } }
 
-    private var windows: [NSWindow] { [shell.islandPanel, shell.window(.library), shell.window(.meeting)].compactMap(\.self).filter(\.isVisible) }
+    /// The window the person was in, of those that show.
+    var frontWindow: WindowsModel.Window? { bench.app.windows.front }
+
+    /// Where the toasts stand in a window, with those behind that peek out, the buttons they cover, and all those that take
+    /// a click. The page makes room for them a layout or two after they come: that is waited for, the limit only to fail by.
+    func underToast(in window: WindowsModel.Window) async -> (toast: CGRect?, covered: [String], buttons: [String]) {
+        func look() -> (toast: CGRect?, covered: [String], buttons: [String]) {
+            let (toast, buttons) = buttonsAndToast(in: window)
+            return (toast, toast.map { toast in buttons.filter { $0.1.intersects(toast) }.map(\.0) } ?? [], buttons.map(\.0))
+        }
+        // Where it comes to rest: it rises into its place, so a read counts once the next one finds it where it was.
+        var found = look()
+        _ = await bench.settle(within: .seconds(2)) {
+            for window in windows { window.contentView?.layoutSubtreeIfNeeded() }
+            let before = found
+            found = look()
+            return found.toast != nil && found.toast == before.toast && found.covered.isEmpty
+        }
+        return found
+    }
+
+    /// Where the toasts stand in a window, and the buttons of the window outside them that take a click: those of a sheet,
+    /// where one shows, as far as they show in the scroll views they are in. On the screen, up is more.
+    private func buttonsAndToast(in window: WindowsModel.Window) -> (toast: CGRect?, buttons: [(String, CGRect)]) {
+        var toast: CGRect?, buttons: [(name: String, frame: CGRect, isInSheet: Bool)] = []
+        func frame(_ node: NSObject) -> CGRect? {
+            node.responds(to: NSSelectorFromString("accessibilityFrame")) ? (node.value(forKey: "accessibilityFrame") as? NSValue)?.rectValue : nil
+        }
+        func look(in node: NSObject, clip: CGRect) {
+            let identifier = Self.read(node, "accessibilityIdentifier") as? String, role = Self.read(node, "accessibilityRole") as? String
+            if identifier == "toast" { return toast = frame(node) }
+            // A row scrolled out of sight still has its frame, where the foot of the sheet is.
+            let inside = role == "AXScrollArea" ? clip.intersection(frame(node) ?? clip) : clip
+            if let role, ["AXButton", "AXRadioButton", "AXCheckBox"].contains(role), let box = frame(node)?.intersection(inside), !box.isEmpty {
+                let name = [Self.read(node, "accessibilityLabel"), Self.read(node, "accessibilityTitle")].compactMap { $0 as? String }.first { !$0.isEmpty } ?? role
+                buttons.append((name, box, identifier == "sheet"))
+            }
+            for child in Self.read(node, "accessibilityChildren") as? [NSObject] ?? [] { look(in: child, clip: inside) }
+        }
+        if let view = shell.window(window)?.contentView { look(in: view, clip: .infinite) }
+        let isSheetShown = buttons.contains(where: \.isInSheet)
+        return (toast, buttons.filter { $0.isInSheet || !isSheetShown }.map { ($0.name, $0.frame) })
+    }
+
+    private var windows: [NSWindow] { handheld.map { [$0.window] } ?? [shell.islandPanel, shell.window(.library), shell.window(.meeting)].compactMap(\.self).filter(\.isVisible) }
 
     /// Lets the windows show what changed.
     private func draw() async {

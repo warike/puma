@@ -46,3 +46,27 @@ MINUTES=127 WORDS=19400 SPEED=4 RUNS=3 make call # 127 minutes, played four time
 Played faster than real sound, the live pass falls behind when the Mac cannot keep up, and the sound waits in its queue: the live lag, the memory and the stop to note then include that backlog. At four times as fast, a lag that stays flat from the start to the end of the call says it kept up. Compare runs of the same speed only.
 
 What it cannot see: unseen, the island does not watch the pointer, so the cost of the global mouse monitor is not in the idle numbers. The call side hears silence from a file instead of the Mac's sound.
+
+## The phone and its keyboard: signposts
+
+The iPhone and iPad app and the Puma keyboard mark five intervals with `OSSignposter`, all in one file, `PumaUI/App/Models/Signposts.swift`: subsystem `tech.warike.puma`, category `Bench`. They are in every build, so a number before a change and one after it come from the same code. A signpost costs next to nothing while nobody records.
+
+| Interval | From | To | Where |
+| --- | --- | --- | --- |
+| keyboard load to first appear | the keyboard's model is made | its view first appears | `KeyboardModel.init`, `KeyboardShell` |
+| key press to insertText | a key of the host's own (space, delete, return, globe) is pressed | the key's text is in the field | `KeyboardModel.press` |
+| mic tap to listening | the round mic is tapped while Puma is ready, and the keyboard asks | the app says it listens to that ask. A tap that opens Puma starts no interval | `KeyboardModel.tapMic`, `KeyboardModel.read` |
+| finish to text inserted | ✓ is tapped | the text is in the field | `KeyboardModel.finish`, `KeyboardModel.read` |
+| app launch to first page | the app's model is made at launch | the notes first appear | `PhoneApp.init`, `PhoneShell` |
+
+The keyboard runs in a process of its own, `PumaKeyboard`; the last interval is in `Puma`.
+
+```sh
+# A simulator: the intervals as they happen
+xcrun simctl spawn booted log stream --signpost --predicate 'subsystem == "tech.warike.puma" AND category == "Bench"'
+# A phone or a simulator, recorded: open the trace in Instruments, os_signpost track, or export the intervals
+xcrun xctrace record --template 'Logging' --device <the device id> --all-processes --time-limit 60s --output puma.trace
+xcrun xctrace export --input puma.trace --xpath '/trace-toc/run/data/table[@schema="os-signpost-interval"]'
+```
+
+Compare runs of the same device only, the first interval after a fresh install apart from the rest: iOS loads the keyboard from disk the first time.

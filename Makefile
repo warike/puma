@@ -5,7 +5,7 @@ STRICT := -Xswiftc -warnings-as-errors -Xswiftc -Xfrontend -Xswiftc -warn-long-f
 CLT := /Library/Developer/CommandLineTools/Library/Developer
 TESTING := $(if $(shell xcodebuild -version 2>/dev/null),,-Xswiftc -F$(CLT)/Frameworks -Xlinker -rpath -Xlinker $(CLT)/Frameworks -Xlinker -rpath -Xlinker $(CLT)/usr/lib)
 
-.PHONY: help install library build run lint test-lint lint-swift test ios ios-test walk pictures bench call check
+.PHONY: help install library build run lint test-lint lint-swift test ios ios-test ios-app phone-walk walk pictures bench call check
 help: ## This list
 	@awk -F ':.*## ' '/^[a-z-]+:.*## / { printf "  %-11s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 
@@ -33,6 +33,7 @@ lint-swift: library ## Compile with every warning an error, and a limit on slow 
 
 test: library ## Run the Swift tests
 	swift test --quiet --package-path $(KIT) $(TESTING)
+	FULL_POOL=1 swift test --quiet --skip-build --package-path $(KIT) $(TESTING) --filter SharedPoolTests
 
 ios: ## Build PumaKit for the iPhone simulator. Needs rustup and Xcode
 	IOS=1 bash tools/native/vendor.sh library
@@ -41,6 +42,12 @@ ios: ## Build PumaKit for the iPhone simulator. Needs rustup and Xcode
 
 ios-test: ios ## Run the Swift tests on an iPhone simulator nobody sees
 	bash tools/native/ios-test.sh
+
+ios-app: ## Build the iPhone app and its keyboard for the simulator. Needs rustup, Xcode and xcodegen
+	bash tools/native/ios-app.sh
+
+phone-walk: ## Walk through the iPhone app and keyboard on simulators nobody sees, light and dark
+	bash tools/native/phone-walk.sh
 
 walk: ## Walk through the real app, unseen, with spoken voices. Four minutes, on a Mac
 	bash tools/native/app.sh check

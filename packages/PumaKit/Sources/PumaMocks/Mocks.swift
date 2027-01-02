@@ -4,13 +4,16 @@ import PumaCore
 /// Reads nothing: hands out the words it is given.
 public struct ScriptedSpeech: SpeechService {
     private let heard: Heard
+    /// The model does not load, and says this, as a real one would in words nobody should read.
+    private let trouble: String?
 
-    public init(_ text: String, seconds: Double = 5, language: String = "en", otherLanguage: String? = nil) {
+    public init(_ text: String, seconds: Double = 5, language: String = "en", otherLanguage: String? = nil, trouble: String? = nil) {
+        self.trouble = trouble
         let words = text.split(separator: " ").enumerated().map { Word(String($1), start: Double($0) * 0.3, end: Double($0) * 0.3 + 0.25) }
         heard = Heard(words: words, seconds: seconds, language: language, otherLanguage: otherLanguage)
     }
 
-    public func load(last: String) async throws {}
+    public func load(last: String) async throws { if let trouble { throw ScriptedTrouble(errorDescription: trouble) } }
 
     public func reader(for listening: Listening, ear: (any VoiceEar)?, onWords: @escaping @MainActor ([Word]) -> Void) -> any SpeechReader {
         Reader(heard: heard, ear: ear, onWords: onWords)
@@ -265,13 +268,18 @@ public final class HandKeys: ShortcutKeys {
 public final class OpenAccess: MacAccess {
     public private(set) var panes: [SettingsPane] = []
     public private(set) var links: [URL] = []
+    /// How often the microphone was asked for.
+    public private(set) var askedForMicrophone = 0
     public let microphone: Permission
     public var canPaste: Bool
     public init(microphone: Permission = .granted, canPaste: Bool = true) {
         self.microphone = microphone
         self.canPaste = canPaste
     }
-    public func askForMicrophone() async -> Bool { true }
+    public func askForMicrophone() async -> Bool {
+        askedForMicrophone += 1
+        return true
+    }
     public func askEarly(onTyping: @escaping @MainActor () -> Void) {}
     public func open(_ pane: SettingsPane) { panes.append(pane) }
     public func open(_ url: URL) { links.append(url) }

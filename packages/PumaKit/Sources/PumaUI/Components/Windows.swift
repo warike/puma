@@ -36,9 +36,10 @@ private final class FirstClickHost<Content: View>: NSHostingView<Content> {
 /// A window whose page has a bar of its own.
 public final class PageWindow: NSWindow, NSWindowDelegate {
     private let onClose: () -> Void
-    private let onKey: () -> Void
+    /// It took the keyboard, or gave it up.
+    private let onKey: (_ isKey: Bool) -> Void
 
-    public init(size: CGSize, isUnseen: Bool, content: some View, onClose: @escaping () -> Void, onKey: @escaping () -> Void) {
+    public init(size: CGSize, isUnseen: Bool, content: some View, onClose: @escaping () -> Void, onKey: @escaping (_ isKey: Bool) -> Void) {
         self.onClose = onClose
         self.onKey = onKey
         let room = NSScreen.main?.visibleFrame.size ?? size
@@ -70,7 +71,8 @@ public final class PageWindow: NSWindow, NSWindowDelegate {
 
     public func windowWillClose(_ notification: Notification) { onClose() }
     public func windowDidMiniaturize(_ notification: Notification) { onClose() }
-    public func windowDidBecomeKey(_ notification: Notification) { onKey() }
+    public func windowDidBecomeKey(_ notification: Notification) { onKey(true) }
+    public func windowDidResignKey(_ notification: Notification) { onKey(false) }
 }
 
 #endif
@@ -93,9 +95,13 @@ extension EnvironmentValues {
 /// Makes the window of a scroll view taller, as far as the screen lets it, until all it holds shows.
 private struct ShowsAll: ViewModifier {
     @Environment(\.growWindow) private var window
+    @Environment(ToastRoom.self) private var toasts: ToastRoom?
 
     func body(content: Content) -> some View {
-        content.onScrollGeometryChange(for: CGFloat.self) { $0.contentSize.height - $0.containerSize.height } action: { window.grow($1) }
+        content.onScrollGeometryChange(for: CGFloat.self) { $0.contentSize.height - $0.containerSize.height } action: {
+            // The room a sheet makes for toasts for a moment is no reason to grow.
+            if (toasts?.height ?? 0) == 0 { window.grow($1) }
+        }
     }
 }
 

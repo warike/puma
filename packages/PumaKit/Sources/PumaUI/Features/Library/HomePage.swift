@@ -9,9 +9,7 @@ struct HomePage: View {
         PageScroll {
             HStack(alignment: .top, spacing: Space.l) {
                 LazyVStack(alignment: .leading, spacing: Space.m) {
-                    SpreadRow {
-                        Title("Welcome back\(app.preferences.firstName.map { ", \($0)" } ?? "")", .page)
-                    } trailing: {
+                    PageHeader("Welcome back\(app.preferences.firstName.map { ", \($0)" } ?? "")") {
                         StartButton(app: app)
                     }
                     .padding(.bottom, Space.m)

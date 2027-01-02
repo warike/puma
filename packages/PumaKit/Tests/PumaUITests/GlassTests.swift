@@ -27,19 +27,16 @@ import UIKit
         #expect(fit(RoundButton("arrow.down", "Jump to bottom") {}) == CGSize(width: Metrics.largeControl, height: Metrics.largeControl))
     }
     #else
+    /// The room of every round button on the phone, at the normal text size and the largest it grows to: never less than a
+    /// finger, and a button larger than a finger keeps its own size. Read from the one rule the button lays itself out by,
+    /// so no test hosts a view on the main actor.
     @Test func everyRoundButtonOnThePhoneIsBigEnoughForAFinger() {
         for size: Metrics.Dot in [.keyWide, .key, .keyPad, .record] {
-            for face in faces {
-                for tone: RoundButton.Tone in [.plain, .main, .dark] {
-                    let fit = fit(RoundButton(face, "A", tone: tone, size: size) {})
-                    #expect(fit.width >= Metrics.touch && fit.height >= Metrics.touch, "\(face) \(tone) at \(size.circle): \(fit)")
-                }
+            for scale: CGFloat in [1, 1.3] {
+                #expect(RoundButton.side(size, scale) >= Metrics.touch, "\(size.circle) at \(scale)")
             }
         }
-    }
-
-    @Test func aRoundButtonLargerThanAFingerKeepsItsOwnSize() {
-        #expect(fit(RoundButton(.record, "Record", tone: .dark, size: .record) {}) == CGSize(width: Metrics.Dot.record.circle, height: Metrics.Dot.record.circle))
+        #expect(RoundButton.side(.record, 1) == Metrics.Dot.record.circle)
     }
 
     @Test func theOneThatMattersIsStrongTheRecordButtonDarkTheRestClear() {

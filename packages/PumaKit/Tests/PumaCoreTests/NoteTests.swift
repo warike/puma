@@ -3,6 +3,18 @@ import PumaCore
 import Testing
 
 @Suite struct NoteTests {
+    @Test func aNoteWithoutATitleIsHeadedByItsFirstWords() {
+        var note = Note(kind: .dictation)
+        note.text = "Move the design review to Thursday at three and send the new pricing page before lunch."
+        #expect(note.shortTitle == "Move the design review to Thursday at three…")
+        note.title = "Design review moves"
+        #expect(note.shortTitle == "Design review moves")
+        note.title = nil
+        note.text = "Call back."
+        #expect(note.shortTitle == "Call back.")
+        #expect(Note(kind: .notetaker).shortTitle == "Untitled")
+    }
+
     @Test func aNoteFromBeforeTurnsStillOpens() throws {
         let json = #"{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","kind":"notetaker","date":0,"seconds":3,"lang":"en","text":"One.\n\nTwo."}"#
         let note = try JSONDecoder().decode(Note.self, from: Data(json.utf8))

@@ -23,7 +23,7 @@ extension ButtonTests {
         "Start Notetaker": .changes([.recording]), "Start Notetaker Opt+M": .changes([.recording]), "Join and Take Notes": .changes([.recording]),
         "Dictate": .changes([.recording]), "Dictate fn": .changes([.recording]), "Resume": .changes([.recording]), "Stop": .changes([.recording]),
         "Finish and paste": .changes([.recording]), "sideDictating: Cancel": .changes([.recording]), "notchDictating: Cancel": .changes([.recording]),
-        "Close": .changes([.panel]), "Close search": .changes([.panel]), "Search": .changes([.panel]), "Search transcript": .changes([.panel]),
+        "Close": .changes([.panel]), "Dismiss": .changes([.toast]), "notchToast: Try again": .changes([.toast]), "Close search": .changes([.panel]), "Search": .changes([.panel]), "Search transcript": .changes([.panel]),
         "Assign speakers": .changes([.panel]), "Not now": .changes([.panel]),
         // Nothing is typed in the ask bar of any place: its arrow is turned off.
         "Ask": .nothing(because: "it sends what is typed, and nothing is"),
@@ -62,7 +62,14 @@ extension ButtonTests {
         "Stop listening": .leaves { $0.keyboard.listening == nil }, "Remove shortcut": .changes([.setting]),
         "Reset to default": .leaves(or: [.setting]) { $0.preferences.shortcuts == ShortcutMap() },
         "Norwegian": .changes([.setting]), "Portuguese": .changes([.setting]), "Spanish": .changes([.setting]), "Swedish": .changes([.setting]),
-    ]
+        // The iPhone's and the iPad's app; at the end, each line of its notes, named by its time, opens its note there.
+        "phoneNotes: Start Notetaker": .changes([.recording]), "phoneFreshNotes: Start Notetaker": .changes([.recording]),
+        "phoneRecording: Stop": .changes([.recording]),
+        // The Puma keyboard asks the app, which plays it here by hand; its keys type into the field without Puma.
+        "keyboardReady: Dictate": .changes([.asked]), "keyboardListening: Finish and paste": .changes([.asked]),
+        "keyboardListening: Cancel": .changes([.asked]),
+        "Space": .changes([.typed]), "Delete": .changes([.typed]), "Return": .changes([.typed]), "Next keyboard": .changes([.typed]),
+    ].merging(Stage.notes.map { ("phoneNotes: \($0.date.time), \($0.shortTitle)", .changes([.page])) }) { first, _ in first }
 }
 
 /// What a person sees change, or what a port of the app is asked to do.
@@ -77,7 +84,8 @@ enum Change: String, CaseIterable {
     case note
     case clipboard
     case setting
-    case notice
+    /// A toast comes or goes.
+    case toast
     /// A calendar is connected.
     case calendar
     /// macOS is asked to open a link or a pane of System Settings.
@@ -86,6 +94,10 @@ enum Change: String, CaseIterable {
     case writing
     /// The recorder starts or stops.
     case recording
+    /// The Puma keyboard asks the app for a dictation, or opens it.
+    case asked
+    /// A key of the Puma keyboard types into the field.
+    case typed
 
     /// How long a press may take to show: a press changes the app at once, but a sign-in, a writer, a calendar and the
     /// recorder are ports whose mocks answer on a task of their own. A limit only to fail by.

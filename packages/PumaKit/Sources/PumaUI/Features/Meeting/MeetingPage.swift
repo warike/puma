@@ -20,7 +20,7 @@ struct MeetingPage: View {
                 Text(meeting.note.date.dayTitle).textStyle(.body).tagged().padding(.horizontal, Space.xxl).padding(.top, Space.s)
                 tabs.padding(.horizontal, Space.xxl).padding(.top, Space.xl)
                 Hairline()
-                PageSwitch(meeting.tab) { page }
+                PageSwitch(meeting.tab) { page }.givesWayToToasts()
                 footer
             }
             SheetLayer(isShown: meeting.isAssigning) {

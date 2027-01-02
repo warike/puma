@@ -27,17 +27,20 @@ struct SettingsSheet: View {
             }
             .padding(Space.s).frame(width: Metrics.settingsSidebar).pane(.side)
             Hairline(.down)
-            PageScroll {
-                PageSwitch(page) {
-                    VStack(alignment: .leading, spacing: Space.xl) {
-                        Title(title(page), .sheet)
-                        VStack(spacing: 0) { rows }.padding(.horizontal, Space.l).padding(.vertical, Space.xs).surface(.side)
+            VStack(spacing: 0) {
+                PageScroll {
+                    PageSwitch(page) {
+                        VStack(alignment: .leading, spacing: Space.xl) {
+                            Title(title(page), .sheet)
+                            VStack(spacing: 0) { rows }.padding(.horizontal, Space.l).padding(.vertical, Space.xs).surface(.side)
+                        }
                     }
+                    .padding(Metrics.largeControl)
                 }
-                .padding(Metrics.largeControl)
+                .growsWindowToShowAll()
+                .overlay(alignment: .topTrailing) { IconButton("xmark", "Close", isTipBelow: true, edge: .trailing) { library.settings = nil }.padding(Space.m) }
+                ToastSlot()
             }
-            .growsWindowToShowAll()
-            .overlay(alignment: .topTrailing) { IconButton("xmark", "Close", isTipBelow: true, edge: .trailing) { library.settings = nil }.padding(Space.m) }
         }
         .pane(.page).surface(.sheet)
     }

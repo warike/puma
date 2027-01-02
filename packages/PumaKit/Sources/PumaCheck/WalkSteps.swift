@@ -100,7 +100,7 @@ extension Walk {
         check("the window of the pill keeps its size", pillFrame.height == 300)
         check("and is on the clipboard", text.count > 40 && board.string(forType: .string) == text)
         await pause(0.8)
-        picture("06-notice")
+        pictureOfToast("06-paste", "where Puma may not paste, a toast turns it on", titled: "Puma can't paste yet")
         await otherLanguage(than: app.notes.saved.first?.lang ?? "en")
     }
 
@@ -263,7 +263,7 @@ extension Walk {
         app.connections.refresh()
         check("and signed in again, it is connected again", await wait(3) { app.connections.isConnected(.claude) })
         app.library.settings = nil
-        resize(.library, to: Metrics.libraryMinimum)
+        await narrowHeader()
         app.library.settings = .general
         await pause(0.4)
         check("Settings makes a small window taller until General shows whole", showsWhole(.library))

@@ -10,7 +10,7 @@ struct SideView: View {
     var body: some View {
         HStack(spacing: Metrics.Side.gap) {
             if case .card(let card) = island.panel { SideCard(size: SideLayout.size(of: card)) { IslandCard(app: app, card: card) }.arrives(.veil) }
-            else {
+            else if case .toast(let toast) = island.panel, island.wings == .none { toastCard(toast).arrives(.veil) } else {
                 pill.arrives(.fade)
                 beside.arrives(.fade)
             }
@@ -55,10 +55,15 @@ struct SideView: View {
     @ViewBuilder private var beside: some View {
         switch island.panel {
         case .none, .choices, .card: EmptyView()
+        // While it records the pill stays, and the toast stands beside it.
+        case .toast(let toast): toastCard(toast)
         case .talk: SideCard(size: Metrics.Side.talk) { IslandTalk(app: app) }
         case .hint(let key): SideLabel(Text.finishHint(key: key))
         case .words(let text): SideLabel(words: text)
-        case .notice(let text): SideLabel(Text(verbatim: text))
         }
+    }
+
+    private func toastCard(_ toast: Toast) -> some View {
+        SideCard(size: SideLayout.size(of: toast)) { ToastStack([toast], in: .island, act: app.toasts.act, dismiss: app.toasts.dismiss) }
     }
 }

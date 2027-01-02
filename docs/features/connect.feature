@@ -29,12 +29,14 @@ Feature: Connect Claude or ChatGPT
     And a provider that was connected and whose command line signed out says so, and Connect signs in again
     And choosing a signed-out provider signs in again; it does not become a writer that cannot write
     And Cancel stops it at every step
+    And a sign-in that waits for its code holds up nothing else: the other card, and every summary and answer, still hear their command line
 
   Scenario: Enabled means it writes
     When Claude or ChatGPT is connected, or This Mac is chosen
     Then that one writes the next summary by itself
     And a note that waited for a choice gets its summary at once
     And a question goes to the same writer
+    And a summary, an answer or a look at the sign-in never waits for the Mac to have a thread free: it is given its words and stopped on time even while the app is busy
 
   Scenario: Disconnect, Off, or not chosen
     When the person disconnects, chooses Off, or chooses another writer

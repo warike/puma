@@ -15,7 +15,7 @@ Feature: Shortcuts the person can change
 
   Scenario: Change a key
     When the person clicks the pencil of a key, whose tooltip says "Edit shortcut", and presses Ctrl+Opt+N
-    Then the key is Ctrl+Opt+N at once, and "Shortcut saved" shows a moment with a green tick
+    Then the key is Ctrl+Opt+N at once, and a success toast says "Shortcut saved" over the sheet
     And the pill, the notch, Settings, Home, Insights and the menu bar name the new key
 
   Scenario: A second key, and one less
@@ -57,10 +57,11 @@ Feature: Shortcuts the person can change
   Scenario: Paste or copy the last dictation
     Given the person gave Paste last transcript a key
     When they press it
-    Then the last dictation is pasted where they type; Copy last transcript puts it on the clipboard
+    Then the last dictation is pasted where they type; Copy last transcript puts it on the clipboard, and a success toast says "Copied"
+    And with no dictation yet a toast says so
 
   Scenario: Paste last transcript where Puma may not paste
     Given Accessibility is not allowed
     When the person presses the key of Paste last transcript
     Then the last dictation stays on the clipboard and nothing is pasted
-    And the island says Puma can't paste yet, with Turn on, as after a dictation
+    And a warning toast says Puma can't paste yet, with Turn on, as after a dictation
