@@ -131,14 +131,9 @@ import PumaCore
         if isShown { settingsOver = page } else if settingsOver == page { settingsOver = nil }
     }
 
-    /// The round record button: the note begins under its sheet, over the notes.
-    public func startNotetaker() {
-        reading = nil
-        app.notetaker.begin()
-    }
-
-    /// A meeting still to come, tapped: its note begins with the meeting's name and people.
-    public func startNotetaker(for event: MeetingEvent) {
+    /// The round record button, or a meeting still to come, tapped: the note begins under its sheet, over the notes,
+    /// named after `event` with its people when one is given.
+    public func startNotetaker(for event: MeetingEvent? = nil) {
         reading = nil
         app.notetaker.begin(event)
     }
