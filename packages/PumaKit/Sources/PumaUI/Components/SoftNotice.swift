@@ -33,6 +33,7 @@ public struct SoftNotice<Actions: View>: View {
             }
             actions
         }
-        .padding(.vertical, Space.s).banner()
+        // Room above and below for a notice that wraps; one or two lines still stand in the banner's usual height.
+        .padding(.vertical, Space.xs).banner()
     }
 }

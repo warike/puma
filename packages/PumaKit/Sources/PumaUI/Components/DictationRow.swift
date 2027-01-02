@@ -16,7 +16,7 @@ struct DictationRow: View {
         .padding(Space.m).onPoint { isPointed = $0 }.zIndex(isPointed ? 1 : 0)
         #else
         line { EmptyView() }
-            .padding(Space.m).frame(minHeight: Metrics.touch).background(Palette.card).contentShape(.rect)
+            .padding(Space.m).frame(minHeight: Metrics.touch).contentShape(.rect)
             .slidesOpen { copy; trash }
             .accessibilityElement(children: .combine)
             .accessibilityAction(named: "Copy") { Clipboard.copy(note.text) }

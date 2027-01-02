@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// On touch, a row slides under a finger drawn to the left and shows what can be done with it at its end; drawn back,
-/// or a press on one of them, and it closes. VoiceOver offers the same as the row's actions, so no one has to swipe.
+/// or a press on one of them, and it closes. The row offers the same to VoiceOver as its actions, so no one has to swipe;
+/// the actions behind it are hidden from VoiceOver.
 /// A page scrolls up and down as before: only a drag that goes more across than down moves the row.
 struct SlideOpen<Actions: View>: ViewModifier {
     let actions: Actions
@@ -24,12 +25,14 @@ struct SlideOpen<Actions: View>: ViewModifier {
 
     func body(content: Content) -> some View {
         let shift = Self.shift(across: drag, width: width, isOpen: isOpen)
-        content.offset(x: shift)
+        // Its own ground only while it is moved, so the card's round corners show at rest; the actions stay in the row.
+        content.background(shift < 0 ? Palette.card : .clear).offset(x: shift)
             .background(alignment: .trailing) {
                 HStack(spacing: 0) { actions }.simultaneousGesture(TapGesture().onEnded { isOpen = false })
                     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-                    .opacity(shift < 0 ? 1 : 0)
+                    .opacity(shift < 0 ? 1 : 0).accessibilityHidden(true)
             }
+            .clipped()
             .simultaneousGesture(
                 DragGesture(minimumDistance: Space.m)
                     .updating($drag) { value, drag, _ in if abs(value.translation.width) > abs(value.translation.height) { drag = value.translation.width } }
@@ -38,7 +41,7 @@ struct SlideOpen<Actions: View>: ViewModifier {
                         isOpen = Self.opens(after: value.translation.width, width: width, wasOpen: isOpen)
                     }
             )
-            .animation(isStill ? nil : .spring(duration: Motion.appear), value: isOpen)
+            .animation(Motion.slide(isStill: isStill), value: isOpen)
     }
 }
 

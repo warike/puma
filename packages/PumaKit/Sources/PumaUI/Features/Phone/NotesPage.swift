@@ -1,7 +1,7 @@
 import PumaCore
 import SwiftUI
 
-/// The phone's one screen: the notes, what the keyboard may do, and the big button that starts the notetaker.
+/// The phone's one screen: the notes, what the keyboard may do, and the round button that starts the notetaker.
 struct NotesPage: View {
     let phone: PhoneApp
 
@@ -20,9 +20,7 @@ struct NotesPage: View {
                     }
                     ForEach(phone.days) { day in
                         SectionHeader(day.day.dayTitle)
-                        LineCard {
-                            ForEach(day.notes) { note in NoteLine(time: note.date.time, text: note.shortTitle) { phone.read(note) } }
-                        }
+                        ForEach(day.notes) { note in NoteRow(note.shortTitle, stage: .saved(time: note.date.time)) { phone.read(note) } }
                     }
                 }
                 .padding(Space.page).frame(maxWidth: Metrics.Phone.page).frame(maxWidth: .infinity)
@@ -31,10 +29,12 @@ struct NotesPage: View {
             VStack(alignment: .leading, spacing: Space.l) {
                 // Until the keyboard has Full Access. In line with the button under it: as wide, with the same margins.
                 if !phone.keyboardHasFullAccess {
-                    IconNote("Full Access lets the keyboard talk to Puma. Nothing leaves this phone.", symbol: "keyboard")
+                    SoftNotice("Full Access lets the keyboard talk to Puma. Nothing leaves this phone.", symbol: "keyboard")
                         .frame(maxWidth: Metrics.Phone.start, alignment: .leading).padding(.horizontal, Space.l).frame(maxWidth: .infinity)
                 }
-                BigStart("Start Notetaker", symbol: "record.circle", note: "Hears the room, not the other side of a phone call.") { phone.startNotetaker() }
+                SoftNotice("Hears the room, not the other side of a phone call.", symbol: "ear")
+                    .frame(maxWidth: Metrics.Phone.start).padding(.horizontal, Space.l).frame(maxWidth: .infinity)
+                NotetakerStart(isRecording: false) { phone.startNotetaker() }.frame(maxWidth: .infinity)
             }
             .padding(.bottom, Space.xl)
         }

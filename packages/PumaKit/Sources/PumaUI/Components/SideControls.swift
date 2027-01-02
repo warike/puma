@@ -95,7 +95,7 @@ public struct SideCapsule<Content: View>: View {
                 .modifier(SideFill(radius: Metrics.Side.radius))
         case .lying:
             HStack(spacing: Space.m) { content }.padding(.leading, Space.l).padding(.trailing, Space.edge)
-                .frame(maxWidth: .infinity, minHeight: Metrics.Phone.pill, maxHeight: Metrics.Phone.pill).modifier(SideFill(radius: Metrics.Phone.pill / 2))
+                .frame(maxWidth: .infinity, minHeight: Metrics.Phone.pill).modifier(SideFill(radius: Metrics.Phone.pill / 2))
         }
     }
 }
@@ -121,8 +121,8 @@ public struct RecordingBar: View {
         SideCapsule(.lying) {
             SoundBars(levels, look: .noting).accessibilityHidden(true)
             LiveWords(name, in: .bar(time: time)).frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityAddTraits(.isButton).accessibilityHint("Shows the recording").accessibilityAction(open)
-            RoundButton(.symbol("stop.fill"), "Stop", tone: .dark, size: .key, act: stop)
+                .accessibilityAddTraits(.isButton).accessibilityHint("Shows the recording").accessibilityAction { open() }
+            RoundButton(.symbol("stop.fill"), "Stop recording", tone: .dark, size: .key, act: stop)
         }
         .contentShape(.capsule).onTapGesture(perform: open)
     }
