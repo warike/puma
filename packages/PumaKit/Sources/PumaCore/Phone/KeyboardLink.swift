@@ -15,11 +15,12 @@ public enum Link {
     /// A keyboard's ask this recent shows it has Full Access now; an older one may be from before it was turned off.
     public static let heardLately: TimeInterval = 600
 
-    /// The keyboard's last ask is recent enough to show it has Full Access now, and not from the future.
+    /// The keyboard's last ask is recent enough to show it has Full Access now, and not from the future: the keyboard
+    /// and the app read one clock, so no slack is given.
     public static func isHeardLately(_ ask: KeyboardAsk?, at now: Date) -> Bool {
         guard let ask else { return false }
         let age = now.timeIntervalSince(ask.beat)
-        return age >= -stale && age <= heardLately
+        return age >= 0 && age <= heardLately
     }
 
     /// A beat counts when it is recent and not from the future.

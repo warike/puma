@@ -17,6 +17,8 @@ import Testing
         #expect(!Link.isHeardLately(ask(Link.heardLately + 1), at: now))
         #expect(!Link.isHeardLately(ask(86_400), at: now))
         #expect(!Link.isHeardLately(ask(-60), at: now))
+        // The keyboard and the app share one clock: an ask from even a moment ahead is not one to trust.
+        #expect(!Link.isHeardLately(ask(-2), at: now))
     }
 
     @Test func aLiveAnswerIsShownAsItIs() {

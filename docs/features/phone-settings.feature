@@ -25,7 +25,7 @@ Feature: Settings and the first start on the iPhone and the iPad
     When Puma starts for the first time
     Then it shows four steps: the microphone, add the Puma keyboard, Allow Full Access, and a try
     And it begins at the first step whose permission is missing: at the microphone until it is allowed
-    And it passes the keyboard's steps only when the keyboard talked to Puma in the last 10 minutes, since its old file
+    And it passes the keyboard's steps only when the keyboard talked to Puma in the last 10 minutes, never from ahead, since its old file
       stays when Full Access is turned off
     And "Allow the microphone" asks for it, "Open Settings" opens Puma's page in Settings, and Done ends it for good
     And the Full Access step says "Full Access lets the keyboard talk to Puma. Nothing leaves this phone."
