@@ -81,6 +81,21 @@ import UIKit
         #expect(!SheetLayer<EmptyView>.swipesAway(close: nil))
     }
 
+    @Test func aFilledOrCapsuleButtonGrowsWithItsWordsOnTouchAndKeepsItsHeightOnTheMac() {
+        let filled = Button("Open Settings") {}.buttonStyle(.filled(isMain: true, height: Metrics.bar))
+        let capsule = Button("Skip") {}.buttonStyle(.capsule())
+        for button in [AnyView(filled), AnyView(capsule)] {
+            let usual = fit(button, width: 360).height
+            let largest = fit(button.environment(\.dynamicTypeSize, .accessibility5), width: 360).height
+            #expect(usual == Metrics.bar)
+            #if os(macOS)
+            #expect(largest == usual)
+            #else
+            #expect(largest > usual)
+            #endif
+        }
+    }
+
     @Test func aWelcomeStepFitsANarrowPhoneAtTheLargestText() {
         let step = WelcomeStep(symbol: "keyboard", title: "Add the Puma keyboard", words: "In Settings, open Keyboards and turn on Puma.",
                                button: "Open Settings", page: 2, of: 4, go: {}, skip: {}) { SwitchPicture(place: "Keyboards", title: "Puma") }
