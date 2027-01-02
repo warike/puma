@@ -131,7 +131,7 @@ enum InventedTalk {
     @Test func ownNotesThatNeverFitAreSaidToBeTooLong() async {
         var note = Note(kind: .notetaker, date: Date(timeIntervalSinceReferenceDate: 820_000_000))
         note.text = "We keep the old supplier."
-        note.thoughts = String(repeating: "Ask ACME about the ladders. ", count: 40)
+        note.thoughts = String(repeating: "Ask ACME about the ladders. ", count: 140)
         let window = ModelWindow()
         window.tooBig = { instructions, _ in instructions.hasPrefix("You write") }
         await #expect(throws: AppleTrouble.tooLong) { try await AppleWriter.write(.summary(of: Material.meeting(note, me: "You")), model: window.model) { _ in } }

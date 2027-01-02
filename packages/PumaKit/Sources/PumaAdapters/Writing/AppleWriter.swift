@@ -31,7 +31,7 @@ enum AppleWriter {
     }
 
     /// Boils the meeting down until it fits, then writes; when the last call is still too big, boils what was said down to
-    /// half once more. What is known of the meeting is never cut: when it is most of what stays too big, it is said to be.
+    /// half once more. What is known of the meeting is never cut: when it alone fills half the room, it is said to be too long.
     static func write(_ task: WritingTask, model: Model, onText: @escaping @MainActor (String) -> Void) async throws -> String {
         do {
             func boil(_ piece: String) async throws -> String { try await model(boilDown, piece, noteTokens, nil) }
@@ -42,7 +42,7 @@ enum AppleWriter {
                 } catch let error as LanguageModelSession.GenerationError {
                     guard case .exceededContextWindowSize = error else { throw error }
                     let half = material.said.count / 2
-                    guard half >= smallest else { throw material.known.count > material.said.count ? AppleTrouble.tooLong : error }
+                    guard half >= smallest else { throw material.known.count >= limit / 2 ? AppleTrouble.tooLong : error }
                     fit = material.text.count - half
                     material = try await shorter(material, within: fit, boil: boil)
                 }
