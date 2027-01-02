@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// A sheet over a page: the page dims and the sheet rises into place; both go at once. A click beside the sheet closes
-/// it when `close` is given.
+/// it when `close` is given. On the iPhone and the iPad it is the system's own sheet, which a swipe down closes when
+/// `close` is given, and which stays put when it is not.
 public struct SheetLayer<Sheet: View>: View {
     private let isShown: Bool
     private let close: (() -> Void)?
@@ -13,6 +14,7 @@ public struct SheetLayer<Sheet: View>: View {
         self.sheet = sheet()
     }
 
+    #if os(macOS)
     public var body: some View {
         ZStack {
             if isShown {
@@ -22,6 +24,19 @@ public struct SheetLayer<Sheet: View>: View {
             }
         }
     }
+    #else
+    public var body: some View {
+        let close = close
+        // An empty ground that takes no touch holds the system's sheet; the owner's `isShown` says whether it is up.
+        Rectangle().fill(.clear).allowsHitTesting(false).accessibilityHidden(true)
+            .sheet(isPresented: .choice(isShown) { isUp in if !isUp { close?() } }) {
+                sheet.accessibilityIdentifier("sheet").interactiveDismissDisabled(!Self.swipesAway(close: close))
+            }
+    }
+    #endif
+
+    /// Whether a swipe may close it: only when the owner can close it.
+    static func swipesAway(close: (() -> Void)?) -> Bool { close != nil }
 }
 
 /// One place that shows one page at a time: the next comes in with the veil, the last goes at once. An open dropdown
