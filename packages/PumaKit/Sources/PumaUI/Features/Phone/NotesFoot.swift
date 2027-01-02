@@ -7,12 +7,14 @@ struct NotesFoot: View {
     let phone: PhoneApp
 
     var body: some View {
-        if case .recording(let id, _) = phone.recording {
+        switch phone.foot {
+        case .bar(let id):
             RecordingBar(name: phone.app.notes.note(id)?.shortTitle ?? "", since: phone.app.recorder.startedAt, levels: phone.app.recorder.levels,
                          open: { phone.openSheet() }, stop: { phone.stopNotetaker() })
-                .frame(maxWidth: Metrics.Phone.start).padding(.horizontal, Space.l)
-        } else {
-            NotetakerStart(isRecording: false) { phone.startNotetaker() }
+                .frame(maxWidth: Metrics.Phone.page).padding(.horizontal, Space.l)
+        case .start: NotetakerStart(isRecording: false) { phone.startNotetaker() }
+        // The sheet is up over the page: neither stands under it.
+        case .hidden: EmptyView()
         }
     }
 }

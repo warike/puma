@@ -111,11 +111,31 @@ import UIKit
         #expect(asking >= telling + Metrics.control)
     }
 
+    /// "Started by mistake?": Discard, which moves the note to the Trash, is in the colour of what cannot be undone; Keep
+    /// stays the main one, and a button turned off stays grey whatever it does.
+    @Test func aDestructiveFilledButtonTakesTheAlarmsColour() {
+        #expect(FilledButtonStyle.ink(isMain: false, isEnabled: true, role: .destructive) == Palette.alarm)
+        #expect(FilledButtonStyle.ink(isMain: false, isEnabled: true, role: nil) == Palette.ink)
+        #expect(FilledButtonStyle.ink(isMain: true, isEnabled: true, role: nil) == Palette.onStrong)
+        #expect(FilledButtonStyle.ink(isMain: false, isEnabled: false, role: .destructive) == Palette.faint)
+    }
+
     @Test func aLongSoftNoticeGrowsInsteadOfBeingCut() {
         let short = fit(SoftNotice("After the meeting, the transcript gets more accurate"), width: 900).height
         let long = fit(SoftNotice("Puma hears the room around you, not the other side of a phone call. Put the phone near the people who talk.",
                                   symbol: "ear", close: {}), width: 300).height
         #expect(short == Metrics.transcriptBar)
         #expect(long > Metrics.transcriptBar)
+    }
+
+    /// A dictation shows whole on its card, however long, on the Mac and on touch: never cut to a line or an ellipsis.
+    @Test func aLongDictationShowsWholeOnItsCard() {
+        var note = Note(kind: .dictation)
+        note.text = String(repeating: "Move the design review to Thursday at three and send the new pricing page before lunch. ", count: 6)
+        let day = DictationDay(NoteDay.group([note])[0]) { _ in }
+        let card = fit(day, width: 360, height: 10_000).height
+        let words = fit(Text(note.text).textStyle(.body), width: 360, height: 10_000).height
+        #expect(words > 100, "the words themselves take many lines")
+        #expect(card >= words)
     }
 }

@@ -12,7 +12,8 @@ import Testing
         note.title = nil
         note.text = "Call back."
         #expect(note.shortTitle == "Call back.")
-        #expect(Note(kind: .notetaker).shortTitle == "Untitled")
+        #expect(Note(kind: .notetaker).shortTitle == "New note")
+        #expect(Note(kind: .notetaker).name == "Untitled", "the Mac's name for it stays")
     }
 
     @Test func aNoteFromBeforeTurnsStillOpens() throws {

@@ -137,7 +137,25 @@ import PumaCore
         app.notetaker.begin()
     }
 
+    /// A meeting still to come, tapped: its note begins with the meeting's name and people.
+    public func startNotetaker(for event: MeetingEvent) {
+        reading = nil
+        app.notetaker.begin(event)
+    }
+
     public func stopNotetaker() { app.notetaker.stop() }
+
+    /// What floats at the foot of the Notetaker: the record button, the black bar the sheet was pulled into, or nothing
+    /// while the sheet is up, so the iPad never shows the bar under it.
+    public enum Foot: Equatable { case start, bar(UUID), hidden }
+
+    public var foot: Foot {
+        switch recording {
+        case .recording(let id, .bar): .bar(id)
+        case .recording(_, .up): .hidden
+        case .none, .writing, .mistaken: .start
+        }
+    }
 
     /// The sheet is pulled down into the black bar.
     public func pullDown() { move(.pull) }

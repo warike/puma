@@ -49,3 +49,22 @@ extension SoftNotice where Actions == EmptyView {
         actions = EmptyView()
     }
 }
+
+/// A quiet line with its glyph before it, that covers nothing and asks nothing, as the recording sheet's word to ask the
+/// people in the room. VoiceOver reads the words alone.
+public struct Hint: View {
+    private let text: String
+    private let symbol: String
+
+    public init(_ text: String, symbol: String) {
+        self.text = text
+        self.symbol = symbol
+    }
+
+    public var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+            Image(systemName: symbol).font(Typeface.symbol(14)).foregroundStyle(Palette.soft).edgeIcon(text).accessibilityHidden(true)
+            Text(text).textStyle(.detail, .soft).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}

@@ -17,7 +17,7 @@ struct RecordingPage: View {
             }
         } bottom: {
             VStack(alignment: .leading, spacing: Space.m) {
-                Text("Ask the people in the room before you record them.").textStyle(.detail, .soft)
+                Hint("Ask the people in the room before you record them.", symbol: "person.2")
                 SheetPill(phone: phone)
             }
         }

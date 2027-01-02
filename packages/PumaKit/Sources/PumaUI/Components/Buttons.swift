@@ -10,10 +10,18 @@ public struct FilledButtonStyle: ButtonStyle {
     public func makeBody(configuration: Configuration) -> some View {
         let isStrong = isMain && isEnabled
         return configuration.label.labelStyle(EdgeLabelStyle()).font(Typeface.button)
-            .foregroundStyle(isStrong ? Palette.onStrong : isEnabled ? Palette.ink : Palette.faint)
+            .foregroundStyle(Self.ink(isMain: isMain, isEnabled: isEnabled, role: configuration.role))
             .padding(.horizontal, Space.m).frame(minHeight: height)
             .background(isStrong ? Palette.strong : Palette.edge, in: .rect(cornerRadius: Metrics.controlRadius))
             .pressed(configuration)
+    }
+
+    /// The colour of its words: light on the main one, the colour of what cannot be undone on a destructive one, grey
+    /// turned off.
+    static func ink(isMain: Bool, isEnabled: Bool, role: ButtonRole?) -> Color {
+        if isMain && isEnabled { return Palette.onStrong }
+        guard isEnabled else { return Palette.faint }
+        return role == .destructive ? Palette.alarm : Palette.ink
     }
 }
 

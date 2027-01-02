@@ -76,11 +76,11 @@ extension ButtonTests {
         "15 minutes": .leaves(or: [.panel]) { $0.preferences.readyTime == .fifteenMinutes }, "1 hour": .leaves(or: [.panel]) { $0.preferences.readyTime == .hour },
         "Until I stop it": .leaves(or: [.panel]) { $0.preferences.readyTime == .untilStopped },
         // The black bar brings the sheet back, as does the note's own line while it is recorded.
-        "phoneBar: Untitled": .changes([.panel]), "phoneBar: Untitled, Recording": .changes([.panel]),
-        "Stop recording": .changes([.recording]), "phoneRecording: Untitled": .nothing(because: "the sheet it brings back is up"),
+        "phoneBar: New note": .changes([.panel]), "phoneBar: New note, Recording": .changes([.panel]),
+        "phoneBar: Stop": .changes([.recording]),
         // Right after Start Notetaker its sheet is up, so the bar and the note's line have nothing to bring back.
-        "Untitled, Recording": .nothing(because: "the sheet it brings back is up"), "Supplier call": .nothing(because: "the sheet it brings back is up"),
-        "Supplier call, Recording": .nothing(because: "the sheet it brings back is up"), "Untitled, Writing the summary…": .nothing(because: "its note opens once it is written"),
+        "New note, Recording": .nothing(because: "the sheet it brings back is up"), "Supplier call": .nothing(because: "the sheet it brings back is up"),
+        "Supplier call, Recording": .nothing(because: "the sheet it brings back is up"), "New note, Writing the summary…": .nothing(because: "its note opens once it is written"),
         "phoneMeetings: Supplier call, Now": .changes([.recording]),
         "Fold the calendar card": .changes([.setting]),
         "phoneMistake: Keep": .changes([.panel]), "phoneMistake: Discard": .changes([.note]),

@@ -74,6 +74,12 @@ public struct PhoneShell: View {
             }
         }
         .onChange(of: sheet) { _, now in if let now { shown = now } }
+        // Puma's one kind of alert, the Mac's own toasts: the microphone refused, nothing heard. Never an alert of iOS.
+        .overlay(alignment: .top) {
+            let toasts = phone.app.toasts
+            ToastStack(toasts.all, in: .window, act: toasts.act, dismiss: toasts.dismiss, hold: toasts.hold)
+                .frame(maxWidth: Metrics.Phone.page).padding(.horizontal, Space.l)
+        }
     }
 
     /// A swipe down pulls the recording's sheet into the black bar, and closes the search.
@@ -100,19 +106,20 @@ public struct PhoneShell: View {
     @ViewBuilder private var list: some View {
         let search = phone.search
         if place == .list {
+            // The mock's warm grey under the notes' white cards.
             Group { if search.isOpen { SearchPage(phone: phone, place: .list) } else { NotesPage(phone: phone) } }
-                .frame(maxWidth: .infinity, maxHeight: .infinity).pane(.page)
+                .frame(maxWidth: .infinity, maxHeight: .infinity).pane(.side)
                 .pageSearch("Titles and words", text: search.text, place: .list, isOpen: search.isOpen) { isUp in
                     if isUp { search.open() } else { search.close() }
                 } edit: { search.type($0) }
         } else {
-            NotesPage(phone: phone).frame(maxWidth: .infinity, maxHeight: .infinity).pane(.page)
+            NotesPage(phone: phone).frame(maxWidth: .infinity, maxHeight: .infinity).pane(.side)
         }
     }
 
     private var dictation: some View {
         PushStack(isPushed: phone.settingsOver == .dictation, back: { phone.showSettings(false, over: .dictation) }) {
-            DictationPage(phone: phone).frame(maxWidth: .infinity, maxHeight: .infinity).pane(.page)
+            DictationPage(phone: phone).frame(maxWidth: .infinity, maxHeight: .infinity).pane(.side)
         } pushed: {
             PhoneSettingsPage(preferences: phone.app.preferences).frame(maxWidth: .infinity, maxHeight: .infinity).pane(.page)
         }

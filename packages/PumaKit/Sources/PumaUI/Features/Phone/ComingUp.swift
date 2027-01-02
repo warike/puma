@@ -17,7 +17,7 @@ struct ComingUp: View {
             NothingMore("All set for the day")
         } else {
             ForEach(agenda.upcoming) { event in
-                Button { phone.startNotetaker() } label: {
+                Button { phone.startNotetaker(for: event) } label: {
                     EventLine(event.title, about: event.start <= Date() ? "Now" : event.start.time, isNow: event.start <= Date())
                 }
                 .buttonStyle(.row(height: Metrics.Phone.noteRow)).surface(.card)

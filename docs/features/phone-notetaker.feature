@@ -1,6 +1,6 @@
 Feature: Puma on the iPhone and the iPad
   The Notetaker: Settings, its name and Search in its bar; what comes up today; the notes, a day at a time, each on its
-  card; and the round record button that floats over them, where the list fades. The sound never leaves the phone and is
+  white card on the page's warm grey; and the round record button that floats over them, where the list fades. The sound never leaves the phone and is
   never kept.
 
   Scenario: One button starts the notetaker
@@ -8,13 +8,15 @@ Feature: Puma on the iPhone and the iPad
     Then the recording sheet rises over the notes, one surface, nearly solid where the words stand and glass at its edges
     And the words stand at its top, larger, as they are heard, "Listening…" until there are any
     And it says "Puma hears the room around you. Calls and meeting apps aren't captured." until that is closed, once
-    And at its foot "Ask the people in the room before you record them." over the pill with its time and stop
-    And the note stands first in the list, "Recording" in green
+    And at its foot, after the people's glyph, "Ask the people in the room before you record them."
+    And under it the black bar itself, full width: the bars, the time, "Recording", and the round Stop with the red square
+    And the note stands first in the list, named "New note" until it has words, "Recording" in green
+    And on the iPad the black bar does not show under the sheet: one of them at a time
 
   Scenario: The sheet pulls down into the black bar
     Given the recording sheet is up
     When the person pulls it down
-    Then it goes into the black bar over the tabs, with the bars, the time and the note's name, and a round Stop
+    Then it goes into the same black bar over the tabs, with the bars, the time and the note's name, and the round Stop
     And a tap on the bar, or on the note's line, brings the sheet back
 
   Scenario: A finished note
@@ -27,9 +29,16 @@ Feature: Puma on the iPhone and the iPad
   Scenario: Started by mistake?
     Given only a few words were heard when the person pressed stop
     Then the Notetaker asks "Started by mistake?" in the page, over the notes, with Keep and Discard, and no dialog
+    And it has room around it, and Discard is in the colour of what cannot be undone
     And Keep keeps the note, Discard moves it to the Trash
     And a new note started instead keeps the short one
-    And when nothing at all was heard there is no note, and nothing opens
+    And when nothing at all was heard there is no note, nothing opens, and the Mac's toast says "No speech heard"
+
+  Scenario: The microphone refused
+    Given the person refused Puma the microphone
+    When they press Start Notetaker
+    Then no sheet rises, and the Mac's toast says "Puma can't use the microphone", with Turn on to open Settings
+    And it is a toast, never an alert of iOS
 
   Scenario: The microphone goes while a note is recorded
     Then the note stops by itself, the sheet or the bar goes, and what was heard is kept
@@ -73,6 +82,7 @@ Feature: Puma on the iPhone and the iPad
     When I press the round − on its card
     Then the card folds to one slim row with Connect, and stays folded the next time Puma opens
     And once the calendar is connected, the meetings still to come today stand under COMING UP, and a tap starts a note
+      with that meeting's name and people
     And when nothing more comes today, the card says "All set for the day"
 
   Scenario: The black bar keeps the time

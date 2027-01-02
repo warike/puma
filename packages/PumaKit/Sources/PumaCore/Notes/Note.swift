@@ -28,11 +28,12 @@ public struct Note: Codable, Identifiable, Hashable, Sendable {
 
     public var name: String { title.flatMap { $0.isEmpty ? nil : $0 } ?? "Untitled" }
 
-    /// The title, or else the first words of what was said: what the phone's list and page show.
+    /// The title, or else the first words of what was said: what the phone's list and page show. A note with neither is
+    /// "New note" there; the Mac's `name` for it stays "Untitled".
     public var shortTitle: String {
         if let title, !title.isEmpty { return title }
         let words = text.split(whereSeparator: \.isWhitespace), first = words.prefix(Self.shortTitleWords).joined(separator: " ")
-        if first.isEmpty { return name }
+        if first.isEmpty { return "New note" }
         return words.count > Self.shortTitleWords ? first + "…" : first
     }
 

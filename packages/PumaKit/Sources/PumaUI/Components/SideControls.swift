@@ -101,16 +101,18 @@ public struct SideCapsule<Content: View>: View {
     }
 }
 
-/// The black bar the phone's recording sheet shrinks into, over the tabs: the bars, the time and the note's name, and a
-/// round Stop. A tap anywhere else brings the sheet back. Where the bar is narrow the name goes whole before the time does.
+/// The black bar of the phone's recording, full width: the bars, the time and a name, and the round Stop with the Mac's
+/// red square. At the foot of the recording sheet it says "Recording"; pulled down over the tabs it is named by its note,
+/// and a tap anywhere else brings the sheet back. Where the bar is narrow the name goes whole before the time does.
 public struct RecordingBar: View {
     private let name: String
     private let time: String
     private let levels: [Double]
-    private let open: () -> Void
+    private let open: (() -> Void)?
     private let stop: () -> Void
 
-    public init(name: String, time: String, levels: [Double], open: @escaping () -> Void, stop: @escaping () -> Void) {
+    /// `open`: brings the sheet back; nil where the bar stands in the sheet.
+    public init(name: String, time: String, levels: [Double], open: (() -> Void)?, stop: @escaping () -> Void) {
         self.name = name
         self.time = time
         self.levels = levels
@@ -119,7 +121,7 @@ public struct RecordingBar: View {
     }
 
     /// The time counts up from `since`, each second: only the bar's words draw again.
-    public init(name: String, since: Date, levels: [Double], open: @escaping () -> Void, stop: @escaping () -> Void) {
+    public init(name: String, since: Date, levels: [Double], open: (() -> Void)?, stop: @escaping () -> Void) {
         self.init(name: name, time: "", levels: levels, open: open, stop: stop)
         self.since = since
     }
@@ -130,11 +132,16 @@ public struct RecordingBar: View {
         SideCapsule(.lying) {
             // In a narrow bar the bars give way first, from their end; the time stays whole.
             SoundBars(levels, look: .noting).frame(minWidth: 0, alignment: .leading).clipped().accessibilityHidden(true)
-            words.frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityAddTraits(.isButton).accessibilityHint("Shows the recording").accessibilityAction { open() }
-            RoundButton(.symbol("stop.fill"), "Stop recording", tone: .dark, size: .key, act: stop)
+            if let open {
+                words.frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityAddTraits(.isButton).accessibilityHint("Shows the recording").accessibilityAction { open() }
+            } else {
+                words.frame(maxWidth: .infinity, alignment: .leading)
+            }
+            IslandDot(.stop, size: Metrics.Phone.dot, act: stop)
         }
-        .contentShape(.capsule).onTapGesture(perform: open).accessibilityElement(children: .contain).accessibilityIdentifier("Black bar")
+        .contentShape(.capsule).onTapGesture { open?() }.accessibilityElement(children: .contain)
+        .accessibilityIdentifier(open == nil ? "Sheet bar" : "Black bar")
     }
 
     @ViewBuilder private var words: some View {

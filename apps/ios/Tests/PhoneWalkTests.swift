@@ -9,7 +9,7 @@ import XCTest
         continueAfterFailure = false
         let app = XCUIApplication(bundleIdentifier: PhoneWalk.app)
         app.launchArguments = ["-PumaSoundFile", clip] + (lostAfter.map { ["-PumaSoundLostAfter", "\($0)"] } ?? [])
-            + (firstStart ? [] : ["-welcomeFinished", "YES"])
+            + (firstStart ? [] : ["-welcomeStep", "finished"])
         return (app, XCUIApplication(bundleIdentifier: PhoneWalk.host))
     }
 
@@ -84,14 +84,17 @@ import XCTest
         let origin = app.coordinate(withNormalizedOffset: .zero), top = words.frame.minY - 60
         origin.withOffset(CGVector(dx: words.frame.midX, dy: top))
             .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: words.frame.midX, dy: app.frame.maxY - 10)), withVelocity: .fast, thenHoldForDuration: 0)
-        gone(app.buttons["Stop"])
+        // The sheet's own bar goes with it, and the same bar stands at the foot, named by its note.
+        gone(app.otherElements["Sheet bar"])
         let bar = app.otherElements["Black bar"].firstMatch
-        XCTAssertTrue(bar.exists, "the sheet went into the black bar")
+        XCTAssertTrue(bar.waitForExistence(timeout: 5), "the sheet went into the black bar")
         picture("R18-3-bar", of: app)
         bar.tap()
-        XCTAssertTrue(app.buttons["Stop"].waitForExistence(timeout: 5))
+        let sheetBar = app.otherElements["Sheet bar"].firstMatch
+        XCTAssertTrue(sheetBar.waitForExistence(timeout: 5))
+        gone(app.otherElements["Black bar"])
         picture("R18-4-back", of: app)
-        app.buttons["Stop"].tap()
+        sheetBar.buttons["Stop"].tap()
         // The note opens on its pages: the segmented control names them.
         let header = app.buttons.matching(NSPredicate(format: "label ==[c] 'Summary' OR label ==[c] 'Transcript'")).firstMatch
         XCTAssertTrue(header.waitForExistence(timeout: 30))
@@ -130,7 +133,7 @@ import XCTest
         XCTAssertTrue(app.buttons["Start Notetaker"].waitForExistence(timeout: 10))
         app.buttons["Start Notetaker"].tap()
         // Whatever the two words are heard as: once they show, the note's line is named by them.
-        let named = app.buttons.matching(NSPredicate(format: "label ENDSWITH ', Recording' AND NOT (label BEGINSWITH 'Untitled')")).firstMatch
+        let named = app.buttons.matching(NSPredicate(format: "label ENDSWITH ', Recording' AND NOT (label BEGINSWITH 'New note')")).firstMatch
         XCTAssertTrue(named.waitForExistence(timeout: 30), "never heard the two words")
         app.buttons["Stop"].tap()
         XCTAssertTrue(app.staticTexts["Started by mistake?"].waitForExistence(timeout: 30))

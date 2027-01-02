@@ -87,9 +87,10 @@ import PumaCore
 
     public func toggle() { if recorder.mode == .noting { stop() } else { begin() } }
 
-    public func begin() {
+    /// A note, named after `event` when one is given, else after the meeting on now.
+    public func begin(_ event: MeetingEvent? = nil) {
         var note = Note(kind: .notetaker)
-        if let event = agenda.current {
+        if let event = event ?? agenda.current {
             note.title = event.title
             note.guests = event.guests
         }

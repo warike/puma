@@ -12,12 +12,17 @@ struct NotesPage: View {
             LazyVStack(alignment: .leading, spacing: Space.m) {
                 if case .mistaken(let id) = phone.recording {
                     let words = IslandModel.Question.keep(id).words
+                    // Room around it, so it does not stand against the notes; Discard in the colour of what cannot be undone.
                     SoftNotice(words.about, title: words.title) {
                         HStack(spacing: Space.s) {
-                            Button(words.yes) { phone.keep(isYes: true) }.buttonStyle(.filled(isMain: true, height: Metrics.touch))
-                            Button(words.no) { phone.keep(isYes: false) }.buttonStyle(.filled(height: Metrics.touch))
+                            Button { phone.keep(isYes: true) } label: { Text(words.yes).frame(maxWidth: .infinity) }
+                                .buttonStyle(.filled(isMain: true, height: Metrics.touch))
+                            Button(role: .destructive) { phone.keep(isYes: false) } label: { Text(words.no).frame(maxWidth: .infinity) }
+                                .buttonStyle(.filled(height: Metrics.touch))
                         }
+                        .padding(.top, Space.s)
                     }
+                    .padding(.vertical, Space.m)
                 }
                 if case .question(let question) = phone.app.island.card {
                     let words = question.words
