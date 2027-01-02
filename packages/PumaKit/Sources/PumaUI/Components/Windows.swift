@@ -16,11 +16,11 @@ public final class FloatingPanel: NSPanel {
         canHide = false  // hiding the app hides its windows; dictating goes on
         isReleasedWhenClosed = false
         ignoresMouseEvents = true
-        alphaValue = isUnseen ? 0 : 1
         let host = FirstClickHost(rootView: content)
         host.safeAreaRegions = []
         host.sizingOptions = []  // what is in it must not stretch the window, whose middle is where the pill stands
         contentView = host
+        if isUnseen { Unseen.hide(self) }
     }
 
     override public var canBecomeKey: Bool { false }
@@ -31,6 +31,24 @@ public final class FloatingPanel: NSPanel {
 /// Takes a click although its window is not the one in use.
 private final class FirstClickHost<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
+/// The one way to keep a window from the person at the Mac, for a test and the walk. What is in it is drawn and answers
+/// VoiceOver's questions, but it shows nowhere and takes no click.
+@MainActor public enum Unseen {
+    /// A plain window for a test, of this size. What it holds is its `contentView`.
+    public static func window(size: CGSize) -> NSWindow {
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        hide(window)
+        return window
+    }
+
+    /// A window that the app places itself.
+    static func hide(_ window: NSWindow) {
+        window.alphaValue = 0
+        window.ignoresMouseEvents = true
+    }
 }
 
 /// A window whose page has a bar of its own.
@@ -56,9 +74,8 @@ public final class PageWindow: NSWindow, NSWindowDelegate {
         toolbarStyle = .unified
         titlebarAppearsTransparent = true
         isReleasedWhenClosed = false
-        ignoresMouseEvents = isUnseen
-        alphaValue = isUnseen ? 0 : 1
         delegate = self
+        if isUnseen { Unseen.hide(self) }
     }
 
     /// Taller by so much, as far as the screen lets it. Its top stays where it is. Not while the person drags it smaller.

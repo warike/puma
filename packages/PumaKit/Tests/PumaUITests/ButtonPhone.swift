@@ -91,10 +91,7 @@ import Testing
             content = AnyView(KeyboardPage(keyboard: keyboard, typing: typing, needsGlobe: true))
         default: return nil
         }
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 390, height: 844), styleMask: [.borderless], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        window.ignoresMouseEvents = true
-        window.alphaValue = 0
+        window = Unseen.window(size: CGSize(width: 390, height: 844))
         window.contentView = NSHostingView(rootView: content)
         typing.onEdit = { [weak self] in self?.typed.append($0) }
         keyboard?.onOpenPuma = { [weak self] in self?.openedPuma += 1 }
