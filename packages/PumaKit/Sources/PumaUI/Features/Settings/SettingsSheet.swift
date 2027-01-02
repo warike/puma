@@ -32,7 +32,7 @@ struct SettingsSheet: View {
                     PageSwitch(page) {
                         VStack(alignment: .leading, spacing: Space.xl) {
                             Title(title(page), .sheet)
-                            VStack(spacing: 0) { rows }.padding(.horizontal, Space.l).padding(.vertical, Space.xs).surface(.side)
+                            SettingsCard { rows }
                         }
                     }
                     .padding(Metrics.largeControl)

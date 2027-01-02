@@ -130,6 +130,11 @@ public enum Metrics {
         public static let noteRow: CGFloat = 64
         public static let page: CGFloat = 640
         public static let start: CGFloat = 420
+        /// The round tile of a welcome step, and the glyph on it.
+        public static let tile: CGFloat = 96
+        public static let tileSymbol: CGFloat = 40
+        /// The list at the side of the iPad's two columns.
+        public static let splitSide: CGFloat = 320
     }
 
     /// The pill at the side of the screen.

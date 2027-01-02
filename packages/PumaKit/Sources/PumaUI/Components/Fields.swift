@@ -35,6 +35,25 @@ public struct SearchField: View {
     }
 }
 
+/// Where the system's search field stands on the iPhone and the iPad: over a page, always out; or at the top of the list
+/// at the side of a split, as the iPad's own lists have it.
+public enum SearchPlace: Sendable { case page, list }
+
+extension View {
+    /// The system's search field on a page of the iPhone and the iPad, which a page hands what is typed. The Mac's pages
+    /// draw `SearchField` in their header instead. It reports what was typed; the owner keeps it.
+    @ViewBuilder public func pageSearch(_ prompt: String, text: String, place: SearchPlace = .page, edit: @escaping @MainActor (String) -> Void) -> some View {
+        #if os(iOS)
+        switch place {
+        case .page: searchable(text: Binding(reading: text, edit: edit), placement: .navigationBarDrawer(displayMode: .always), prompt: Text(prompt))
+        case .list: searchable(text: Binding(reading: text, edit: edit), placement: .sidebar, prompt: Text(prompt))
+        }
+        #else
+        searchable(text: Binding(reading: text, edit: edit), prompt: Text(prompt))
+        #endif
+    }
+}
+
 /// The large title of a note, edited in place. It reports what was typed; the owner keeps it.
 public struct TitleField: View {
     private let prompt: String

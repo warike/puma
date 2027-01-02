@@ -51,33 +51,28 @@ public struct IconNote: View {
     }
 }
 
-/// The phone's one big button, and the line under it.
+/// The phone's one big button, and the line under it. Without a glyph or a line, the one wide button of a page, as a
+/// welcome step's.
 public struct BigStart: View {
-    private let name: String, symbol: String, note: String, act: () -> Void
+    private let name: String, symbol: String?, note: String?, act: () -> Void
 
     public init(_ name: String, symbol: String, note: String, act: @escaping () -> Void) { (self.name, self.symbol, self.note, self.act) = (name, symbol, note, act) }
+
+    public init(_ name: String, act: @escaping () -> Void) { (self.name, self.symbol, self.note, self.act) = (name, nil, nil, act) }
 
     public var body: some View {
         VStack(spacing: Space.s) {
             Button(action: act) {
-                HStack(spacing: Space.s) { Image(systemName: symbol).font(Typeface.symbol(20, .semibold)).edgeIcon(name); Text(name).font(Typeface.heading) }
-                    .foregroundStyle(Palette.onStrong).frame(maxWidth: Metrics.Phone.start, minHeight: Metrics.Phone.pill)
-                    .background(Palette.strong, in: .capsule)
+                HStack(spacing: Space.s) {
+                    if let symbol { Image(systemName: symbol).font(Typeface.symbol(20, .semibold)).edgeIcon(name) }
+                    Text(name).font(Typeface.heading)
+                }
+                .foregroundStyle(Palette.onStrong).frame(maxWidth: Metrics.Phone.start, minHeight: Metrics.Phone.pill)
+                .background(Palette.strong, in: .capsule)
             }
             .buttonStyle(.plain).accessibilityLabel(name)
-            Text(note).font(Typeface.small).foregroundStyle(Palette.soft).multilineTextAlignment(.center)
+            if let note { Text(note).font(Typeface.small).foregroundStyle(Palette.soft).multilineTextAlignment(.center) }
         }
         .padding(.horizontal, Space.l).frame(maxWidth: .infinity)
-    }
-}
-
-extension View {
-    /// A page that shows its own header: no bar over it, and its navigation title names the way back to it.
-    @ViewBuilder public func barHidden() -> some View {
-        #if os(iOS)
-        toolbar(.hidden, for: .navigationBar)
-        #else
-        self
-        #endif
     }
 }
