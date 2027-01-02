@@ -81,15 +81,15 @@ enum LongNote: String, CaseIterable, Sendable {
 /// How long the page takes to open, how much it lays out and keeps, and how smoothly it scrolls, for each long note.
 /// Off unless `PUMA_TRANSCRIPT_BENCH` is set (`TEST_RUNNER_PUMA_TRANSCRIPT_BENCH=1` through xcodebuild); prints a
 /// `BENCH` line a note. What it measures is in `docs/bench.md`.
-@MainActor @Suite struct LongTranscriptBench {
-    private static let runs = Int(ProcessInfo.processInfo.environment["PUMA_TRANSCRIPT_BENCH"] ?? "") ?? 0
+private let runs = Int(ProcessInfo.processInfo.environment["PUMA_TRANSCRIPT_BENCH"] ?? "") ?? 0
 
+@MainActor @Suite struct LongTranscriptBench {
     @Test(.enabled(if: runs > 0)) func openingAndScrollingALongNote() {
         let clock = ContinuousClock()
         for note in LongNote.allCases {
             let turns = note.turns
             var opens: [Double] = [], lines = 0, characters = 0, memory = 0.0, hitches = 0.0, scrolled = 0
-            for run in 0..<Self.runs {
+            for run in 0..<runs {
                 let built = LinesBuilt(), before = Shown.footprint()
                 var shown: Shown?
                 opens.append(clock.measure { shown = Shown(Conversation(turns, offersWayDown: true).environment(\.linesBuilt, built), size: LongTranscriptTests.phone) }.milliseconds)
