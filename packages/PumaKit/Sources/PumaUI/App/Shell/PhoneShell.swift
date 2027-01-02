@@ -74,12 +74,6 @@ public struct PhoneShell: View {
             }
         }
         .onChange(of: sheet) { _, now in if let now { shown = now } }
-        // Puma's one kind of alert, the Mac's own toasts: the microphone refused, nothing heard. Never an alert of iOS.
-        .overlay(alignment: .top) {
-            let toasts = phone.app.toasts
-            ToastStack(toasts.all, in: .window, act: toasts.act, dismiss: toasts.dismiss, hold: toasts.hold)
-                .frame(maxWidth: Metrics.Phone.page).padding(.horizontal, Space.l)
-        }
     }
 
     /// A swipe down pulls the recording's sheet into the black bar, and closes the search.

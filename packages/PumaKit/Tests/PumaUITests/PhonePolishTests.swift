@@ -6,8 +6,8 @@ import PumaMocks
 import SwiftUI
 import Testing
 
-/// What the owner saw on the phone before it went on his: a coming meeting names its note, one of the sheet and the black
-/// bar at a time, and the Mac's toasts where the microphone is refused or nothing is heard.
+/// The phone's Notetaker: a coming meeting names its note, one of the sheet and the black bar at a time, and the Mac's
+/// toasts where the microphone is refused or nothing is heard.
 @MainActor @Suite struct PhonePolishTests {
     /// A tap on a meeting still to come starts a note with that meeting's name and people, not a plain one.
     @Test func aComingMeetingStartsItsNamedNote() async {

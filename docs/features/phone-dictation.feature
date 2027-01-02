@@ -5,7 +5,7 @@ Feature: The Dictation page and its Settings on the iPhone and the iPad
   Scenario: Every dictation, by day
     When the person opens the Dictation tab
     Then the header has Settings on the left, "Dictation" in the middle and Search on the right
-    And the dictations stand a day at a time on cards, the newest first, each with all its words and its time under them
+    And the dictations stand a day at a time on white cards on the page's warm grey, the newest first, each with all its words and its time under them
     And the chosen tab is in Puma's ink, not the system's blue
     And on the iPad they are one column in the middle
 

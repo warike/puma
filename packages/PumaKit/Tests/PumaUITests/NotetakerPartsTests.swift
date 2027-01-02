@@ -120,6 +120,13 @@ import UIKit
         #expect(FilledButtonStyle.ink(isMain: false, isEnabled: false, role: .destructive) == Palette.faint)
     }
 
+    /// A window's toast keeps its width where there is room for it, and fits a phone where there is not.
+    @Test func aWindowsToastFitsAPhone() {
+        let stack = ToastStack([Toast(.warning, "Puma can't use the microphone")], in: .window, act: { _ in }, dismiss: { _ in })
+        #expect(fit(stack, width: 900).width == Metrics.toast)
+        #expect(fit(stack, width: 343).width <= 343)
+    }
+
     @Test func aLongSoftNoticeGrowsInsteadOfBeingCut() {
         let short = fit(SoftNotice("After the meeting, the transcript gets more accurate"), width: 900).height
         let long = fit(SoftNotice("Puma hears the room around you, not the other side of a phone call. Put the phone near the people who talk.",

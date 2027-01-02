@@ -87,7 +87,9 @@ private struct ToastCard: View {
         }
         .opacity(isBehind ? 0 : 1)
         .padding(.leading, Space.l).padding(.trailing, isIsland ? Space.l : Space.m).padding(.vertical, isIsland ? Space.l : Space.m)
-        .frame(width: isIsland ? Metrics.Side.callCard.width : Metrics.toast)
+        .frame(width: isIsland ? Metrics.Side.callCard.width : nil)
+        // A window's toast is as wide as its line beside a button, or as the phone where that is narrower.
+        .frame(maxWidth: isIsland ? nil : Metrics.toast)
         .modifier(ToastGround(isIsland: isIsland))
         .accessibilityElement(children: isBehind ? .ignore : .contain).accessibilityHidden(isBehind).accessibilityIdentifier(isBehind ? "" : "toast")
         .task(id: isBehind ? nil : toast.id) {

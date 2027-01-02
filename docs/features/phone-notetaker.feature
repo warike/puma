@@ -38,7 +38,7 @@ Feature: Puma on the iPhone and the iPad
     Given the person refused Puma the microphone
     When they press Start Notetaker
     Then no sheet rises, and the Mac's toast says "Puma can't use the microphone", with Turn on to open Settings
-    And it is a toast, never an alert of iOS
+    And it is a toast over the record button, never an alert of iOS, and the list scrolls on above it
 
   Scenario: The microphone goes while a note is recorded
     Then the note stops by itself, the sheet or the bar goes, and what was heard is kept
