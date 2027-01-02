@@ -1,9 +1,10 @@
 // The rules for the tests themselves: a test drives time, so a slow Mac cannot turn it red, and never opens the
-// microphone, so it asks the person at the Mac nothing. docs/native-conventions.md explains each.
+// microphone nor shows a window, so it asks the person at the Mac nothing and shows them nothing. docs/native-conventions.md explains each.
 
 export const RULES = {
   'test-fixed-wait': 'A test drives time, or waits for something to happen with `settle`; it never sleeps a fixed time',
   'test-no-mic': 'A test never opens the real microphone nor asks for it: macOS would ask the person at the Mac. Feed it sound or a list',
+  'test-own-window': 'A test makes a window only through `Unseen.window`, and the app\'s own windows only with `isUnseen: true`: any other shows in Mission Control, or on the screen',
   'test-shared-board': 'A test or the walk copies onto a pasteboard of its own, `NSPasteboard.withUniqueName()`: a fixed name, or the general board, is shared with every other run on the Mac and with the person at it',
 };
 
@@ -254,6 +255,28 @@ export function microphoneUse(files) {
       if (!found.has(line)) found.set(line, match[0].replace(/\s+/g, ' '));
     }
     return [...found].map(([line, what]) => ({ path, line, rule: 'test-no-mic', message: `${RULES['test-no-mic']}: ${what}` }));
+  });
+}
+
+/** A window of AppKit made by hand: `NSWindow(`, `NSPanel.init(`, or `let w: NSWindow = .init(`. */
+const RAW_WINDOW = /\b(?:NSWindow|NSPanel)\s*(?:\.init\s*)?\(|:\s*(?:NSWindow|NSPanel)\s*=\s*\.init\s*\(/g;
+/** The app's own windows, and the shell that makes them: each says it is unseen, written out. */
+const APP_WINDOW = /\b(?:FloatingPanel|PageWindow|IslandWindow|AppShell)\s*(?:\.init\s*)?\(/g;
+
+/**
+ * Windows a test makes outside `Unseen`, the one way to keep one from the person at the Mac: a window of AppKit made by
+ * hand, or one of the app's own not told `isUnseen: true`. No list and no waiver.
+ */
+export function ownWindows(files) {
+  return files.flatMap(({ path, source }) => {
+    const code = codeOf(source), lineAt = (index) => code.slice(0, index).split('\n').length;
+    const raw = [...code.matchAll(RAW_WINDOW)].map((match) => match.index);
+    const app = [...code.matchAll(APP_WINDOW)].filter((match) => {
+      const open = match.index + match[0].length - 1, args = code.slice(open + 1, Math.max(open + 1, closing(code, open)));
+      return !argumentsAt(args).some(({ label, text }) => label === 'isUnseen' && /^\s*isUnseen\s*:\s*true\s*$/.test(text));
+    }).map((match) => match.index);
+    const lines = new Set([...raw, ...app].map(lineAt));
+    return [...lines].sort((a, b) => a - b).map((line) => ({ path, line, rule: 'test-own-window', message: RULES['test-own-window'] }));
   });
 }
 
