@@ -538,8 +538,7 @@ test('a machine named in DEBT stays only as it is, and an entry that matches not
   assert.deepEqual(await machines(model('    var isBusy = false'), MODELS, [entry]), ['state-bools:1 take it out of DEBT in tools/native/lint-state.mjs']);
 });
 
-test('every machine left in DEBT names its model and fields and says why', () => {
-  for (const entry of state.DEBT) {
-    assert.ok(entry.path.startsWith(`${KIT}/PumaUI/`) && entry.type && entry.fields.length >= 2 && entry.why?.length > 5, JSON.stringify(entry));
-  }
+test('no machine is left in DEBT: each model is one enum, and new code gets no entry', () => {
+  assert.deepEqual(state.DEBT.map(({ type }) => type), []);
 });
+
