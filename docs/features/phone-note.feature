@@ -8,6 +8,7 @@ Feature: A note and the search on the iPhone and the iPad
     And under it the day, the time and how long, as "Yesterday • 16:40 • 24 min"
     And the system's segmented control shows My thoughts, Transcript and Summary, one at a time
     And My thoughts is room to write, Transcript is who said what, and Summary is the Mac's: being written, written, or why it is not
+    And without Apple Intelligence the summary says "Nothing on this phone can write a summary: it needs Apple Intelligence."
 
   Scenario: What a note can do
     When I press the three dots on a note

@@ -106,6 +106,11 @@ import Testing
         #expect(search.glimpse(of: said) == "…and then pricing, if there is time…")
         #expect(search.glimpse(of: summed) == "The pricing page goes out on…")
         #expect(MeetingSearch("meeting").glimpse(of: titled) == nil)
+        // The word that opens a turn shows without the name of who said it.
+        #expect(MeetingSearch("posters").glimpse(of: said) == "…at the posters first and then pricing,…")
+        var opening = Self.meeting(3, summary: "Nothing here.")
+        opening.write([Turn(who: "Them", sentences: ["Pricing comes last."])])
+        #expect(search.glimpse(of: opening) == "Pricing comes last.")
     }
 
     // MARK: Invented meetings

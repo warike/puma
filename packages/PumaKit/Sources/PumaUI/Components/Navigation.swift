@@ -42,11 +42,10 @@ enum Bars {
 }
 
 extension View {
-    /// A page that shows its own header: no bar over it, and its navigation title names the way back to it. `isHidden`
-    /// false keeps the bar, where the system's own search field stands in it, as on the iPad.
-    @ViewBuilder public func barHidden(_ isHidden: Bool = true) -> some View {
+    /// A page that shows its own header: no bar over it, and its navigation title names the way back to it.
+    @ViewBuilder public func barHidden() -> some View {
         #if os(iOS)
-        toolbar(Bars.visibility(isHidden: isHidden), for: .navigationBar)
+        toolbar(.hidden, for: .navigationBar)
         #else
         self
         #endif

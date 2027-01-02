@@ -50,6 +50,8 @@ struct NotePage: View {
                 SummaryContent(meeting.summaryStage, step: meeting.step.map { ($0.doing, $0.rawValue) }) {} missing: {
                     if phone.app.preferences.writer != nil {
                         Button("Write the summary") { phone.app.after.summarize(meeting.note.id) }.buttonStyle(.filled()).disabled(!meeting.hasSomethingToRead)
+                    } else {
+                        Text("Nothing on this phone can write a summary: it needs Apple Intelligence.").textStyle(.body, .soft)
                     }
                 }
             }
