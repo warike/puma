@@ -49,10 +49,11 @@ import Testing
 
     @Test func aTouchPressesTheKeyUnderItOrTheNearest() {
         let frames = KeyLayout.spots(KeyLayout.lines(.small, kind: .letters, showsGlobe: false), width: 400, rowHeight: 50)
-        // On Q, between Q and W, in the half key left of A, under the last row, and above the first.
+        // On Q, between Q and W, in the half key left of A and right of L, under the last row, and above the first.
         #expect(KeyLayout.nearest(x: 20, y: 25, in: frames) == .text("q"))
         #expect(KeyLayout.nearest(x: 41, y: 25, in: frames) == .text("w"))
         #expect(KeyLayout.nearest(x: 5, y: 75, in: frames) == .text("a"))
+        #expect(KeyLayout.nearest(x: 395, y: 75, in: frames) == .text("l"))
         #expect(KeyLayout.nearest(x: 200, y: 260, in: frames) == .space)
         #expect(KeyLayout.nearest(x: 395, y: -20, in: frames) == .text("p"))
         #expect(KeyLayout.nearest(x: 0, y: 0, in: []) == nil)

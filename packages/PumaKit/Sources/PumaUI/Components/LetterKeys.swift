@@ -119,9 +119,12 @@ struct KeyGrid: View, Equatable {
         // Its own stack: the keys of a body that is more than one view would be stacked one under the other.
         ZStack(alignment: .topLeading) {
             ForEach(spots) { spot in
-                Button { act(.press(spot.key)) } label: { KeyCap(spot.key, plane: plane, returnWord: returnWord) }
-                    .buttonStyle(.plain).accessibilityLabel(KeyCap.named(spot.key, plane: plane))
-                    .accessibilityAddTraits(spot.key == .shift && plane != .small && plane.isLetters ? [.isKeyboardKey, .isSelected] : .isKeyboardKey)
+                // A key for VoiceOver, not a `Button`: a finger reaches it through the surface, and a button each, with
+                // its style and its gestures, costs the keyboard 2 MB that iOS counts against it (docs/performance.md).
+                KeyCap(spot.key, plane: plane, returnWord: returnWord)
+                    .accessibilityElement(children: .ignore).accessibilityLabel(KeyCap.named(spot.key, plane: plane))
+                    .accessibilityAddTraits(spot.key == .shift && plane != .small && plane.isLetters ? [.isButton, .isKeyboardKey, .isSelected] : [.isButton, .isKeyboardKey])
+                    .accessibilityAction { act(.press(spot.key)) }
                     .accessibilityActions {
                         ForEach(KeyAccent.all(KeyCap.accents(of: spot.key))) { accent in Button(accent.text) { act(.type(accent.text)) } }
                     }
