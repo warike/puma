@@ -139,6 +139,27 @@ import XCTest
         gone(app.staticTexts["Started by mistake?"])
     }
 
+    /// The host app's field with the Puma keyboard up.
+    private func pumaKeyboard(in host: XCUIApplication) -> (field: XCUIElement, keyboard: XCUIElement) {
+        let field = host.textFields.firstMatch
+        // A second tap on a field that has the keyboard opens the edit menu over it.
+        if !((field.value(forKey: "hasKeyboardFocus") as? Bool) ?? false) { field.tap() }
+        // The test runner may bring its own keyboard first: the globe goes round to the Puma keyboard.
+        let keyboard = host.otherElements["Puma keyboard"]
+        let globe = host.buttons.matching(NSPredicate(format: "label ==[c] 'Next keyboard' OR identifier ==[c] 'Next keyboard'")).firstMatch
+        for _ in 0..<3 where !keyboard.waitForExistence(timeout: 5) {
+            add(XCTAttachment(string: host.debugDescription))
+            if globe.exists { globe.tap() }
+        }
+        XCTAssertTrue(keyboard.buttons["Dictate"].waitForExistence(timeout: 10))
+        return (field, keyboard)
+    }
+
+    private func fieldGets(_ words: String, _ field: XCUIElement) {
+        expectation(for: NSPredicate(format: "value CONTAINS[c] %@", words), evaluatedWith: field)
+        waitForExpectations(timeout: 30)
+    }
+
     /// ✓ after silence puts nothing in, and the mic starts the next dictation.
     func testNothingHeardLeavesTheMicReady() {
         let (app, host) = apps(hearing: PhoneWalk.silence)
