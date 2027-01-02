@@ -49,7 +49,8 @@ extension View {
         case .list: searchable(text: Binding(reading: text, edit: edit), placement: .sidebar, prompt: Text(prompt))
         }
         #else
-        searchable(text: Binding(reading: text, edit: edit), prompt: Text(prompt))
+        // The Mac's pages draw their own SearchField.
+        self
         #endif
     }
 }

@@ -35,17 +35,16 @@ public struct WelcomeStep<Picture: View>: View {
                 ScrollView { middle.padding(.vertical, Space.xl) }
             }
             VStack(spacing: Space.l) {
-                WideButton(button, act: go)
+                // The main filled button, as wide as the words above it.
+                Button(action: go) { Text(button).frame(maxWidth: Metrics.Phone.start) }.buttonStyle(.filled(isMain: true, height: Metrics.bar))
+                    .padding(.horizontal, Space.page)
                 PageDots(page: page, of: pages)
             }
         }
         .padding(.bottom, Space.l)
         .overlay(alignment: .topTrailing) {
             if let skip {
-                Button(action: skip) {
-                    Text("Skip").textStyle(.row).padding(.horizontal, Space.l).frame(minHeight: Metrics.touch).surface(.glass(.clear.live), in: Capsule())
-                }
-                .buttonStyle(.words()).padding(.trailing, Space.l)
+                Button("Skip", action: skip).buttonStyle(.capsule()).padding(.trailing, Space.l)
             }
         }
     }
@@ -83,7 +82,6 @@ public struct SwitchPicture: View {
     }
 
     /// It is a picture: it takes no touch.
-    static let answersTouch = false
 
     /// What VoiceOver reads in its place.
     var spoken: String { "Picture of Settings: under \(place), \(title) is on" }
@@ -93,26 +91,7 @@ public struct SwitchPicture: View {
             SectionHeader(place).padding(.leading, Space.l)
             SettingsCard { SettingRow(title, isLast: true) { SettingSwitch(title, isOn: .constant(true), tint: Palette.systemSwitch) } }
         }
-        .allowsHitTesting(Self.answersTouch)
+        .allowsHitTesting(false)
         .accessibilityElement(children: .ignore).accessibilityLabel(spoken).accessibilityAddTraits(.isImage)
-    }
-}
-
-/// The one wide button of a step: black on light, white on dark, as tall as a finger and more, its words never cut.
-private struct WideButton: View {
-    let name: String
-    let act: () -> Void
-
-    init(_ name: String, act: @escaping () -> Void) {
-        self.name = name
-        self.act = act
-    }
-
-    var body: some View {
-        Button(action: act) {
-            Text(name).font(Typeface.heading).foregroundStyle(Palette.onStrong).padding(.vertical, Space.s)
-                .frame(maxWidth: Metrics.Phone.start, minHeight: Metrics.Phone.pill).background(Palette.strong, in: .capsule).contentShape(.capsule)
-        }
-        .buttonStyle(.plain).padding(.horizontal, Space.l).frame(maxWidth: .infinity)
     }
 }
