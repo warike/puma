@@ -24,21 +24,19 @@ public struct PhoneShell: View {
 
     // A note opens over the notes, with iOS's own back button to them.
     private var notetaker: some View {
-        NavigationStack {
+        PushStack(isPushed: phone.isReading, back: phone.closeNote) {
             NotesPage(phone: phone).frame(maxWidth: .infinity, maxHeight: .infinity).pane(.page)
                 .navigationTitle("Notes").barHidden()
-                .navigationDestination(isPresented: $phone.isReading) {
-                    NotePage(phone: phone).frame(maxWidth: .infinity, maxHeight: .infinity).pane(.page)
-                }
+        } pushed: {
+            NotePage(phone: phone).frame(maxWidth: .infinity, maxHeight: .infinity).pane(.page)
         }
     }
 
     private var dictation: some View {
-        NavigationStack {
+        PushStack(isPushed: phone.settingsOver == .dictation, back: { phone.showSettings(false, over: .dictation) }) {
             DictationPage(phone: phone).frame(maxWidth: .infinity, maxHeight: .infinity).pane(.page)
-                .navigationDestination(isPresented: .choice(phone.settingsOver == .dictation) { phone.showSettings($0, over: .dictation) }) {
-                    PhoneSettingsPage(preferences: phone.app.preferences).frame(maxWidth: .infinity, maxHeight: .infinity).pane(.page)
-                }
+        } pushed: {
+            PhoneSettingsPage(preferences: phone.app.preferences).frame(maxWidth: .infinity, maxHeight: .infinity).pane(.page)
         }
     }
 }

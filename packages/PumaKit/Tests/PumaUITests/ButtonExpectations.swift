@@ -67,9 +67,12 @@ extension ButtonTests {
         "phoneRecording: Stop": .changes([.recording]),
         // The phone's tabs, the Dictation page and its Settings.
         "phoneNotes: Dictation": .changes([.page]), "phoneFreshNotes: Dictation": .changes([.page]),
+        "phoneNotes: Notetaker": .nothing(because: "the tab on show"), "phoneFreshNotes: Notetaker": .nothing(because: "the tab on show"),
+        "phoneDictation: Dictation": .nothing(because: "the tab on show"), "phoneDictationReady: Dictation": .nothing(because: "the tab on show"),
+        "phoneSettings: Dictation": .nothing(because: "the tab on show"),
         "phoneDictation: Notetaker": .changes([.page]), "phoneDictationReady: Notetaker": .changes([.page]), "phoneSettings: Notetaker": .changes([.page]),
         "phoneDictation: Settings": .changes([.page]), "phoneDictationReady: Settings": .changes([.page]),
-        "Make Puma ready": .changes([.panel]), "Puma is ready": .changes([.panel]),
+        "Back": .changes([.page]), "Make Puma ready": .changes([.panel]), "Puma is ready": .changes([.panel]),
         "Ready in the background": .changes([.panel]), "Built-in microphone": .changes([.setting]),
         "At once": .leaves(or: [.panel]) { $0.preferences.readyTime == .atOnce }, "5 minutes": .leaves(or: [.panel]) { $0.preferences.readyTime == .fiveMinutes },
         "15 minutes": .leaves(or: [.panel]) { $0.preferences.readyTime == .fifteenMinutes }, "1 hour": .leaves(or: [.panel]) { $0.preferences.readyTime == .hour },
