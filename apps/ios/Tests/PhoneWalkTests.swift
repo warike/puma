@@ -105,7 +105,11 @@ import XCTest
         app.launch()
         XCTAssertTrue(app.buttons["Start Notetaker"].waitForExistence(timeout: 10))
         app.buttons["Start Notetaker"].tap()
-        XCTAssertTrue(app.staticTexts["The microphone went away"].waitForExistence(timeout: 20), "a toast says the microphone went away")
+        let toast = app.staticTexts["The microphone went away"]
+        XCTAssertTrue(toast.waitForExistence(timeout: 20), "a toast says the microphone went away")
+        // The note stopped: once its sheet has gone down, the toast stands clear at the foot of the page.
+        gone(app.buttons["Stop"].firstMatch)
+        XCTAssertTrue(toast.exists, "the toast is still there once the sheet has gone")
         picture("R18-7-toast", of: app)
     }
 

@@ -14,21 +14,35 @@ import UIKit
     private static let line = "Turn it on in Settings, then come back to Puma to dictate, take notes in a meeting and hear the room again."
 
     private func size(of toast: Toast, width: CGFloat, text: DynamicTypeSize = .large) -> CGSize {
-        let stack = ToastStack([toast], in: .window, act: { _ in }, dismiss: { _ in }).environment(\.dynamicTypeSize, text)
-        let room = CGSize(width: width, height: 2_000)
+        fit(ToastStack([toast], in: .window, act: { _ in }, dismiss: { _ in }), width: width, text: text)
+    }
+
+    private func fit(_ view: some View, width: CGFloat, text: DynamicTypeSize) -> CGSize {
+        let room = CGSize(width: width, height: 2_000), sized = view.environment(\.dynamicTypeSize, text)
         #if os(macOS)
-        return NSHostingController(rootView: stack).sizeThatFits(in: room)
+        return NSHostingController(rootView: sized).sizeThatFits(in: room)
         #else
-        return UIHostingController(rootView: stack).sizeThatFits(in: room)
+        return UIHostingController(rootView: sized).sizeThatFits(in: room)
         #endif
     }
 
-    private func toast(saying line: String) -> Toast { Toast(.warning, "Puma can't use the microphone", line: line) }
+    private func toast(saying line: String, action: Toast.Action? = nil) -> Toast {
+        Toast(.warning, "Puma can't use the microphone", line: line, action: action)
+    }
 
     /// At the largest sizes a longer line makes a taller toast: nothing is cut at two lines.
     @Test func aToastShowsAllItsWordsAtTheLargestSizes() {
         let short = toast(saying: Self.line), long = toast(saying: Self.line + " " + Self.line)
         #expect(size(of: long, width: 390, text: .accessibility5).height > size(of: short, width: 390, text: .accessibility5).height)
+    }
+
+    /// At the largest sizes its button stands under the words, so they keep the width they have without one.
+    @Test func aToastsButtonStandsUnderItsWordsAtTheLargestSizes() {
+        let turnOn = Toast.Action("Turn on") {}
+        let bare = size(of: toast(saying: Self.line), width: 390, text: .accessibility5).height
+        let withButton = size(of: toast(saying: Self.line, action: turnOn), width: 390, text: .accessibility5).height
+        let button = fit(Button("Turn on") {}.buttonStyle(.filled(isMain: true)), width: 390, text: .accessibility5).height
+        #expect(withButton <= bare + button + Space.s + Space.xxs + 1, "the words were squeezed beside the button: \(withButton) against \(bare) + \(button)")
     }
 
     /// At the usual size a toast keeps to two lines, as the Mac's always did.

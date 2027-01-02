@@ -67,8 +67,10 @@ private struct ToastCard: View {
         self.say = say
     }
 
-    /// Two lines each, as on the Mac; at the largest sizes of the phone's text, every word.
-    private var lines: Int? { textSize.isAccessibilitySize ? nil : 2 }
+    /// At the largest sizes of the phone's text: every word, and the button under them, so they keep their width.
+    private var isLarge: Bool { textSize.isAccessibilitySize && !isIsland }
+    /// Two lines each, as on the Mac; at the largest sizes, every word.
+    private var lines: Int? { isLarge ? nil : 2 }
 
     private var isIsland: Bool { place == .island }
 
@@ -90,9 +92,10 @@ private struct ToastCard: View {
             VStack(alignment: .leading, spacing: Space.xxs) {
                 Text(toast.title).textStyle(isIsland ? .strong : .bodyStrong, isIsland ? .island : .ink).lineLimit(lines)
                 if let line = toast.line { Text(line).textStyle(isIsland ? .detail : .body, isIsland ? .islandSoft : .soft).lineLimit(lines) }
+                if isLarge, let action = toast.action { Button(action.name, action: act).buttonStyle(.filled(isMain: true)).padding(.top, Space.s) }
             }
             .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-            if let action = toast.action {
+            if !isLarge, let action = toast.action {
                 if isIsland { IslandAction(action.name, isMain: true, act: act) } else { Button(action.name, action: act).buttonStyle(.filled(isMain: true)) }
             }
             if isIsland { IslandDot(.close, size: Metrics.Island.close, act: dismiss) } else { IconButton("xmark", "Dismiss", edge: .trailing, act: dismiss) }

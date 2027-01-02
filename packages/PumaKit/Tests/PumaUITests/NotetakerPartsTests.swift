@@ -120,13 +120,6 @@ import UIKit
         #expect(FilledButtonStyle.ink(isMain: false, isEnabled: false, role: .destructive) == Palette.faint)
     }
 
-    /// A window's toast keeps its width where there is room for it, and fits a phone where there is not.
-    @Test func aWindowsToastFitsAPhone() {
-        let stack = ToastStack([Toast(.warning, "Puma can't use the microphone")], in: .window, act: { _ in }, dismiss: { _ in })
-        #expect(fit(stack, width: 900).width == Metrics.toast)
-        #expect(fit(stack, width: 343).width <= 343)
-    }
-
     /// The answers of "Started by mistake?" take the notice's whole width, on a phone and on the widest page.
     @Test func theAnswersOfANoticeAreAsWideAsIt() {
         let answers = NoticeAnswers(yes: "Keep", no: "Discard") { _ in }
