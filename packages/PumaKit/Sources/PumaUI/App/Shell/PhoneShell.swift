@@ -1,7 +1,7 @@
 import PumaCore
 import SwiftUI
 
-/// The app on the iPhone and the iPad: the Notetaker's and the Dictation's tabs, the notetaker while it runs, or the
+/// The app on the iPhone and the iPad: the first start until it is finished, then the Notetaker's and the Dictation's tabs, the notetaker while it runs, or the
 /// note that is read. Settings open over the Dictation page, with iOS's own back button to it.
 public struct PhoneShell: View {
     @Bindable private var phone: PhoneApp
@@ -9,7 +9,10 @@ public struct PhoneShell: View {
     public init(phone: PhoneApp) { self.phone = phone }
 
     public var body: some View {
-        if phone.app.recorder.mode == .noting {
+        if let welcome = phone.welcome, welcome.step != .finished {
+            WelcomePage(welcome: welcome).frame(maxWidth: .infinity, maxHeight: .infinity).pane(.page)
+                .onAppear { Signposts.end(.launchToPage) }
+        } else if phone.app.recorder.mode == .noting {
             RecordingPage(phone: phone).frame(maxWidth: .infinity, maxHeight: .infinity).pane(.page)
         } else {
             PageTabs(selection: $phone.page, items: [.init(.notetaker, "Notetaker", symbol: "waveform"), .init(.dictation, "Dictation", symbol: "mic")]) { page in

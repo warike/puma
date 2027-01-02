@@ -18,6 +18,7 @@ import Testing
         case opening, tookTooLong, codeExpired, refused, signedOut, notChosen, macOff, macOffNote
         case shortcuts, shortcutListening, shortcutConflict, shortcutSaved
         case phoneNotes, phoneFreshNotes, phoneRecording, phoneDictation, phoneDictationReady, phoneSettings, keyboardReady, keyboardListening
+        case phoneWelcomeMicrophone, phoneWelcomeKeyboard, phoneWelcomeFullAccess, phoneWelcomeTry
         case toastWindow, toastStack, notchToast, assigning, answer, homeSettings
     }
 
@@ -290,6 +291,7 @@ struct Button: Hashable {
     init(_ place: ButtonTests.Place) async {
         self.place = place
         bench = await Bench(notes: [.emptyNotetaker, .emptyInsights, .phoneFreshNotes].contains(place) ? [] : Self.notes, canType: ![.paste, .noPaste].contains(place),
+                            microphone: place == .phoneWelcomeMicrophone ? .notAsked : .granted,
                             writing: ScriptedWriting(ready: [.macOff, .macOffNote].contains(place) ? [] : [.mac]))
         shell = AppShell(app: bench.app, isUnseen: true, laysMenusOpen: true)
         handheld = Handheld(place, app: bench.app)
@@ -382,7 +384,8 @@ struct Button: Hashable {
         case .summaries, .claudeWaiting, .wrongCode, .chatgptWaiting, .toolMissing, .noNetwork, .connected, .opening, .tookTooLong, .codeExpired, .refused,
              .signedOut, .notChosen, .macOff:
             await signIn()
-        case .phoneNotes, .phoneFreshNotes, .phoneRecording, .phoneDictation, .phoneDictationReady, .phoneSettings, .keyboardReady, .keyboardListening: break  // see Handheld
+        case .phoneNotes, .phoneFreshNotes, .phoneRecording, .phoneDictation, .phoneDictationReady, .phoneSettings, .keyboardReady, .keyboardListening,
+             .phoneWelcomeMicrophone, .phoneWelcomeKeyboard, .phoneWelcomeFullAccess, .phoneWelcomeTry: break  // see Handheld
         }
     }
 

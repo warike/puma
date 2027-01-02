@@ -81,6 +81,8 @@ extension ButtonTests {
         "At once": .leaves(or: [.panel]) { $0.preferences.readyTime == .atOnce }, "5 minutes": .leaves(or: [.panel]) { $0.preferences.readyTime == .fiveMinutes },
         "15 minutes": .leaves(or: [.panel]) { $0.preferences.readyTime == .fifteenMinutes }, "1 hour": .leaves(or: [.panel]) { $0.preferences.readyTime == .hour },
         "Never": .leaves(or: [.panel]) { $0.preferences.readyTime == .never },
+        // The first start: each step on, Settings opened where the keyboard is turned on, and Done at the end.
+        "Skip": .changes([.page]), "Allow the microphone": .changes([.page]), "Open Settings": .changes([.opened]), "phoneWelcomeTry: Done": .changes([.page]),
         // The Puma keyboard asks the app, which plays it here by hand; its keys type into the field without Puma.
         "keyboardReady: Dictate": .changes([.asked]), "keyboardListening: Finish and paste": .changes([.asked]),
         "keyboardListening: Cancel": .changes([.asked]),

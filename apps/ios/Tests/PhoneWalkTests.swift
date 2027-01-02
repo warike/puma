@@ -38,9 +38,20 @@ import XCTest
     }
 
     /// `tools/native/phone-walk.sh` runs this one alone, right after a fresh install: the keyboard has never talked to Puma.
+    /// The first start comes first, each step skipped; with no recording to hear, the simulator's microphone is not
+    /// allowed, so it begins at the microphone's step. Then the notes explain Full Access.
     func testAFreshInstallExplainsFullAccess() {
-        let (app, _) = apps()
+        let (app, _) = apps(hearing: "")
         app.launch()
+        for (page, title) in ["Puma listens when you ask", "Add the Puma keyboard", "Allow Full Access"].enumerated() {
+            XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 10), title)
+            picture("R20-welcome-\(page + 1)", of: app)
+            app.buttons["Skip"].tap()
+        }
+        XCTAssertTrue(app.staticTexts["Try it"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Skip"].exists)
+        picture("R20-welcome-4", of: app)
+        app.buttons["Done"].tap()
         XCTAssertTrue(app.staticTexts[PhoneWalk.fullAccess].waitForExistence(timeout: 10))
         picture("R5-0-full-access", of: app)
     }

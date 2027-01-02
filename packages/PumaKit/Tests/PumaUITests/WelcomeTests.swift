@@ -1,0 +1,81 @@
+import Foundation
+import PumaCore
+import PumaMocks
+@testable import PumaUI
+import Testing
+
+/// The first start on the phone: where it begins, what its buttons do, and that it shows once.
+@MainActor @Suite struct WelcomeTests {
+    private func store() -> UserDefaults {
+        let suite = "tech.warike.puma.tests.\(UUID().uuidString)", defaults = UserDefaults(suiteName: suite) ?? .standard
+        defaults.removePersistentDomain(forName: suite)
+        return defaults
+    }
+
+    private func ask(age: TimeInterval) -> KeyboardAsk { KeyboardAsk(id: UUID(), act: .finish, isShowing: false, beat: Date().addingTimeInterval(-age)) }
+
+    /// An ask of the keyboard's from a day ago proves nothing: Full Access may have been turned off since, so the first
+    /// start does not pass its steps.
+    @Test func anOldFileFromTheKeyboardProvesNoFullAccess() async {
+        let bench = await Bench()
+        let line = HandKeyboard()
+        line.write(ask(age: 86_400))
+        let phone = PhoneApp(app: bench.app, line: line, welcome: store())
+        #expect(!phone.keyboard.hasHeardTheKeyboardLately())
+        #expect(phone.welcome?.step == .keyboard)
+        phone.wake()
+        #expect(phone.welcome?.step == .keyboard)
+    }
+
+    @Test func aKeyboardHeardLatelyPassesItsSteps() async {
+        let bench = await Bench()
+        let line = HandKeyboard()
+        let phone = PhoneApp(app: bench.app, line: line, welcome: store())
+        #expect(phone.welcome?.step == .keyboard)
+        line.write(ask(age: 1))
+        phone.wake()
+        #expect(phone.welcome?.step == .tryIt)
+    }
+
+    @Test func theMicrophonesStepAsksForItThenGoesOn() async {
+        let bench = await Bench(microphone: .notAsked)
+        let welcome = WelcomeModel(store: store(), access: bench.access) { false }
+        #expect(welcome.step == .microphone)
+        welcome.go()
+        await welcome.asking?.value
+        #expect(bench.access.askedForMicrophone == 1)
+        #expect(welcome.step == .keyboard)
+    }
+
+    @Test func theKeyboardsStepsOpenSettingsThenGoOn() async {
+        let bench = await Bench()
+        let welcome = WelcomeModel(store: store(), access: bench.access) { false }
+        welcome.go()
+        #expect(welcome.step == .fullAccess)
+        welcome.go()
+        #expect(welcome.step == .tryIt)
+        #expect(bench.access.panes.count == 2)
+    }
+
+    /// Every step but the last is skipped; Done finishes, and the first start never shows again.
+    @Test func skippedToTheEndItShowsOnce() async {
+        let bench = await Bench(microphone: .denied), defaults = store()
+        let welcome = WelcomeModel(store: defaults, access: bench.access) { false }
+        for step in [Onboarding.keyboard, .fullAccess, .tryIt] {
+            welcome.skip()
+            #expect(welcome.step == step)
+        }
+        welcome.skip()
+        #expect(welcome.step == .tryIt)
+        welcome.type("Hello from the keyboard")
+        #expect(welcome.tried == "Hello from the keyboard")
+        welcome.go()
+        #expect(welcome.step == .finished)
+        #expect(WelcomeModel(store: defaults, access: bench.access) { false }.step == .finished)
+    }
+
+    @Test func withoutAStoreThereIsNoFirstStart() async {
+        let bench = await Bench()
+        #expect(PhoneApp(app: bench.app, line: HandKeyboard()).welcome == nil)
+    }
+}
