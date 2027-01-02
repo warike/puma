@@ -35,7 +35,7 @@ private final class FirstClickHost<Content: View>: NSHostingView<Content> {
 
 /// The one way to keep a window from the person at the Mac, for a test and the walk. What is in it is drawn and answers
 /// VoiceOver's questions, but it shows nowhere, takes no click, and stays out of Mission Control, the window cycle and
-/// the Window menu. The first one makes the process an accessory: out of the Dock and the app switcher.
+/// the Window menu. A process that makes one is no app of the person's (`leaveTheDock`).
 @MainActor public enum Unseen {
     /// A plain window for a test, of this size, off every screen. What it holds is its `contentView`.
     public static func window(size: CGSize) -> NSWindow {
@@ -51,11 +51,17 @@ private final class FirstClickHost<Content: View>: NSHostingView<Content> {
     /// A window that the app places itself. It stays where the app puts it, hidden there: the app measures its windows
     /// against their screen, how tall a page may grow and where the island stands, and off every screen it has none.
     static func hide(_ window: NSWindow) {
-        if NSApplication.shared.activationPolicy() != .accessory { NSApplication.shared.setActivationPolicy(.accessory) }
+        leaveTheDock()
         window.alphaValue = 0
         window.ignoresMouseEvents = true
         window.collectionBehavior = [.transient, .ignoresCycle, .fullScreenNone]
         window.isExcludedFromWindowsMenu = true
+    }
+
+    /// A process that runs the app unseen, a test or the walk, leaves the Dock and the app switcher, and never comes to the
+    /// front. One that is already out of them (a tool with no bundle starts so) stays as it is.
+    public static func leaveTheDock() {
+        if NSApplication.shared.activationPolicy() == .regular { NSApplication.shared.setActivationPolicy(.accessory) }
     }
 }
 

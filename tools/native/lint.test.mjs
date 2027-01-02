@@ -373,12 +373,15 @@ test('a test makes a window only through Unseen, and the app\'s own windows only
     'let window: NSWindow = .init(contentRect: .zero, styleMask: [], backing: .buffered, defer: false)', 'let window = NSWindow()',
     'let panel = FloatingPanel(size: room, isUnseen: false, content: Text(""))', 'let page = PageWindow(size: room, isUnseen: isUnseen, content: Text(""), onClose: {}, onKey: { _ in })',
     'let shell = AppShell(app: bench.app)', 'let shell = AppShell(app: bench.app, isUnseen: false)', 'let island = IslandWindow(app: bench.app, isUnseen: false, room: nil)',
-    'print("\\(NSWindow())")']) {
+    'print("\\(NSWindow())")', 'window = .init(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: false)',
+    'let window: NSWindow? = .init(contentRect: .zero, styleMask: [], backing: .buffered, defer: false)', 'final class Mine: NSWindow {}',
+    'final class Mine: NSObject, NSPanel {}', 'let window = AppKit.NSWindow()']) {
     assert.deepEqual(windows(made), ['test-own-window:4'], made);
   }
   for (const unseen of ['let window = Unseen.window(size: CGSize(width: 390, height: 844))', 'let panel = FloatingPanel(size: room, isUnseen: true, content: Text(""))',
     'let shell = AppShell(app: bench.app, isUnseen: true, laysMenusOpen: true)', 'let island = IslandWindow(app: bench.app, isUnseen: true, room: nil)',
-    'let windows: [NSWindow] = NSApp.windows', '// not NSWindow(contentRect: .zero)', 'print("NSPanel(")']) {
+    'let windows: [NSWindow] = NSApp.windows', '// not NSWindow(contentRect: .zero)', 'print("NSPanel(")',
+    'let size = CGSize.init(width: 1, height: 1)', 'final class Stage: NSObject {}', 'func look(at window: NSWindow) {}']) {
     assert.deepEqual(windows(unseen), [], unseen);
   }
 });

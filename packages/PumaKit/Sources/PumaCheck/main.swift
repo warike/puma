@@ -4,6 +4,7 @@ import PumaAdapters
 import PumaCore
 import PumaMocks
 import PumaStartup
+import PumaUI
 
 // A developer's tool. Run it from the bundle that `app.sh check` puts together, where the models are.
 //
@@ -109,6 +110,6 @@ let work = Task { @MainActor in
         exit(0)
     } catch { fail(error.localizedDescription) }
 }
-NSApplication.shared.setActivationPolicy(.accessory)
+Unseen.leaveTheDock()
 NSApplication.shared.run()
 #endif

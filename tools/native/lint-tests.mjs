@@ -258,8 +258,12 @@ export function microphoneUse(files) {
   });
 }
 
-/** A window of AppKit made by hand: `NSWindow(`, `NSPanel.init(`, or `let w: NSWindow = .init(`. */
-const RAW_WINDOW = /\b(?:NSWindow|NSPanel)\s*(?:\.init\s*)?\(|:\s*(?:NSWindow|NSPanel)\s*=\s*\.init\s*\(/g;
+/**
+ * A window of AppKit made by hand: `NSWindow(`, `NSPanel.init(`, `let w: NSWindow? = .init(`, a bare `.init(contentRect:`
+ * handed to a window's name, or a window of the test's own, `class Mine: NSWindow`.
+ */
+const RAW_WINDOW = new RegExp([String.raw`\b(?:NSWindow|NSPanel)\s*(?:\.init\s*)?\(`, String.raw`:\s*(?:NSWindow|NSPanel)\s*[?!]?\s*=\s*\.init\s*\(`,
+  String.raw`\.init\s*\(\s*(?:contentRect|contentViewController)\s*:`, String.raw`\b(?:class|struct|extension)\s+\w+\s*:\s*(?:[\w.]+\s*,\s*)*(?:AppKit\.)?(?:NSWindow|NSPanel)\b`].join('|'), 'g');
 /** The app's own windows, and the shell that makes them: each says it is unseen, written out. */
 const APP_WINDOW = /\b(?:FloatingPanel|PageWindow|IslandWindow|AppShell)\s*(?:\.init\s*)?\(/g;
 

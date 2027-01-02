@@ -26,7 +26,7 @@ import Testing
     /// The tests run as no app of the person's: not in the Dock, the app switcher, or the front.
     @Test func theTestsRunAsNoAppOfThePersons() {
         _ = Unseen.window(size: CGSize(width: 10, height: 10))
-        #expect(NSApp.activationPolicy() == .accessory)
+        #expect(NSApplication.shared.activationPolicy() != .regular)
     }
 
     /// How a person could see or reach the window: empty when they cannot. The app's own windows stay where it puts them
