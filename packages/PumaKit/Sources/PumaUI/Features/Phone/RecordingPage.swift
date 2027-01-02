@@ -6,8 +6,6 @@ import SwiftUI
 struct RecordingPage: View {
     let phone: PhoneApp
 
-    private var recorder: Recorder { phone.app.recorder }
-
     var body: some View {
         SpreadColumn(alignment: .leading, spacing: Space.l) {
             VStack(alignment: .leading, spacing: Space.l) {
@@ -15,14 +13,12 @@ struct RecordingPage: View {
                     SoftNotice("Puma hears the room around you. Calls and meeting apps aren't captured.", symbol: "ear",
                                close: { phone.app.preferences.knowsTheRoom = true })
                 }
-                LiveWords(Word.join(recorder.live[.room] ?? []), in: .sheet)
+                LiveWords(Word.newest(phone.app.recorder.live[.room] ?? []), in: .sheet)
             }
         } bottom: {
             VStack(alignment: .leading, spacing: Space.m) {
                 Text("Ask the people in the room before you record them.").textStyle(.detail, .soft)
-                PillStack {
-                    RecordingPill(levels: recorder.levels, look: .noting, since: recorder.startedAt) { phone.stopNotetaker() }
-                }
+                SheetPill(phone: phone)
             }
         }
         .padding(.horizontal, Space.l).padding(.top, Space.xl).padding(.bottom, Space.l)
