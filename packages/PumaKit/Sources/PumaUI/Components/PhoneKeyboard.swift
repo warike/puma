@@ -1,3 +1,4 @@
+import PumaCore
 import SwiftUI
 
 /// The Puma keyboard's ground: one height in every state, named for the tests that find it.
@@ -60,15 +61,23 @@ public struct RoundMic: View {
 
 /// Until when Puma hears the keyboard without being opened.
 public struct ReadyMark: View {
-    private let until: Date
+    private let until: ReadyEnd
 
-    public init(until: Date) { self.until = until }
+    public init(until: ReadyEnd) { self.until = until }
 
     public var body: some View {
         HStack(spacing: Space.s) {
             ReadyDot()
-            // Ready with no end, as after Never in Settings: no clock time to say.
-            Text(until == .distantFuture ? "Ready" : "Ready until \(until.time)").font(Typeface.small).foregroundStyle(Palette.soft)
+            // Ready with no end, as after "Until I stop it" in Settings: no clock time to say.
+            Text(Self.words(until)).font(Typeface.small).foregroundStyle(Palette.soft)
+        }
+    }
+
+    /// What it says: the clock time the ready time ends at, or, with no end, only that Puma is ready.
+    static func words(_ until: ReadyEnd) -> String {
+        switch until {
+        case .at(let end): "Ready until \(end.time)"
+        case .noEnd: "Ready"
         }
     }
 }

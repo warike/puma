@@ -51,7 +51,7 @@ public struct KeyboardAsk: Codable, Sendable, Equatable {
 /// What the app says to the keyboard.
 public enum AppAnswer: Codable, Sendable, Equatable {
     /// The microphone is on: a dictation can start from the keyboard, until then.
-    case ready(until: Date)
+    case ready(until: ReadyEnd)
     case listening(id: UUID, levels: [Double], words: String)
     /// Put in once, by the keyboard that asked.
     case text(id: UUID, String)
@@ -73,7 +73,7 @@ public struct AppLine: Codable, Sendable, Equatable {
     /// What the keyboard shows: the answer, or closed when the app stopped beating or its ready time is over.
     public func shown(at now: Date) -> AppAnswer {
         guard Link.isFresh(beat, at: now) else { return .closed(.notOpen) }
-        if case .ready(let until) = answer, until < now { return .closed(.timedOut) }
+        if case .ready(let until) = answer, !until.isAfter(now) { return .closed(.timedOut) }
         return answer
     }
 }

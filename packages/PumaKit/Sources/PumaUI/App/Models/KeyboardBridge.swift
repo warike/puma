@@ -11,7 +11,7 @@ import PumaCore
     /// The last ask that was finished or thrown away: the same ask again changes nothing.
     private var done: UUID?
     /// Until when the app listens for the keyboard without being opened.
-    public private(set) var readyUntil = Date.distantPast
+    public private(set) var readyUntil = ReadyEnd.at(.distantPast)
     /// The keyboard has written to the shared folder at least once, which it can only do with Full Access.
     public var hasHeardTheKeyboard: Bool { line.lastAsk != nil }
     /// The keyboard wrote lately, so it has Full Access now: its file stays when Full Access is turned off, so only a
@@ -64,8 +64,8 @@ import PumaCore
 
     /// The person ended the ready time from Puma: the keyboard's next tap opens Puma. A dictation already open goes on.
     public func endReady(at now: Date = Date()) {
-        guard readyUntil > now else { return }
-        readyUntil = now
+        guard readyUntil.isAfter(now) else { return }
+        readyUntil = .at(now)
         if asking == nil, line.finishing == nil { line.answer(.closed(.timedOut)) }
     }
 
@@ -117,7 +117,7 @@ import PumaCore
             line.answer(.listening(id: asking, levels: app.recorder.levels, words: Word.join(app.recorder.live[.room] ?? [])))
         } else if let id = line.finishing, holds(id, at: now) {
             return
-        } else if readyUntil > now, inputIsOn() {
+        } else if readyUntil.isAfter(now), inputIsOn() {
             line.answer(.ready(until: readyUntil))
         }
     }

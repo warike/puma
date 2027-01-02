@@ -30,13 +30,28 @@ public enum ReadyTime: String, CaseIterable, Sendable {
     }
 
     /// Until when Puma is ready after a dictation that ended at `now`.
-    public func untilAfterDictation(at now: Date) -> Date { afterDictation.map(now.addingTimeInterval) ?? .distantFuture }
+    public func untilAfterDictation(at now: Date) -> ReadyEnd { afterDictation.map { .at(now.addingTimeInterval($0)) } ?? .noEnd }
 
     /// Until when Puma is ready after the person made it ready at `now`: for the time chosen, or, when it ends at once,
     /// for the one dictation it waits for, at most `Link.ready`.
-    public func untilAfterPress(at now: Date) -> Date {
-        guard let seconds = afterDictation else { return .distantFuture }
-        return now.addingTimeInterval(seconds > 0 ? seconds : Link.ready)
+    public func untilAfterPress(at now: Date) -> ReadyEnd {
+        guard let seconds = afterDictation else { return .noEnd }
+        return .at(now.addingTimeInterval(seconds > 0 ? seconds : Link.ready))
+    }
+}
+
+/// Where a ready time ends: at a time, or nowhere, when Puma stays ready until the person ends it or iOS does. A later
+/// end is the greater, and no end the greatest.
+public enum ReadyEnd: Codable, Hashable, Comparable, Sendable {
+    case at(Date)
+    case noEnd
+
+    /// Puma is still ready at `now`.
+    public func isAfter(_ now: Date) -> Bool {
+        switch self {
+        case .at(let end): end > now
+        case .noEnd: true
+        }
     }
 }
 

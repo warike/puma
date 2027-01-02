@@ -11,16 +11,26 @@ import Testing
     }
 
     @Test func afterADictationPumaStaysReadyForTheTimeChosen() {
-        let seconds = ReadyTime.allCases.map { $0.untilAfterDictation(at: now).timeIntervalSince(now) }
-        #expect(Array(seconds.prefix(4)) == [0, 300, 900, 3_600])
-        #expect(ReadyTime.untilStopped.untilAfterDictation(at: now) == .distantFuture)
+        let ends = ReadyTime.allCases.map { $0.untilAfterDictation(at: now) }
+        #expect(Array(ends.prefix(4)) == [0, 300, 900, 3_600].map { .at(now.addingTimeInterval($0)) })
+        #expect(ReadyTime.untilStopped.untilAfterDictation(at: now) == .noEnd)
     }
 
     /// At once still waits for the one dictation it was made ready for, at most `Link.ready`.
     @Test func aPressMakesItReadyForTheTimeChosenAndAtOnceForOneDictation() {
-        #expect(ReadyTime.oneDictation.untilAfterPress(at: now) == now.addingTimeInterval(Link.ready))
-        #expect(ReadyTime.fifteenMinutes.untilAfterPress(at: now) == now.addingTimeInterval(900))
-        #expect(ReadyTime.untilStopped.untilAfterPress(at: now) == .distantFuture)
+        #expect(ReadyTime.oneDictation.untilAfterPress(at: now) == .at(now.addingTimeInterval(Link.ready)))
+        #expect(ReadyTime.fifteenMinutes.untilAfterPress(at: now) == .at(now.addingTimeInterval(900)))
+        #expect(ReadyTime.untilStopped.untilAfterPress(at: now) == .noEnd)
+    }
+
+    /// "Until I stop it" is its own end, no far-off date: always still ready, and later than any time.
+    @Test func noEndIsItsOwnStateLaterThanAnyTime() {
+        #expect(ReadyEnd.noEnd.isAfter(.distantFuture))
+        #expect(ReadyEnd.at(now).isAfter(now.addingTimeInterval(-1)))
+        #expect(!ReadyEnd.at(now).isAfter(now))
+        #expect(ReadyEnd.at(.distantFuture) < .noEnd)
+        #expect(max(ReadyEnd.at(now), .at(now.addingTimeInterval(60))) == .at(now.addingTimeInterval(60)))
+        #expect(max(ReadyEnd.noEnd, .at(now)) == .noEnd)
     }
 
     /// Only ready, the session holds the phone's own microphone, without the call link that turns a headset to call

@@ -5,7 +5,7 @@ import PumaCore
 /// The Puma keyboard's side (ADR 0005): it asks, shows what the app says, and puts a text in once, only for its own ask.
 @MainActor @Observable public final class KeyboardModel {
     /// `since`: when the dictation on show began to be heard, by the keyboard's own clock.
-    public enum State: Equatable { case closed, ready(until: Date), listening(levels: [Double], words: String, since: Date) }
+    public enum State: Equatable { case closed, ready(until: ReadyEnd), listening(levels: [Double], words: String, since: Date) }
     /// The keys that type into the field without Puma.
     public enum HostKey { case next, space, delete, newLine }
 
@@ -24,7 +24,7 @@ import PumaCore
     @ObservationIgnored private var heard: UUID?
     @ObservationIgnored private var inserted: UUID?
     /// The end of the ready time the app said last.
-    @ObservationIgnored private var readyUntil: Date?
+    @ObservationIgnored private var readyUntil: ReadyEnd?
     /// The keyboard is on screen: told to the app with each ask, which ends a dictation whose keyboard is gone. Whether
     /// it shows is the host's to say (`show(_:)`), whatever step the dictation is at.
     @ObservationIgnored private var isShowing = true
@@ -127,7 +127,7 @@ import PumaCore
             say(.finish, id)
             // The text is in: the mic comes back now, not at the app's next answer, but only until the time the app
             // itself said it is ready. The keyboard makes up none: past it, a tap opens Puma.
-            state = readyUntil.flatMap { $0 > now ? .ready(until: $0) : nil } ?? .closed
+            state = readyUntil.flatMap { $0.isAfter(now) ? .ready(until: $0) : nil } ?? .closed
         case .ready(let until):
             readyUntil = until
             // Ready after the app took this ask, or after the tick or the cross: that dictation is over.

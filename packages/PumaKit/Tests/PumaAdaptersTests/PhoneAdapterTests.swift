@@ -57,7 +57,7 @@ import Testing
         let clock = DrivenTime()
         var stops = 0
         let hold = MicrophoneHold(time: clock.time) { stops += 1 }
-        hold.keep(until: clock.time.now().addingTimeInterval(Link.ready))
+        hold.keep(until: .at(clock.time.now().addingTimeInterval(Link.ready)))
         await hold.waiting?.value
         #expect(stops == 1)
         #expect(clock.seconds == Link.ready)
@@ -68,7 +68,7 @@ import Testing
         var stops = 0
         let hold = MicrophoneHold(time: clock.time) { stops += 1 }
         hold.recording(true)
-        hold.keep(until: clock.time.now().addingTimeInterval(Link.ready))
+        hold.keep(until: .at(clock.time.now().addingTimeInterval(Link.ready)))
         await hold.waiting?.value
         #expect(stops == 0)
         hold.recording(false)
@@ -79,8 +79,8 @@ import Testing
         let clock = DrivenTime()
         var stops = 0
         let hold = MicrophoneHold(time: clock.time) { stops += 1 }
-        hold.keep(until: clock.time.now().addingTimeInterval(Link.ready))
-        hold.keep(until: clock.time.now().addingTimeInterval(2 * Link.ready))
+        hold.keep(until: .at(clock.time.now().addingTimeInterval(Link.ready)))
+        hold.keep(until: .at(clock.time.now().addingTimeInterval(2 * Link.ready)))
         await hold.waiting?.value
         #expect(stops == 1)
         #expect(clock.seconds == 2 * Link.ready)
@@ -91,12 +91,12 @@ import Testing
         let clock = DrivenTime()
         var stops = 0
         let hold = MicrophoneHold(time: clock.time) { stops += 1 }
-        hold.keep(until: .distantFuture)
+        hold.keep(until: .noEnd)
         #expect(hold.waiting == nil)
         hold.recording(true)
         hold.recording(false)
         #expect(stops == 0)
-        hold.keep(until: clock.time.now())
+        hold.keep(until: .at(clock.time.now()))
         await hold.waiting?.value
         #expect(stops == 1)
     }

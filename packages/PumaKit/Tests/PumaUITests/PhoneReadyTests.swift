@@ -11,7 +11,7 @@ import Testing
 
     @Test func openingPumaMakesNothingReady() async throws {
         let bench = await Bench()
-        var keptOn: [Date] = []
+        var keptOn: [ReadyEnd] = []
         let line = HandKeyboard(), phone = PhoneApp(app: bench.app, line: line, keepOn: { keptOn.append($0) })
         phone.start()
         phone.wake()
@@ -24,13 +24,13 @@ import Testing
     @Test func theRoundButtonMakesPumaReadyForTheTimeChosen() async {
         let bench = await Bench()
         bench.app.preferences.readyTime = .fifteenMinutes
-        var keptOn: [Date] = []
+        var keptOn: [ReadyEnd] = []
         let line = HandKeyboard(), phone = PhoneApp(app: bench.app, line: line, keepOn: { keptOn.append($0) })
         phone.start()
         let before = Date()
         phone.makeReady()
-        guard let until = phone.readyUntil else { Issue.record("not ready"); return }
-        #expect(keptOn == [until])
+        guard case .at(let until) = phone.readyUntil else { Issue.record("not ready until a time"); return }
+        #expect(keptOn == [.at(until)])
         #expect(until.timeIntervalSince(before) >= 900)
         #expect(until.timeIntervalSince(before) < 901)
         #expect(isReady(line))
@@ -38,7 +38,7 @@ import Testing
 
     @Test func theKeyboardsLinkMakesPumaReady() async throws {
         let bench = await Bench()
-        var keptOn: [Date] = []
+        var keptOn: [ReadyEnd] = []
         let line = HandKeyboard(), phone = PhoneApp(app: bench.app, line: line, keepOn: { keptOn.append($0) })
         await phone.opened(try #require(URL(string: PhoneApp.keyboardsLink)))
         #expect(keptOn.count == 1)
@@ -88,7 +88,7 @@ import Testing
     /// The black bar shows only while the input is on, as the keyboard is told; a press on it ends the ready time.
     @Test func theReadyBarShowsWhileTheInputIsOnAndEndsWhenPressed() async {
         let bench = await Bench()
-        var input = PhoneInput.opening, keptOn: [Date] = []
+        var input = PhoneInput.opening, keptOn: [ReadyEnd] = []
         let line = HandKeyboard(), phone = PhoneApp(app: bench.app, line: line, keepOn: { keptOn.append($0) }, input: { input })
         phone.makeReady()
         #expect(phone.readyUntil == nil)
@@ -100,16 +100,23 @@ import Testing
         #expect(phone.readyUntil == nil)
         #expect(line.answers.last == .closed(.timedOut))
         #expect(keptOn.count == 2)
-        #expect((keptOn.last ?? .distantFuture) <= Date())
+        #expect(!(keptOn.last ?? .noEnd).isAfter(Date()))
     }
 
     /// Five minutes left say 5; a minute and a half, 2; twenty seconds, 1; Until I stop it, no minutes.
     @Test func theBarCountsTheMinutesLeft() {
         let now = Date()
-        #expect(ReadyBar.minutes(until: now.addingTimeInterval(300), at: now) == 5)
-        #expect(ReadyBar.minutes(until: now.addingTimeInterval(90), at: now) == 2)
-        #expect(ReadyBar.minutes(until: now.addingTimeInterval(20), at: now) == 1)
-        #expect(ReadyBar.minutes(until: .distantFuture, at: now) == nil)
+        #expect(ReadyBar.minutes(until: .at(now.addingTimeInterval(300)), at: now) == 5)
+        #expect(ReadyBar.minutes(until: .at(now.addingTimeInterval(90)), at: now) == 2)
+        #expect(ReadyBar.minutes(until: .at(now.addingTimeInterval(20)), at: now) == 1)
+        #expect(ReadyBar.minutes(until: .noEnd, at: now) == nil)
+    }
+
+    /// The keyboard's mark says the clock time the ready time ends at, and with no end only "Ready".
+    @Test func theKeyboardsMarkSaysTheEndOrOnlyReady() {
+        let end = Date(timeIntervalSinceReferenceDate: 820_000_000)
+        #expect(ReadyMark.words(.at(end)) == "Ready until \(end.time)")
+        #expect(ReadyMark.words(.noEnd) == "Ready")
     }
 
     /// Made ready at a time off the minute, with 5 minutes chosen: the bar says 5 at once, and 4 a minute later, as the
@@ -117,7 +124,7 @@ import Testing
     @Test func fiveMinutesChosenReadFive() {
         let now = Date(timeIntervalSinceReferenceDate: 820_000_030), until = now.addingTimeInterval(300)
         func shown(at date: Date) -> Int? {
-            ReadyBar.schedule(until: until).entries(from: date, mode: .normal).first { _ in true }.flatMap { ReadyBar.minutes(until: until, at: $0) }
+            ReadyBar.schedule(until: until).entries(from: date, mode: .normal).first { _ in true }.flatMap { ReadyBar.minutes(until: .at(until), at: $0) }
         }
         #expect(shown(at: now) == 5)
         #expect(shown(at: now.addingTimeInterval(61)) == 4)
@@ -133,8 +140,8 @@ import Testing
             let id = UUID()
             line.ask(KeyboardAsk(id: id, act: .start, isShowing: true, beat: Date()))
             line.ask(KeyboardAsk(id: id, act: .cancel, isShowing: true, beat: Date()))
-            #expect((bridge.readyUntil > Date()) == staysReady, "\(choice)")
-            #expect(bridge.readyUntil == .distantFuture || !staysReady)
+            #expect(bridge.readyUntil.isAfter(Date()) == staysReady, "\(choice)")
+            #expect(bridge.readyUntil == .noEnd || !staysReady)
         }
     }
 

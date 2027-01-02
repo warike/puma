@@ -72,7 +72,7 @@ import Testing
             content = AnyView(PhoneShell(phone: phone))
         case .keyboardReady, .keyboardListening:
             let keyboard = KeyboardModel(link: link)
-            link.say(.ready(until: Date().addingTimeInterval(200)))
+            link.say(.ready(until: .at(Date().addingTimeInterval(200))))
             if place == .keyboardListening {
                 keyboard.tapMic()
                 if let id = link.asks.last?.id { link.say(.listening(id: id, levels: [0.2, 0.6, 0.4], words: "Bring the blue folder")) }

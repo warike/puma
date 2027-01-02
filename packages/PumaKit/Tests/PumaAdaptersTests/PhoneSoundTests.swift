@@ -24,7 +24,7 @@ import Testing
 
     /// Opens the input and waits until it is on.
     private func opened(_ sound: PhoneSound) async {
-        sound.keepOn(until: time.time.now().addingTimeInterval(Link.ready))
+        sound.keepOn(until: .at(time.time.now().addingTimeInterval(Link.ready)))
         #expect(await settle { desk.opens == 1 })
         desk.answer()
         #expect(await settle { sound.input == .on })
@@ -34,7 +34,7 @@ import Testing
         let sound = sound()
         _ = try sound.source(for: .room, microphone: nil)
         #expect(sound.input == .opening)
-        sound.keepOn(until: time.time.now().addingTimeInterval(Link.ready))
+        sound.keepOn(until: .at(time.time.now().addingTimeInterval(Link.ready)))
         #expect(sound.input == .opening)
         // The desk has the call and does not answer; the main actor runs on meanwhile.
         #expect(await settle { desk.opens == 1 })
@@ -52,7 +52,7 @@ import Testing
 
     @Test func withoutTheMicrophoneAllowedNothingOpens() async {
         let sound = sound(allowed: false)
-        sound.keepOn(until: time.time.now().addingTimeInterval(Link.ready))
+        sound.keepOn(until: .at(time.time.now().addingTimeInterval(Link.ready)))
         #expect(sound.input == .off)
         #expect(throws: (any Error).self) { try sound.source(for: .room, microphone: nil) }
         #expect(sound.input == .failed(.notAllowed))
@@ -91,12 +91,12 @@ import Testing
     @Test func aSecondOpenDoesNothing() async throws {
         let sound = sound()
         _ = try sound.source(for: .room, microphone: nil)
-        sound.keepOn(until: time.time.now().addingTimeInterval(Link.ready))
+        sound.keepOn(until: .at(time.time.now().addingTimeInterval(Link.ready)))
         #expect(await settle { desk.opens == 1 })
         desk.answer()
         #expect(await settle { sound.input == .on })
         _ = try sound.source(for: .room, microphone: nil)
-        sound.keepOn(until: time.time.now().addingTimeInterval(Link.ready))
+        sound.keepOn(until: .at(time.time.now().addingTimeInterval(Link.ready)))
         #expect(sound.input == .on)
         #expect(desk.opens == 1)
     }
@@ -109,7 +109,7 @@ import Testing
         desk.answer()
         #expect(await settle { sound.input == .on })
         // The ready time is already over: the note that outlasted it turns the input off when it ends.
-        sound.keepOn(until: time.time.now())
+        sound.keepOn(until: .at(time.time.now()))
         await sound.holding?.value
         #expect(sound.input == .on)
         recording.stop()
@@ -207,7 +207,7 @@ import Testing
         recording.start(onSound: { _, _ in }, onLost: {})
         recording.stop()
         // The desk takes its calls in order: once the close that ends the ready time has reached it, a change would have too.
-        sound.keepOn(until: time.time.now())
+        sound.keepOn(until: .at(time.time.now()))
         #expect(await settle { desk.closes == 1 })
         #expect(desk.changes.isEmpty)
     }
@@ -253,9 +253,9 @@ import Testing
         recording.start(onSound: { _, _ in }, onLost: {})
         recording.stop()
         #expect(await settle { desk.changes.count == 2 })
-        sound.keepOn(until: time.time.now())
+        sound.keepOn(until: .at(time.time.now()))
         #expect(await settle { sound.input == .off })
-        sound.keepOn(until: time.time.now().addingTimeInterval(Link.ready))
+        sound.keepOn(until: .at(time.time.now().addingTimeInterval(Link.ready)))
         #expect(await settle { desk.opens == 2 })
         desk.answer()
         #expect(await settle { sound.input == .on })
@@ -268,7 +268,7 @@ import Testing
     /// Ending the ready time opens nothing: an input that is off stays off, and the microphone mark never lights.
     @Test func anEndAlreadyPastOpensNothing() async {
         let sound = sound()
-        sound.keepOn(until: time.time.now())
+        sound.keepOn(until: .at(time.time.now()))
         await sound.holding?.value
         #expect(desk.opens == 0)
         #expect(sound.input == .off)

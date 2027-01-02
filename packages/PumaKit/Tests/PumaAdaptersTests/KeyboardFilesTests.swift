@@ -31,7 +31,7 @@ import Testing
         let place = try folder()
         let keyboard = FileAppLink(folder: place) {}, app = FileKeyboardLine(folder: place)
         keyboard.ask(KeyboardAsk(id: UUID(), act: .start, isShowing: true, beat: Date()))
-        app.answer(.ready(until: Date().addingTimeInterval(60)))
+        app.answer(.ready(until: .at(Date().addingTimeInterval(60))))
         let files = try FileManager.default.contentsOfDirectory(atPath: place.path).sorted()
         #expect(files == ["app.json", "keyboard.json"])
     }

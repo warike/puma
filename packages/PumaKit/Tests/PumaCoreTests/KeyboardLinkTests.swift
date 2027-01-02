@@ -7,6 +7,13 @@ import Testing
     private let now = Date(timeIntervalSinceReferenceDate: 800_000_000)
     private let id = UUID()
 
+    /// Ready with no end crosses to the keyboard as no end, not as a far-off date.
+    @Test func readyWithNoEndCrossesAsItself() throws {
+        for answer in [AppAnswer.ready(until: .noEnd), .ready(until: .at(now))] {
+            #expect(try JSONDecoder().decode(AppAnswer.self, from: JSONEncoder().encode(answer)) == answer)
+        }
+    }
+
     /// The keyboard's file stays when Full Access is turned off: only a recent ask shows it has Full Access now.
     @Test func onlyARecentAskShowsFullAccess() {
         let now = Date(timeIntervalSinceReferenceDate: 100_000)
@@ -27,17 +34,17 @@ import Testing
     }
 
     @Test func anAppWhoseBeatStoppedIsClosed() {
-        let line = AppLine(answer: .ready(until: now.addingTimeInterval(200)), beat: now.addingTimeInterval(-6))
+        let line = AppLine(answer: .ready(until: .at(now.addingTimeInterval(200))), beat: now.addingTimeInterval(-6))
         #expect(line.shown(at: now) == .closed(.notOpen))
     }
 
     @Test func aBeatFromTheFutureCountsAsStale() {
-        let line = AppLine(answer: .ready(until: now.addingTimeInterval(200)), beat: now.addingTimeInterval(60))
+        let line = AppLine(answer: .ready(until: .at(now.addingTimeInterval(200))), beat: now.addingTimeInterval(60))
         #expect(line.shown(at: now) == .closed(.notOpen))
     }
 
     @Test func readyEndsAtItsTime() {
-        let line = AppLine(answer: .ready(until: now.addingTimeInterval(-1)), beat: now)
+        let line = AppLine(answer: .ready(until: .at(now.addingTimeInterval(-1))), beat: now)
         #expect(line.shown(at: now) == .closed(.timedOut))
     }
 

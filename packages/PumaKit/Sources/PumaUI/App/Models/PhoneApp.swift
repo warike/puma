@@ -15,7 +15,7 @@ import PumaCore
     /// What is searched for among the dictations; nil: no search field.
     public private(set) var dictationSearch: String?
     /// Until when the keyboard may start a dictation from any app, while the input is on; nil: Puma is not ready.
-    public private(set) var readyUntil: Date?
+    public private(set) var readyUntil: ReadyEnd?
     @ObservationIgnored public let keyboard: KeyboardBridge
     /// The first start, until it is finished; nil where there is none, as in a test of the pages.
     public let welcome: WelcomeModel?
@@ -27,19 +27,19 @@ import PumaCore
     public private(set) var keyboardHasFullAccess = false
     /// Where the notetaker's sheet stands; moved only in `move(_:)`.
     public private(set) var recording = Recording.none
-    @ObservationIgnored private let keepOn: @MainActor (Date) -> Void
+    @ObservationIgnored private let keepOn: @MainActor (ReadyEnd) -> Void
     @ObservationIgnored private let readInput: @MainActor () -> PhoneInput
     @ObservationIgnored private var beating: Task<Void, Never>?
     /// Asks for the microphone, once the person made Puma ready; a test awaits it.
     @ObservationIgnored private(set) var asking: Task<Void, Never>?
     /// Tells the keyboard that the input moved; a test awaits it.
     @ObservationIgnored private(set) var telling: Task<Void, Never>?
-    @ObservationIgnored private var keptOn = Date.distantPast
+    @ObservationIgnored private var keptOn = ReadyEnd.at(.distantPast)
 
     /// `keepOn`: keeps the microphone on until a time, so that the keyboard can start a dictation from the background;
     /// `input`: where the microphone's input stands now. The keyboard is told Puma is ready only while it is on.
     /// `welcome`: where the first start keeps that it is finished; nil, no first start.
-    public init(app: AppModel, line: any KeyboardLine, keepOn: @escaping @MainActor (Date) -> Void = { _ in },
+    public init(app: AppModel, line: any KeyboardLine, keepOn: @escaping @MainActor (ReadyEnd) -> Void = { _ in },
                 input: @escaping @MainActor () -> PhoneInput = { .on }, welcome: UserDefaults? = nil) {
         Signposts.begin(.launchToPage)
         self.app = app
@@ -100,7 +100,7 @@ import PumaCore
             guard let self else { return }
             asking = nil
             guard isAllowed else { return }
-            keptOn = .distantPast
+            keptOn = .at(.distantPast)
             beat()
         }
     }
@@ -241,7 +241,7 @@ import PumaCore
 
     /// Ready while the ready time runs and the input is on, as the keyboard is told.
     private func lookReady(at now: Date = Date()) {
-        let until = keyboard.readyUntil > now && input == .on ? keyboard.readyUntil : nil
+        let until = keyboard.readyUntil.isAfter(now) && input == .on ? keyboard.readyUntil : nil
         if until != readyUntil { readyUntil = until }
     }
 
