@@ -81,8 +81,6 @@ public struct SwitchPicture: View {
         self.title = title
     }
 
-    /// It is a picture: it takes no touch.
-
     /// What VoiceOver reads in its place.
     var spoken: String { "Picture of Settings: under \(place), \(title) is on" }
 
