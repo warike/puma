@@ -32,6 +32,8 @@ public enum Palette {
     public static let caution = Color(0xA66D26, 0xD9A05B)
     public static let calendar = Color(0x2B6CE0, 0x8FB4F5)
     public static let toggle = Color(0x1F4E45, 0x55B685)
+    /// A switch that is on in the system's own Settings, as a picture of them shows it.
+    public static let systemSwitch = Color(0x34C759, 0x30D158)
     public static let recording = Color(0x43946C)
     public static let hearing = Color(0x55B685)
     public static let marker = Color(0xFFE08A, 0x7A5F12)
