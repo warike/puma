@@ -26,7 +26,7 @@ apps/macos ──> PumaStartup ──> PumaAdapters ──> PumaCore
 | --- | --- |
 | `PumaCore` | The words, notes, calls and languages, their rules, and the ports: what the app needs from outside |
 | `PumaAdapters` | The ports made real: sound, speech, voices, writers, meaning, disk, calendars, keys |
-| `PumaUI/Theme` | Colours, sizes, type and motion |
+| `PumaUI/Theme` | Colours, sizes, type, motion and the tints of glass |
 | `PumaUI/Components` | Every control and surface. The only place that gives something a look |
 | `PumaUI/App` | The models that hold the state, the signposts the bench reads, and the shell that opens the windows and hosts the phone's keyboard |
 | `PumaUI/Features` | One folder for each page: it puts components together and calls the models. One view a file, and it draws nothing |

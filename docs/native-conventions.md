@@ -92,6 +92,7 @@ An entry point, a Swift file in `apps/ios` (the app, its keyboard and the walk's
 | `raw-markdown` | Markdown is read in `MarkdownText` |
 | `raw-shimmer` | Endless motion goes through `EndlessView`, which respects Reduce Motion |
 | `raw-timer` | Repeated work goes through `every` and `later`, which can be cancelled |
+| `glass-place` | Glass is drawn in one place: `Surface.glass`, through `.surface(.glass(tint))` or `.surface(.glass(tint), in: shape)`, which shows a solid ground with Reduce Transparency on. No `glassEffect` elsewhere, and no material that stands in for glass. It cannot be waived |
 | `raw-alert` | Puma tells the person something in one way: `toasts.show(Toast(...))`, drawn by `ToastStack`. No `Notices`, `DoneNote`, `.alert`, `.confirmationDialog`, `NSAlert` or notification of the system, in any module |
 
 ## Values come from the theme
@@ -154,7 +155,7 @@ Say why, on the line itself or the one above. It covers the rule it names on tho
 // lint:allow foreach-self-id each speaker is there once
 ```
 
-The rules of the design cannot be waived: `app-entry`, `raw-look`, `raw-button`, `raw-divider`, `raw-hover`, `raw-color`, `raw-copy`, `raw-text-field`, `raw-more-menu`, `raw-markdown`, `raw-shimmer`, `raw-alert`, `unwrapped-binding` and the rules of screens. On a screen the values cannot be waived either: `fixed-size`, `font-token`, `spacing-token`, `edge-token`, `radius-token`, `opacity-token`, `effect-token`, `motion-token`, `geometry-reader` and `no-italic`. `unwaivable` reports an attempt. Make a general component instead.
+The rules of the design cannot be waived: `app-entry`, `raw-look`, `raw-button`, `raw-divider`, `raw-hover`, `raw-color`, `raw-copy`, `raw-text-field`, `raw-more-menu`, `raw-markdown`, `raw-shimmer`, `raw-alert`, `glass-place`, `unwrapped-binding` and the rules of screens. On a screen the values cannot be waived either: `fixed-size`, `font-token`, `spacing-token`, `edge-token`, `radius-token`, `opacity-token`, `effect-token`, `motion-token`, `geometry-reader` and `no-italic`. `unwaivable` reports an attempt. Make a general component instead.
 
 ## The compiler
 

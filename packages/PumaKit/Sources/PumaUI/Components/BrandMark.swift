@@ -2,10 +2,13 @@ import SwiftUI
 
 /// The mountain of Warike: Puma's mark, the same as in `apps/macos/Icon/Puma.svg`.
 public struct BrandMark: View {
-    public init() {}
+    private let ink: Color
+
+    /// `ink`: the colour of its line, as the button it stands on asks.
+    public init(ink: Color = Palette.ink) { self.ink = ink }
 
     public var body: some View {
-        Mountain().stroke(Palette.ink, style: StrokeStyle(lineWidth: Metrics.brand * Mountain.line, lineCap: .round, lineJoin: .round))
+        Mountain().stroke(ink, style: StrokeStyle(lineWidth: Metrics.brand * Mountain.line, lineCap: .round, lineJoin: .round))
             .frame(width: Metrics.brand, height: Metrics.brand).accessibilityHidden(true)
     }
 }

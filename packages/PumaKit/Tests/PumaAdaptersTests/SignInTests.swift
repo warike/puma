@@ -84,6 +84,18 @@ import Testing
         #expect(await settle { heard.events.contains(event) })
     }
 
+    /// Claude waits for the code the person has not pasted yet; ChatGPT, asked meanwhile, still says what stops it.
+    @Test func aSignInWaitingForItsCodeHoldsUpNoOther() async throws {
+        let waiting = try FakeTools(), offline = try FakeTools(mode: "offline")
+        defer { waiting.remove(); offline.remove() }
+        let claude = CLISignIn(tools: waiting.tools), chatgpt = CLISignIn(tools: offline.tools), heard = Heard()
+        defer { claude.cancel(.claude) }
+        claude.start(.claude) { heard.events.append($0) }
+        #expect(await settle { heard.events.contains { if case .opened(.pasteCode) = $0 { true } else { false } } }, "\(heard.events)")
+        chatgpt.start(.chatgpt) { heard.events.append($0) }
+        #expect(await settle { heard.events.contains(.unreachable) }, "ChatGPT waited for Claude's code: \(heard.events)")
+    }
+
     @Test func puma_sCodexHomeAlwaysKeepsItsLoginInTheKeychain() throws {
         let fake = try FakeTools()
         defer { fake.remove() }

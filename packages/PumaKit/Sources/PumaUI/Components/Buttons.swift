@@ -150,34 +150,6 @@ public struct TitleBarButton: View {
     }
 }
 
-/// A round glyph button that floats over a page. Turned off, the main one is grey.
-public struct RoundButton: View {
-    private let symbol: String
-    private let name: String
-    private let isMain: Bool
-    private let act: () -> Void
-    @Environment(\.isEnabled) private var isEnabled
-
-    public init(_ symbol: String, _ name: String, isMain: Bool = false, act: @escaping () -> Void) {
-        self.symbol = symbol
-        self.name = name
-        self.isMain = isMain
-        self.act = act
-    }
-
-    private var size: CGFloat { isMain ? Metrics.iconButton : Metrics.largeControl }
-
-    public var body: some View {
-        let isStrong = isMain && isEnabled
-        return Button(action: act) {
-            Image(systemName: symbol).font(Typeface.symbol(13, .semibold)).foregroundStyle(isStrong ? Palette.onStrong : isEnabled ? Palette.ink : Palette.faint)
-                .frame(width: size, height: size).edgeIcon(name).background(isStrong ? Palette.strong : isMain ? Palette.edge : Palette.card, in: .circle)
-                .overlay(Circle().strokeBorder(isMain ? .clear : Palette.edge)).castShadow(isMain ? .none : .bar).contentShape(.circle)
-        }
-        .buttonStyle(.plain).tip(name, edge: .trailing)
-    }
-}
-
 /// The three dots, and what else can be done.
 public struct MoreMenu<Items: View>: View {
     private let items: Items
