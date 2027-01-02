@@ -212,6 +212,15 @@ import Testing
         #expect(!opening.awaitsNewRoute)
     }
 
+    @Test func aChangeAskedWhileOpeningWaitsThroughTheOpenForItsRoute() {
+        var machine = brought(to: .opening)
+        _ = machine.take(.sessionChange)
+        _ = machine.take(.opened(attempt: 1))
+        #expect(machine.awaitsNewRoute && machine.input == .on)
+        #expect(machine.take(.changed(isListening: false)) == [.close, .open(attempt: 2)])
+        #expect(!machine.awaitsNewRoute)
+    }
+
     @Test func aChangeWhileOpeningIsRefusedAndSpendsTheAsk() {
         var machine = brought(to: .opening)
         _ = machine.take(.sessionChange)

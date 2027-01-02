@@ -55,50 +55,69 @@ public struct InputMachine: Equatable, Sendable {
         case changeSession
     }
 
-    public private(set) var input = PhoneInput.off
+    /// Where the input stands, and whether it waits for the new route of a change of session Puma asked for: the engine
+    /// stops itself there, and the input opens again whether a recording listens or not, so Puma stays ready. Only an
+    /// input that opens or is on waits so; the next change of the engine spends it.
+    private enum State: Equatable, Sendable {
+        case off, opening(awaitsNewRoute: Bool), on(awaitsNewRoute: Bool), failed(PhoneInput.Trouble)
+    }
+
+    private var state = State.off
     /// Each open counts, so that the answer to an older one is known as late.
     public private(set) var attempt = 0
 
-    /// A change of session was asked for on the open input: the engine stops itself at the new route, and the input
-    /// opens again whether a recording listens or not, so Puma stays ready. Forgotten once the input is off or failed,
-    /// and spent by the next change of the engine.
-    public private(set) var awaitsNewRoute = false
+    public var input: PhoneInput {
+        switch state {
+        case .off: .off
+        case .opening: .opening
+        case .on: .on
+        case .failed(let trouble): .failed(trouble)
+        }
+    }
+
+    /// A change of session asked for waits for its new route.
+    public var awaitsNewRoute: Bool {
+        switch state {
+        case .opening(let awaits), .on(let awaits): awaits
+        case .off, .failed: false
+        }
+    }
 
     public init() {}
 
-    /// The one place that moves `input`, and what a change of session asked for waits on.
+    /// The one place that moves the input.
     public mutating func take(_ event: Event) -> [Effect] {
-        let effects = move(event)
-        if case .changed = event { awaitsNewRoute = false }
-        if ![.on, .opening].contains(input) { awaitsNewRoute = false }
-        return effects
-    }
-
-    private mutating func move(_ event: Event) -> [Effect] {
-        switch (event, input) {
+        switch (event, state) {
         case (.open, .off), (.open, .failed): return open()
         case (.notAllowed, .off), (.notAllowed, .failed):
-            input = .failed(.notAllowed)
+            state = .failed(.notAllowed)
             return []
-        case (.opened(let number), .opening) where number == attempt:
-            input = .on
+        case (.opened(let number), .opening(let awaits)) where number == attempt:
+            state = .on(awaitsNewRoute: awaits)
             return []
         case (.failed(let number, let trouble), .opening) where number == attempt:
-            input = .failed(trouble)
+            state = .failed(trouble)
             return [.lose, .close]
         case (.end, .opening), (.end, .on), (.end, .failed):
-            input = .off
+            state = .off
             return [.close]
         case (.interrupted, .off): return [.lose]
         case (.interrupted, _):
-            input = .off
+            state = .off
             return [.lose, .close]
-        case (.changed(let isListening), .on):
-            input = .off
-            return isListening || awaitsNewRoute ? [.close] + open() : [.close]
+        case (.changed(let isListening), .on(let awaits)):
+            state = .off
+            return isListening || awaits ? [.close] + open() : [.close]
+        // A change of the engine while the input still opens does nothing to it, but spends the change asked for.
+        case (.changed, .opening(awaitsNewRoute: true)):
+            state = .opening(awaitsNewRoute: false)
+            return []
         case (.recordingStarts, .failed): return [.lose]
-        case (.sessionChange, .on), (.sessionChange, .opening):
-            awaitsNewRoute = true
+        case (.sessionChange, .on):
+            state = .on(awaitsNewRoute: true)
+            return [.changeSession]
+        case (.sessionChange, .opening):
+            state = .opening(awaitsNewRoute: true)
             return [.changeSession]
         // Refused: a second open, a late or an older answer, the end of an input that is off, a change of an input
         // that is not on, a recording on an input that opens or is on, and a change of session asked with no input open.
@@ -108,7 +127,7 @@ public struct InputMachine: Equatable, Sendable {
 
     private mutating func open() -> [Effect] {
         attempt += 1
-        input = .opening
+        state = .opening(awaitsNewRoute: false)
         return [.open(attempt: attempt)]
     }
 }
