@@ -382,11 +382,13 @@ test('a test copies onto a board of its own, never one of a fixed name or the ge
 test('the walk and its bench start Puma only through PhoneWalk.puma', () => {
   const launches = (path, line) => tests.walkLaunches([{ path, source: `import XCTest\n\nfinal class X: XCTestCase {\n    func testIt() {\n        ${line}\n    }\n}` }]).map(({ rule, line: at }) => `${rule}:${at}`);
   const bench = 'apps/ios/Tests/PhoneBenchTests.swift';
-  for (const own of ['app.launchArguments = ["-PumaSoundFile", clip]', 'let app = XCUIApplication(bundleIdentifier: PhoneWalk.app)']) {
+  for (const own of ['app.launchArguments = ["-PumaSoundFile", clip]', 'let app = XCUIApplication(bundleIdentifier: PhoneWalk.app)',
+    'app.launchEnvironment["PUMA_CLIP"] = clip', 'let app = XCUIApplication(bundleIdentifier: "tech.warike.puma")']) {
     assert.deepEqual(launches(bench, own), ['walk-launch:5'], own);
     assert.deepEqual(launches(tests.WALK_LAUNCH, own), [], `${own} in the one place`);
   }
-  for (const through of ['let app = PhoneWalk.puma(hearing: PhoneWalk.clip)', 'let host = XCUIApplication(bundleIdentifier: PhoneWalk.host)', '// not app.launchArguments']) {
+  for (const through of ['let app = PhoneWalk.puma(hearing: PhoneWalk.clip)', 'let host = XCUIApplication(bundleIdentifier: PhoneWalk.host)',
+    'let host = XCUIApplication(bundleIdentifier: "tech.warike.puma.host")', '// not app.launchArguments']) {
     assert.deepEqual(launches(bench, through), [], through);
   }
 });

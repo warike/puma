@@ -275,7 +275,7 @@ export function sharedBoards(files) {
 
 /** The one file of the phone's walk that names Puma's launch arguments. */
 export const WALK_LAUNCH = 'apps/ios/Tests/PhoneWalk.swift';
-const LAUNCH = /\.launchArguments\b|XCUIApplication\s*\(\s*bundleIdentifier:\s*PhoneWalk\.app\b/;
+const LAUNCH = /\.launch(?:Arguments|Environment)\b|XCUIApplication\s*\(\s*bundleIdentifier:\s*(?:PhoneWalk\.app\b|"tech\.warike\.puma")/;
 
 /** Puma started by a case of the walk or the bench on its own, with arguments of its own, past `PhoneWalk.puma`. */
 export function walkLaunches(files) {
