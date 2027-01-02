@@ -46,7 +46,7 @@ public struct LetterKeys: View {
                     KeyBalloon(text, over: spot.rect)
                 } else {
                     KeyCap(spot.key, plane: plane, returnWord: returnWord, isPressed: true)
-                        .frame(width: spot.rect.width, height: spot.rect.height).offset(x: spot.rect.minX, y: spot.rect.minY)
+                        .placed(at: spot.rect)
                         .allowsHitTesting(false).accessibilityHidden(true)
                 }
             }
@@ -90,6 +90,13 @@ public struct LetterKeys: View {
     }
 }
 
+private extension View {
+    /// Laid out where the key stands, not drawn there by an offset: VoiceOver and the tests find a key where it is seen.
+    func placed(at rect: CGRect) -> some View {
+        frame(width: rect.width, height: rect.height).padding(.leading, rect.minX).padding(.top, rect.minY)
+    }
+}
+
 private extension KeySpot {
     /// Its place, as SwiftUI draws it.
     var rect: CGRect { CGRect(x: frame.x, y: frame.y, width: frame.width, height: frame.height) }
@@ -116,7 +123,7 @@ private struct KeyGrid: View, Equatable {
                 .accessibilityActions {
                     ForEach(KeyAccent.all(KeyCap.accents(of: spot.key))) { accent in Button(accent.text) { act(.type(accent.text)) } }
                 }
-                .frame(width: spot.rect.width, height: spot.rect.height).offset(x: spot.rect.minX, y: spot.rect.minY)
+                .placed(at: spot.rect)
         }
     }
 }
