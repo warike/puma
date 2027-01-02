@@ -170,4 +170,52 @@ import Testing
             #expect(machine.input == input)
         }
     }
+
+    // The change of session Puma asks for, as a recording starts or ends (it moved here from PhoneSound).
+
+    @Test func aSessionChangeAskedOnAnOpenInputAwaitsTheNewRoute() {
+        for input in [PhoneInput.on, .opening] {
+            var machine = brought(to: input)
+            #expect(machine.take(.sessionChange) == [.changeSession])
+            #expect(machine.awaitsNewRoute && machine.input == input)
+        }
+    }
+
+    @Test func theNewRouteOpensTheInputAgainWithNoRecording() {
+        var machine = brought(to: .on)
+        _ = machine.take(.sessionChange)
+        #expect(machine.take(.changed(isListening: false)) == [.close, .open(attempt: 2)])
+        #expect(!machine.awaitsNewRoute && machine.input == .opening)
+    }
+
+    @Test func aSessionChangeAskedOnAnInputThatIsNotOpenDoesNothing() {
+        for input in [PhoneInput.off, .failed(.refused), .failed(.notAllowed)] {
+            var machine = brought(to: input)
+            #expect(machine.take(.sessionChange) == [])
+            #expect(!machine.awaitsNewRoute && machine.input == input)
+        }
+    }
+
+    @Test func aChangeAskedIsForgottenOnceTheInputGoes() {
+        for event in [InputMachine.Event.end, .interrupted] {
+            var machine = brought(to: .on)
+            _ = machine.take(.sessionChange)
+            _ = machine.take(event)
+            #expect(!machine.awaitsNewRoute, "\(event)")
+            _ = machine.take(.open)
+            _ = machine.take(.opened(attempt: 2))
+            #expect(machine.take(.changed(isListening: false)) == [.close], "\(event)")
+        }
+        var opening = brought(to: .opening)
+        _ = opening.take(.sessionChange)
+        _ = opening.take(.failed(attempt: 1, .noAnswer))
+        #expect(!opening.awaitsNewRoute)
+    }
+
+    @Test func aChangeWhileOpeningIsRefusedAndSpendsTheAsk() {
+        var machine = brought(to: .opening)
+        _ = machine.take(.sessionChange)
+        #expect(machine.take(.changed(isListening: false)) == [])
+        #expect(!machine.awaitsNewRoute && machine.input == .opening)
+    }
 }

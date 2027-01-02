@@ -40,6 +40,8 @@ public struct InputMachine: Equatable, Sendable {
         case changed(isListening: Bool)
         /// A recording starts on the input.
         case recordingStarts
+        /// Puma asks the sound system for another session, as a recording starts or ends on an input that is open.
+        case sessionChange
     }
 
     public enum Effect: Equatable, Sendable {
@@ -49,16 +51,30 @@ public struct InputMachine: Equatable, Sendable {
         case close
         /// Whoever listens loses the recording, so what was heard still goes in.
         case lose
+        /// Ask the sound system for the session the input is held for now.
+        case changeSession
     }
 
     public private(set) var input = PhoneInput.off
     /// Each open counts, so that the answer to an older one is known as late.
     public private(set) var attempt = 0
 
+    /// A change of session was asked for on the open input: the engine stops itself at the new route, and the input
+    /// opens again whether a recording listens or not, so Puma stays ready. Forgotten once the input is off or failed,
+    /// and spent by the next change of the engine.
+    public private(set) var awaitsNewRoute = false
+
     public init() {}
 
-    /// The one place that moves `input`.
+    /// The one place that moves `input`, and what a change of session asked for waits on.
     public mutating func take(_ event: Event) -> [Effect] {
+        let effects = move(event)
+        if case .changed = event { awaitsNewRoute = false }
+        if ![.on, .opening].contains(input) { awaitsNewRoute = false }
+        return effects
+    }
+
+    private mutating func move(_ event: Event) -> [Effect] {
         switch (event, input) {
         case (.open, .off), (.open, .failed): return open()
         case (.notAllowed, .off), (.notAllowed, .failed):
@@ -79,10 +95,13 @@ public struct InputMachine: Equatable, Sendable {
             return [.lose, .close]
         case (.changed(let isListening), .on):
             input = .off
-            return isListening ? [.close] + open() : [.close]
+            return isListening || awaitsNewRoute ? [.close] + open() : [.close]
         case (.recordingStarts, .failed): return [.lose]
+        case (.sessionChange, .on), (.sessionChange, .opening):
+            awaitsNewRoute = true
+            return [.changeSession]
         // Refused: a second open, a late or an older answer, the end of an input that is off, a change of an input
-        // that is not on, and a recording on an input that opens or is on.
+        // that is not on, a recording on an input that opens or is on, and a change of session asked with no input open.
         default: return []
         }
     }
