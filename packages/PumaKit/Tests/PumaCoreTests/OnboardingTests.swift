@@ -42,6 +42,8 @@ import Testing
     @Test func itBeginsAtWhatIsNotAllowedYet() {
         #expect(Step.start(microphone: .notAsked, keyboardHeardLately: true) == .microphone)
         #expect(Step.start(microphone: .denied, keyboardHeardLately: false) == .microphone)
+        #expect(Step.start(microphone: .notAsked, keyboardHeardLately: false) == .microphone)
+        #expect(Step.start(microphone: .denied, keyboardHeardLately: true) == .microphone)
         #expect(Step.start(microphone: .granted, keyboardHeardLately: false) == .keyboard)
         #expect(Step.start(microphone: .granted, keyboardHeardLately: true) == .tryIt)
     }
