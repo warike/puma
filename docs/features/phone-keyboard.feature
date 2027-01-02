@@ -97,6 +97,11 @@ Feature: The Puma keyboard on the iPhone and the iPad
     And where iOS draws no globe, the pad has one at its bottom left
     And the return key shows the field's word, as "go", "search", "send" or "done"
 
+  Scenario: The keyboard shown again is the only one
+    Given the keyboard went away and came back, as often as the person likes
+    Then only the keyboard on the screen is kept: the one that went takes its keys and their models with it
+    And a start from its mic starts one dictation, which one speech reader hears, however often each side beats
+
   Scenario: One keyboard for every language
     Then the keyboard is listed under every language, as "mul" in its settings
     And it has Apple's keyboard height upright, on its side and on an iPad

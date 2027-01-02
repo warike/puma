@@ -39,6 +39,10 @@ public final class KeyboardHost: ClearHost<KeyboardShell> {
     @available(*, unavailable)
     public required init?(coder: NSCoder) { return nil }
 
+    /// iOS keeps the input view of a keyboard that went, and makes a new controller each time the keyboard shows again,
+    /// in the same process: this view leaves it, so the keys, their models and what SwiftUI built for them go too.
+    isolated deinit { viewIfLoaded?.removeFromSuperview() }
+
     /// Opens Puma, to start listening.
     public func open() { URL(string: PhoneApp.keyboardsLink).map { opener.action?($0) } }
 
