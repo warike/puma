@@ -4,27 +4,28 @@ import Foundation
 /// choice in Settings, "Ready in the background". Only the Dictation page's round button and the keyboard's own link
 /// make Puma ready; opening Puma does not.
 public enum ReadyTime: String, CaseIterable, Sendable {
-    case atOnce, fiveMinutes, fifteenMinutes, hour, never
+    /// Kept under the names they were first stored by.
+    case oneDictation = "atOnce", fiveMinutes, fifteenMinutes, hour, untilStopped = "never"
 
     /// Its name in Settings.
     public var name: String {
         switch self {
-        case .atOnce: "At once"
+        case .oneDictation: "For one dictation"
         case .fiveMinutes: "5 minutes"
         case .fifteenMinutes: "15 minutes"
         case .hour: "1 hour"
-        case .never: "Never"
+        case .untilStopped: "Until I stop it"
         }
     }
 
     /// How long Puma stays ready after a dictation ends; nil: until the person ends it, or iOS does.
     var afterDictation: TimeInterval? {
         switch self {
-        case .atOnce: 0
+        case .oneDictation: 0
         case .fiveMinutes: 300
         case .fifteenMinutes: 900
         case .hour: 3_600
-        case .never: nil
+        case .untilStopped: nil
         }
     }
 

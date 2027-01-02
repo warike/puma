@@ -6,7 +6,7 @@ import SwiftUI
 /// keeps the keyboard when the room changes.
 public struct WelcomeStep<Picture: View>: View {
     /// What the round tile shows: a glyph, or Puma's mark.
-    public enum Tile: Equatable { case symbol(String), mark }
+    public typealias Tile = RoundTile.Glyph
 
     private let tile: Tile
     private let title: String
@@ -63,7 +63,7 @@ public struct WelcomeStep<Picture: View>: View {
 
     private var middle: some View {
         VStack(spacing: Space.l) {
-            glyph.frame(width: Metrics.Phone.tile, height: Metrics.Phone.tile).background(Palette.edge, in: .circle).accessibilityHidden(true)
+            RoundTile(tile, name: title)
             Title(title, .sheet).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
             Text(words).textStyle(.reading, .soft).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             picture
@@ -71,10 +71,30 @@ public struct WelcomeStep<Picture: View>: View {
         .padding(.horizontal, Space.page).frame(maxWidth: Metrics.Phone.start)
     }
 
-    @ViewBuilder private var glyph: some View {
-        switch tile {
+}
+
+/// A glyph, or Puma's mark, on a round tile: what heads a welcome step, and what stands where nothing is yet, as a
+/// search with no words. VoiceOver skips it: the title under it says the same.
+public struct RoundTile: View {
+    public enum Glyph: Equatable { case symbol(String), mark }
+
+    private let glyph: Glyph
+    private let name: String
+
+    /// `name`: what the glyph stands for, the title under it.
+    public init(_ glyph: Glyph, name: String) {
+        self.glyph = glyph
+        self.name = name
+    }
+
+    public var body: some View {
+        drawn.frame(width: Metrics.Phone.tile, height: Metrics.Phone.tile).background(Palette.edge, in: .circle).accessibilityHidden(true)
+    }
+
+    @ViewBuilder private var drawn: some View {
+        switch glyph {
         case .symbol(let symbol):
-            Image(systemName: symbol).font(Typeface.symbol(Metrics.Phone.tileSymbol, .regular)).foregroundStyle(Palette.ink).edgeIcon(title)
+            Image(systemName: symbol).font(Typeface.symbol(Metrics.Phone.tileSymbol, .regular)).foregroundStyle(Palette.ink).edgeIcon(name)
         case .mark: BrandMark().scaleEffect(Metrics.Phone.tileSymbol / Metrics.brand)
         }
     }

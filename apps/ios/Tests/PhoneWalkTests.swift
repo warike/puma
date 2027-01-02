@@ -5,7 +5,7 @@ import XCTest
 @MainActor final class PhoneWalkTests: XCTestCase {
     /// `firstStart`: the first start shows; else it counts as finished, whatever the fresh case left behind, so a case
     /// never depends on another.
-    private func apps(hearing clip: String = PhoneWalk.clip, lostAfter: Int? = nil, firstStart: Bool = false) -> (app: XCUIApplication, host: XCUIApplication) {
+    func apps(hearing clip: String = PhoneWalk.clip, lostAfter: Int? = nil, firstStart: Bool = false) -> (app: XCUIApplication, host: XCUIApplication) {
         continueAfterFailure = false
         let app = XCUIApplication(bundleIdentifier: PhoneWalk.app)
         app.launchArguments = ["-PumaSoundFile", clip] + (lostAfter.map { ["-PumaSoundLostAfter", "\($0)"] } ?? [])
@@ -13,7 +13,7 @@ import XCTest
         return (app, XCUIApplication(bundleIdentifier: PhoneWalk.host))
     }
 
-    private func picture(_ name: String, of target: XCUIApplication) {
+    func picture(_ name: String, of target: XCUIApplication) {
         let shot = XCTAttachment(screenshot: target.screenshot())
         shot.name = name
         shot.lifetime = .keepAlways
@@ -21,7 +21,7 @@ import XCTest
     }
 
     /// Opens a tab by its name: at the foot of the iPhone, at the top of the iPad.
-    private func tab(_ name: String, in app: XCUIApplication) {
+    func tab(_ name: String, in app: XCUIApplication) {
         let tab = app.buttons.matching(identifier: name).firstMatch
         XCTAssertTrue(tab.waitForExistence(timeout: 10), "no tab \(name)")
         tab.tap()
@@ -31,13 +31,20 @@ import XCTest
     private func makeReady(_ app: XCUIApplication) {
         tab("Dictation", in: app)
         app.buttons["Make Puma ready"].tap()
-        XCTAssertTrue(app.buttons["Puma is ready"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["End the ready time"].waitForExistence(timeout: 10))
     }
 
     /// Waits until the recording's words show live in `target`: the event itself, not a fixed time.
-    private func hears(_ words: String, in target: XCUIApplication) {
+    @discardableResult private func hears(_ words: String, in target: XCUIApplication) -> XCUIElement {
         let said = target.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", words)).firstMatch
         XCTAssertTrue(said.waitForExistence(timeout: 30), "never heard \(words)")
+        return said
+    }
+
+    /// Waits until `element` has gone: the event itself, not a fixed time.
+    private func gone(_ element: XCUIElement) {
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: element)
+        waitForExpectations(timeout: 10)
     }
 
     /// `tools/native/phone-walk.sh` runs this one alone, right after a fresh install: the keyboard has never talked to Puma.
@@ -59,66 +66,77 @@ import XCTest
         picture("R5-0-full-access", of: app)
     }
 
+    /// The whole notetaker: the sheet rises, the words come, it pulls down into the black bar, comes back, stops, and the
+    /// note opens.
     func testTheNotetakerStartsFromOneButton() {
         let (app, _) = apps()
         app.launch()
-        XCTAssertTrue(app.staticTexts["Hears the room, not the other side of a phone call."].waitForExistence(timeout: 10))
-        picture("R5-1-notes", of: app)
+        XCTAssertTrue(app.buttons["Start Notetaker"].waitForExistence(timeout: 10))
+        picture("R18-1-notetaker", of: app)
+        app.buttons["Fold the calendar card"].tap()
+        XCTAssertTrue(app.staticTexts["Connect your calendar"].waitForExistence(timeout: 5))
+        picture("R18-1-folded", of: app)
         app.buttons["Start Notetaker"].tap()
         XCTAssertTrue(app.buttons["Stop"].waitForExistence(timeout: 5))
-        hears(PhoneWalk.words, in: app)
-        picture("R5-2-notetaker", of: app)
+        let words = hears(PhoneWalk.words, in: app)
+        picture("R18-2-sheet", of: app)
+        // A person pulls the sheet down from its top edge, over the words, to the foot of the screen.
+        let origin = app.coordinate(withNormalizedOffset: .zero), top = words.frame.minY - 60
+        origin.withOffset(CGVector(dx: words.frame.midX, dy: top))
+            .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: words.frame.midX, dy: app.frame.maxY - 10)), withVelocity: .fast, thenHoldForDuration: 0)
+        gone(app.buttons["Stop"])
+        let bar = app.otherElements["Black bar"].firstMatch
+        XCTAssertTrue(bar.exists, "the sheet went into the black bar")
+        picture("R18-3-bar", of: app)
+        bar.tap()
+        XCTAssertTrue(app.buttons["Stop"].waitForExistence(timeout: 5))
+        picture("R18-4-back", of: app)
         app.buttons["Stop"].tap()
-        // Headers stand in small capitals, which is what the label says.
-        let header = app.staticTexts.matching(NSPredicate(format: "label ==[c] 'Summary' OR label ==[c] 'Transcript'")).firstMatch
+        // The note opens on its pages: the segmented control names them.
+        let header = app.buttons.matching(NSPredicate(format: "label ==[c] 'Summary' OR label ==[c] 'Transcript'")).firstMatch
         XCTAssertTrue(header.waitForExistence(timeout: 30))
-        picture("R5-3-note", of: app)
+        picture("R18-5-note", of: app)
+        noteAndSearch(in: app)
     }
 
-    /// The dictations by day; the round button makes Puma ready, said by the bar in its place; Settings over it, with
-    /// the system's menu of how long Puma stays ready.
-    func testTheDictationPageAndItsSettings() {
-        let (app, _) = apps()
-        app.launch()
-        tab("Dictation", in: app)
-        XCTAssertTrue(app.buttons["Make Puma ready"].waitForExistence(timeout: 10))
-        picture("R20-1-dictation", of: app)
-        app.buttons["Make Puma ready"].tap()
-        XCTAssertTrue(app.buttons["Puma is ready"].waitForExistence(timeout: 10))
-        picture("R20-2-dictation-ready", of: app)
-        app.buttons["Puma is ready"].tap()
-        XCTAssertTrue(app.buttons["Make Puma ready"].waitForExistence(timeout: 10))
-        app.buttons["Settings"].tap()
-        let menu = app.buttons["Ready in the background"]
-        XCTAssertTrue(menu.waitForExistence(timeout: 10))
-        picture("R20-3-settings", of: app)
-        menu.tap()
-        let choice = app.buttons["15 minutes"]
-        XCTAssertTrue(choice.waitForExistence(timeout: 5))
-        picture("R20-4-settings-menu", of: app)
-        choice.tap()
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "value ==[c] '15 minutes'")).firstMatch.waitForExistence(timeout: 5))
-    }
-
-    /// The host app's field with the Puma keyboard up.
-    private func pumaKeyboard(in host: XCUIApplication) -> (field: XCUIElement, keyboard: XCUIElement) {
-        let field = host.textFields.firstMatch
-        // A second tap on a field that has the keyboard opens the edit menu over it.
-        if !((field.value(forKey: "hasKeyboardFocus") as? Bool) ?? false) { field.tap() }
-        // The test runner may bring its own keyboard first: the globe goes round to the Puma keyboard.
-        let keyboard = host.otherElements["Puma keyboard"]
-        let globe = host.buttons.matching(NSPredicate(format: "label ==[c] 'Next keyboard' OR identifier ==[c] 'Next keyboard'")).firstMatch
-        for _ in 0..<3 where !keyboard.waitForExistence(timeout: 5) {
-            add(XCTAttachment(string: host.debugDescription))
-            if globe.exists { globe.tap() }
+    /// The note's three pages and its menu, then the search: its picture, and the note it finds by a word that was said.
+    private func noteAndSearch(in app: XCUIApplication) {
+        for (index, page) in ["Transcript", "Summary", "My thoughts"].enumerated() {
+            app.buttons[page].tap()
+            picture("R19-\(index + 1)-note-\(page.lowercased().replacingOccurrences(of: " ", with: "-"))", of: app)
         }
-        XCTAssertTrue(keyboard.buttons["Dictate"].waitForExistence(timeout: 10))
-        return (field, keyboard)
+        app.buttons["More"].tap()
+        XCTAssertTrue(app.buttons["Copy transcript"].waitForExistence(timeout: 5))
+        picture("R19-4-note-more", of: app)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.92)).tap()
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.buttons["Search"].tap()
+        let empty = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'Find your notes'")).firstMatch
+        XCTAssertTrue(empty.waitForExistence(timeout: 5))
+        picture("R19-5-search-empty", of: app)
+        let field = app.searchFields.firstMatch
+        field.tap()
+        field.typeText(PhoneWalk.words)
+        // The dictations of the keyboard's cases may have the word too: one result or more.
+        let found = app.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES[c] '[0-9]+ results?'")).firstMatch
+        XCTAssertTrue(found.waitForExistence(timeout: 10))
+        picture("R19-6-search-results", of: app)
     }
 
-    private func fieldGets(_ words: String, _ field: XCUIElement) {
-        expectation(for: NSPredicate(format: "value CONTAINS[c] %@", words), evaluatedWith: field)
-        waitForExpectations(timeout: 30)
+    /// Only a few words: the page asks whether the note was started by mistake, and Keep keeps it.
+    func testAFewWordsAskWhetherItWasStartedByMistake() {
+        let (app, _) = apps(hearing: PhoneWalk.short)
+        app.launch()
+        XCTAssertTrue(app.buttons["Start Notetaker"].waitForExistence(timeout: 10))
+        app.buttons["Start Notetaker"].tap()
+        // Whatever the two words are heard as: once they show, the note's line is named by them.
+        let named = app.buttons.matching(NSPredicate(format: "label ENDSWITH ', Recording' AND NOT (label BEGINSWITH 'Untitled')")).firstMatch
+        XCTAssertTrue(named.waitForExistence(timeout: 30), "never heard the two words")
+        app.buttons["Stop"].tap()
+        XCTAssertTrue(app.staticTexts["Started by mistake?"].waitForExistence(timeout: 30))
+        picture("R18-6-mistake", of: app)
+        app.buttons["Keep"].tap()
+        gone(app.staticTexts["Started by mistake?"])
     }
 
     /// ✓ after silence puts nothing in, and the mic starts the next dictation.
@@ -215,7 +233,7 @@ import XCTest
         // The keyboard has talked to Puma, so it has Full Access: the notes no longer explain it.
         app.activate()
         tab("Notetaker", in: app)
-        XCTAssertTrue(app.staticTexts["Hears the room, not the other side of a phone call."].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Start Notetaker"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts[PhoneWalk.fullAccess].exists)
     }
 }

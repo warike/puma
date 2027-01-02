@@ -109,7 +109,7 @@ public struct RecordingPill: View {
             if let cancel { IslandDot(.cancel, size: Metrics.Phone.dot, act: cancel) }
             SoundBars(levels.suffix(14), look: look).frame(width: Metrics.Phone.bars)
             TimelineView(.periodic(from: since, by: 1)) { time in
-                Text(Duration.seconds(max(0, time.date.timeIntervalSince(since))).formatted(.time(pattern: .minuteSecond)))
+                Text(max(0, time.date.timeIntervalSince(since)).clock)
                     .font(Typeface.bodyStrong).monospacedDigit().foregroundStyle(Palette.Island.ink)
             }
             IslandDot(look == .dictating ? .finish : .stop, size: Metrics.Phone.dot, act: end)

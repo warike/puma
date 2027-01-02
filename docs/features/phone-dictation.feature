@@ -5,7 +5,8 @@ Feature: The Dictation page and its Settings on the iPhone and the iPad
   Scenario: Every dictation, by day
     When the person opens the Dictation tab
     Then the header has Settings on the left, "Dictation" in the middle and Search on the right
-    And the dictations stand a day at a time on cards, the newest first, each with its time under its words
+    And the dictations stand a day at a time on cards, the newest first, each with all its words and its time under them
+    And the chosen tab is in Puma's ink, not the system's blue
     And on the iPad they are one column in the middle
 
   Scenario: Opening Puma makes nothing ready
@@ -17,7 +18,9 @@ Feature: The Dictation page and its Settings on the iPhone and the iPad
     Then Puma asks for the microphone if it never has, or opens Settings if it was refused, and is not ready then
     And Puma is ready for the time chosen in Settings, and the keyboard can start a dictation from any app
     And a black bar says "Puma is ready" and the minutes left, in the button's place, covering nothing
-    And a tap on the bar ends the ready time, and the microphone goes off; a dictation already under way goes on
+    And just made ready for 5 minutes it says 5 min, not 6, and a minute later 4
+    And the round ✕ at the bar's end ends the ready time, and the microphone goes off; a dictation already under way goes on
+    And a tap elsewhere on the bar does nothing
 
   Scenario: The keyboard's own link makes Puma ready too
     When the keyboard's mic opens Puma
@@ -25,7 +28,8 @@ Feature: The Dictation page and its Settings on the iPhone and the iPad
 
   Scenario: Search
     When the person taps Search and types some words
-    Then only the dictations with those words show, and Cancel shows them all again
+    Then the system's field shows, only after Search is tapped
+    And only the dictations with those words show, and Cancel shows them all again and hides the field
 
   Scenario: Settings
     When the person taps Settings
@@ -34,10 +38,10 @@ Feature: The Dictation page and its Settings on the iPhone and the iPad
 
   Scenario: Ready in the background
     When the person taps "Ready in the background"
-    Then the system's menu offers At once, 5 minutes, 15 minutes, 1 hour and Never, 5 minutes at first
+    Then the system's menu offers For one dictation, 5 minutes, 15 minutes, 1 hour and Until I stop it, 5 minutes at first
     And the choice shows with the up and down arrows once
-    And At once ends the ready time as a dictation ends, Never keeps Puma ready until the bar is tapped
-    And with Never the keyboard says "Ready", with no time
+    And For one dictation ends the ready time as a dictation ends, Until I stop it keeps Puma ready until the bar's ✕
+    And with Until I stop it the keyboard says "Ready", with no time
 
   Scenario: A headset keeps its sound
     Given AirPods or another headset are in

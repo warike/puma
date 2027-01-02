@@ -6,6 +6,8 @@ enum PhoneWalk {
     static let app = "tech.warike.puma"
     static let host = "tech.warike.puma.host"
     static var clip: String { ProcessInfo.processInfo.environment["PUMA_CLIP"] ?? "" }
+    /// Two words and nothing more.
+    static var short: String { ProcessInfo.processInfo.environment["PUMA_SHORT"] ?? "" }
     /// Four seconds in which nobody speaks.
     static var silence: String { ProcessInfo.processInfo.environment["PUMA_SILENCE"] ?? "" }
     /// The recording's last word: once it shows, all of it was heard, and the field must end up with it.

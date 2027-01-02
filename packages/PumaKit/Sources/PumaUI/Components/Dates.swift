@@ -12,6 +12,9 @@ extension Date {
 }
 
 extension Double {
+    /// Seconds as a note's line says how long it was: "24 min", and never less than "1 min".
+    public var minutes: String { "\(Swift.max(1, Int((self / 60).rounded()))) min" }
+
     /// Seconds as a clock shows them: 1:05, or 1:02:05.
     public var clock: String {
         let seconds = Int(self), hours = seconds / 3_600
