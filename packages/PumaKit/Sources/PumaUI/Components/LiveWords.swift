@@ -9,7 +9,7 @@ public struct LiveWords: View {
         case side
         /// On the keyboard of the iPhone and the iPad while it listens, in the middle; "Listening…" until there are words.
         case keys
-        /// On the recording sheet, from the leading edge.
+        /// On the recording sheet, from the leading edge, larger; "Listening…" until there are words.
         case sheet
         /// In the black bar, after the time. Where the bar is too narrow the words go whole, before the time does.
         case bar(time: String)
@@ -37,7 +37,11 @@ public struct LiveWords: View {
                 newest(.center).font(Typeface.liveKeys).foregroundStyle(Palette.ink)
             }
         case .sheet:
-            newest(.leading).font(Typeface.liveSheet).foregroundStyle(Palette.ink)
+            if words.isEmpty {
+                Text("Listening…").font(Typeface.liveSheet).foregroundStyle(Palette.soft).frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                newest(.leading).font(Typeface.liveSheet).foregroundStyle(Palette.ink)
+            }
         case .bar(let time):
             // The words never end in "…": they show whole beside the time, or not at all.
             ViewThatFits(in: .horizontal) {

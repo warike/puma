@@ -26,6 +26,41 @@ private let runs = Int(ProcessInfo.processInfo.environment["PUMA_SEARCH_BENCH"] 
         }
     }
 
+    /// The phone's search of 300 of the same notes, against the Mac's for a question about them: the phone lists what it
+    /// finds with a glimpse of each; the Mac ranks them all and makes the material. Run where the phone runs, too.
+    @Test(.enabled(if: runs > 0)) func threeHundredNotes() {
+        let notes = Array(Self.library().prefix(300)), clock = ContinuousClock()
+        func median(_ work: () -> Int) -> (Double, Int) {
+            var times: [Double] = [], size = 0
+            for _ in 0..<runs {
+                let took = clock.measure { size = work() }
+                times.append(Double(took.components.attoseconds) / 1e15 + Double(took.components.seconds) * 1e3)
+            }
+            return (times.sorted()[times.count / 2], size)
+        }
+        print("BENCH notes \(notes.count) words \(notes.reduce(0) { $0 + $1.wordCount }) runs \(runs)")
+        for words in ["review", "Ilse", "Tobiah kiln deposit"] {
+            let search = MeetingSearch(words)
+            let (phone, found) = median { search.found(notes).count }
+            let (ranked, _) = median { search.ranked(notes).count }
+            let (mac, _) = median { Material.allMeetings(notes, question: words).text.count }
+            print(String(format: "BENCH ms phone search %.1f (%d found)  Mac ranking %.1f  Mac question %.1f  %@", phone, found, ranked, mac, words))
+        }
+    }
+
+    /// What the phone's Share writes for a two-hour note of about 18,000 words: made only when the person shares it, not
+    /// each time the note's menu draws.
+    @Test(.enabled(if: runs > 0)) func aTwoHourNoteShared() {
+        let note = Self.library()[0], voices = Voices(names: note.names), clock = ContinuousClock()
+        var times: [Double] = [], size = 0
+        for _ in 0..<runs {
+            let took = clock.measure { size = Material.shared(note, voices: voices).count }
+            times.append(Double(took.components.attoseconds) / 1e15 + Double(took.components.seconds) * 1e3)
+        }
+        times.sort()
+        print(String(format: "BENCH ms shared two hours median %.1f min %.1f max %.1f letters %d words %d", times[times.count / 2], times[0], times[times.count - 1], size, note.wordCount))
+    }
+
     /// 990 half hours of about 4,500 words and ten two hours of about 18,000, newest first. Made of invented words, the same
     /// every time.
     static func library() -> [Note] {

@@ -32,6 +32,6 @@ struct DictationPage: View {
         }
         .pageBar("Dictation", leading: BarButton("gearshape", "Settings") { phone.showSettings(true, over: .dictation) },
                  trailing: BarButton("magnifyingglass", "Search") { phone.searchDictations(true) })
-        .pageSearch("Search dictations", text: phone.dictationSearch ?? "", isShown: phone.dictationSearch != nil) { phone.searchDictations($0) } edit: { phone.typeSearch($0) }
+        .pageSearch("Search dictations", text: phone.dictationSearch ?? "", isOpen: phone.dictationSearch != nil) { phone.searchDictations($0) } edit: { phone.typeSearch($0) }
     }
 }

@@ -38,12 +38,14 @@ public struct NoteFace<Detail: View>: View {
 public struct NoteRow: View {
     /// What the line under the name says.
     public enum Stage: Equatable {
-        case saved(time: String), recording, writing
+        /// `found`: a result of the search, with its day and the words around what was searched for.
+        case saved(time: String), recording, writing, found(day: String, glimpse: String?)
 
         /// The words of the line, as VoiceOver reads them too.
         var words: String {
             switch self {
             case .saved(let time): time
+            case .found(let day, let glimpse): glimpse.map { "\(day) • “\($0)”" } ?? day
             case .recording: "Recording"
             case .writing: "Writing the summary…"
             }
@@ -78,7 +80,7 @@ public struct NoteRow: View {
                 Text(stage.words).font(Typeface.detail).foregroundStyle(Palette.recording)
             }
         } else {
-            Text(stage.words).textStyle(.detail, .soft)
+            Text(stage.words).textStyle(.detail, .soft).lineLimit(2)
         }
     }
 }

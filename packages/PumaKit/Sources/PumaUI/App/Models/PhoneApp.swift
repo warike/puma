@@ -17,10 +17,14 @@ import PumaCore
     /// Until when the keyboard may start a dictation from any app, while the input is on; nil: Puma is not ready.
     public private(set) var readyUntil: Date?
     @ObservationIgnored public let keyboard: KeyboardBridge
+    /// The search of the notes, with the Mac's own search (ADR 0002). Notes only: the dictations have their own tab.
+    @ObservationIgnored public let search: NoteSearch
     /// The note on the screen; nil: the notes.
     public private(set) var reading: UUID?
     /// The Puma keyboard has Full Access: without it, it cannot write to the shared folder, so its first ask shows it.
     public private(set) var keyboardHasFullAccess = false
+    /// Where the notetaker's sheet stands; moved only in `move(_:)`.
+    public private(set) var recording = Recording.none
     @ObservationIgnored private let keepOn: @MainActor (Date) -> Void
     @ObservationIgnored private let readInput: @MainActor () -> PhoneInput
     @ObservationIgnored private var beating: Task<Void, Never>?
@@ -39,6 +43,8 @@ import PumaCore
         self.keepOn = keepOn
         readInput = input
         keyboard = KeyboardBridge(app: app, line: line) { input() == .on }
+        search = NoteSearch { [notes = app.notes] in notes.saved.filter { $0.kind == .notetaker } }
+        app.notetaker.onNews = { [weak self] in self?.heard($0) }
     }
 
     /// Where the microphone's input stands: the keyboard's "getting ready" follows from `opening`.
@@ -117,17 +123,69 @@ import PumaCore
         if isShown { settingsOver = page } else if settingsOver == page { settingsOver = nil }
     }
 
+    /// The round record button: the note begins under its sheet, over the notes.
     public func startNotetaker() {
+        reading = nil
         app.notetaker.begin()
-        reading = app.meeting.id
     }
 
+    public func stopNotetaker() { app.notetaker.stop() }
+
+    /// The sheet is pulled down into the black bar.
+    public func pullDown() { move(.pull) }
+
+    /// The black bar is tapped: the sheet comes back.
+    public func openSheet() { move(.open) }
+
+    /// Whether the recording sheet stands over the page; false pulls it down, as the system's swipe does.
+    public var isSheetUp: Bool {
+        get { if case .recording(_, .up) = recording { true } else { false } }
+        set { if !newValue { pullDown() } }
+    }
+
+    /// Keep or Discard, under "Started by mistake?": the Mac's answer to the same question.
+    public func keep(isYes: Bool) {
+        guard case .mistaken(let id) = recording else { return }
+        move(.answered)
+        app.answer(.keep(id), isYes: isYes)
+    }
+
+    /// The line under a note's name: it is being recorded, or it is written and summed up.
+    public func isRecording(_ id: UUID) -> Bool { if case .recording(id, _) = recording { true } else { false } }
+    public func isWriting(_ id: UUID) -> Bool { recording == .writing(id) || app.after.work[id] != nil }
+
+    /// What the notetaker says became of its note: a finished one opens, a short one asks on the notes.
+    private func heard(_ news: NotetakerModel.News) {
+        guard move(.news(news)) else { return }
+        if case .done(let id) = news { reading = id }
+    }
+
+    /// The one place the recording moves. False: the move was refused.
+    @discardableResult private func move(_ move: Recording.Move) -> Bool {
+        guard let next = recording.after(move) else { return false }
+        recording = next
+        return true
+    }
+
+    /// Opens a note. While one is recorded its line, or any other, brings the sheet back; while the last of it is written,
+    /// nothing opens until it is.
     public func read(_ note: Note) {
+        switch recording {
+        case .recording: return openSheet()
+        case .writing: return
+        case .none, .mistaken: break
+        }
         app.open(note)
         reading = note.id
     }
 
     public func closeNote() { reading = nil }
+
+    /// Move to Trash, from the note's menu: the note goes, and its page with it. The one being recorded stays.
+    public func delete(_ id: UUID) {
+        app.delete(id)
+        if reading == id, app.notes.note(id) == nil { closeNote() }
+    }
 
     /// A note is open: false closes it, as iOS's back button does.
     public var isReading: Bool {
@@ -136,7 +194,20 @@ import PumaCore
     }
 
     /// The notes, a day at a time, the newest first.
-    public var days: [NoteDay] { NoteDay.group(app.notes.saved) }
+    /// The saved notes, a day at a time, the newest first. The note being recorded or written stands apart, in its own line
+    /// (`drafting`), so the list does not change with every word of it.
+    public var days: [NoteDay] {
+        let draft = drafting
+        return NoteDay.group(app.notes.saved.filter { $0.kind == .notetaker && $0.id != draft })
+    }
+
+    /// The note being recorded, or whose last words are being written.
+    public var drafting: UUID? {
+        switch recording {
+        case .recording(let id, _), .writing(let id): id
+        case .none, .mistaken: nil
+        }
+    }
 
     /// The microphone's input moved: the keyboard hears that Puma is ready, or no longer is, on the main actor's next turn,
     /// not at the next beat. Never inside the move: that may run inside the keyboard's own start, which would read the

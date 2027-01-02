@@ -41,32 +41,22 @@ public enum SearchPlace: Sendable { case page, list }
 
 extension View {
     /// The system's search field on a page of the iPhone and the iPad, which a page hands what is typed. The Mac's pages
-    /// draw `SearchField` in their header instead. It reports what was typed; the owner keeps it.
-    @ViewBuilder public func pageSearch(_ prompt: String, text: String, place: SearchPlace = .page, edit: @escaping @MainActor (String) -> Void) -> some View {
+    /// draw `SearchField` in their header instead. It reports what was typed; the owner keeps it. With `isOpen`, the owner
+    /// also keeps whether the search is open: the field shows only then, as after the header's Search, and `turn` hears
+    /// the system close it, with its Cancel or a swipe. Without it the field is always out, as in the search's own sheet.
+    @ViewBuilder public func pageSearch(_ prompt: String, text: String, place: SearchPlace = .page, isOpen: Bool? = nil,
+                                        turn: @escaping @MainActor (Bool) -> Void = { _ in }, edit: @escaping @MainActor (String) -> Void) -> some View {
         #if os(iOS)
-        switch place {
-        case .page: searchable(text: Binding(reading: text, edit: edit), placement: .navigationBarDrawer(displayMode: .always), prompt: Text(prompt))
-        case .list: searchable(text: Binding(reading: text, edit: edit), placement: .sidebar, prompt: Text(prompt))
+        let typed = Binding(reading: text, edit: edit), words = Text(prompt)
+        let placement: SearchFieldPlacement = place == .page ? .navigationBarDrawer(displayMode: .always) : .sidebar
+        switch isOpen {
+        case nil: searchable(text: typed, placement: placement, prompt: words)
+        // Only while open: the system would otherwise keep the field under the header for good.
+        case true?: searchable(text: typed, isPresented: .choice(true, choose: turn), placement: placement, prompt: words)
+        case false?: self
         }
         #else
         // The Mac's pages draw their own SearchField.
-        self
-        #endif
-    }
-
-    /// The system's search field on a page of the iPhone, shown only while `isShown`, as after the header's search
-    /// button; iOS's own Cancel hides it again through `show(false)`.
-    @ViewBuilder public func pageSearch(_ prompt: String, text: String, isShown: Bool, show: @escaping @MainActor (Bool) -> Void,
-                                        edit: @escaping @MainActor (String) -> Void) -> some View {
-        #if os(iOS)
-        // Only while shown: the system would otherwise keep the field under the header for good.
-        if isShown {
-            searchable(text: Binding(reading: text, edit: edit), isPresented: .choice(isShown, choose: show),
-                       placement: .navigationBarDrawer(displayMode: .always), prompt: Text(prompt))
-        } else {
-            self
-        }
-        #else
         self
         #endif
     }

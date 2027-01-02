@@ -63,6 +63,32 @@ extension View {
         #endif
     }
 
+    /// The three dots of a page in its bar, at the end, as the iPhone's and the iPad's pages have them. The Mac's test host
+    /// has no bar, so there they stand in the page's corner.
+    @ViewBuilder public func barMenu<Items: View>(@ViewBuilder _ items: () -> Items) -> some View {
+        #if os(iOS)
+        toolbar { ToolbarItem(placement: .primaryAction) { MoreMenu(items: items) } }
+        #else
+        overlay(alignment: .topTrailing) { MoreMenu(items: items) }
+        #endif
+    }
+
+    /// The bar of a sheet on the iPhone and the iPad: its title small in the middle, and the system's round cross that
+    /// closes it at the end. The Mac's sheets draw their own header.
+    @ViewBuilder public func sheetBar(_ title: String, close: @escaping () -> Void) -> some View {
+        #if os(iOS)
+        navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    // lint:allow edge-icon the system draws the bar's round buttons, and the glyphs on them
+                    Button("Close", systemImage: "xmark", role: .close, action: close)
+                }
+            }
+        #else
+        self
+        #endif
+    }
+
     /// A page that takes the whole screen while it is open, as a note being read: the tabs at the foot go away, and come
     /// back with the page under it. The Mac has no tab bar.
     @ViewBuilder public func tabBarHidden(_ isHidden: Bool = true) -> some View {
