@@ -67,6 +67,7 @@ const FIXTURES = {
   'raw-section-header': [SCREEN, view('Text("a").textStyle(.caps, .soft)'), view('SectionHeader("a")')],
   'raw-row-line': [SCREEN, view('HStack { Text("a")\n    Spacer()\n    Text("b") }'), view('SpreadRow { Text("a") } trailing: { Text("b") }')],
   unwaivable: [SCREEN, view('// lint:allow raw-divider it looks better\n    Text("a")'), view('// lint:allow foreach-self-id each is there once\n    Text("a")')],
+  'app-entry': ['apps/ios/App/PumaApp.swift', view('Text("a").padding()'), '@main\nstruct PumaApp: App {\n  var body: some Scene { WindowGroup { PhoneShell(phone: phone).task { phone.start() } } }\n}'],
 };
 
 /** Other spellings of a look that a rule finds too, as [rule, where, a form it finds, a form it lets through]. */
@@ -78,6 +79,8 @@ const SPELLINGS = [
   ['raw-look', SCREEN, view('Text("a").overlay(Surface.card.fill)'), view('Text("a").overlay(Hairline().padding(Space.s), alignment: .bottom)')],
   ['raw-look', SCREEN, view('Toggle("a", isOn: $on).toggleStyle(.switch)'), view('Button("a") { go() }.buttonStyle(.filled())')],
   ['raw-look', SCREEN, view('Text("a").mask { Text("b") }'), view('Text("a").zIndex(1)')],
+  ['raw-look', `${KIT}/PumaUI/App/Shell/KeyboardHost.swift`, 'final class KeyboardHost {\n  func viewDidLoad() {\n    view.backgroundColor = .clear\n    view.layer.cornerRadius = 8\n  }\n}',
+    'final class KeyboardHost: ClearHost<KeyboardShell> {\n  func open() { opener.action?(link) }\n}'],
   ['raw-color', COMPONENT, view('Text("a").foregroundStyle(SwiftUI.Color.red)'), view('Text("a").foregroundStyle(Palette.ink)')],
   ['raw-color', COMPONENT, view('Text("a").foregroundStyle(Color.init(white: 0.5))'), view('Text("a").foregroundStyle(Palette.soft)')],
   ['raw-color', SCREEN, view('Bars(look: .white)'), view('Bars(look: .dictating)')],
@@ -214,6 +217,12 @@ test('a module imports only what its layer may', () => {
   assert.deepEqual(placed('import SwiftUI', CORE), ['arch-import']);
   assert.deepEqual(placed('@preconcurrency import PumaAdapters', SCREEN), ['arch-import']);
   assert.deepEqual(placed('import PumaMocks', 'apps/macos/Sources/main.swift'), ['arch-import']);
+  assert.deepEqual(placed('import UIKit', 'apps/ios/Keyboard/KeyboardController.swift'), [], 'the iPhone app may use UIKit');
+  assert.deepEqual(placed('import PumaAdapters', 'apps/ios/App/PumaApp.swift'), ['arch-import'], 'the iPhone app gets adapters through Startup only');
+  assert.deepEqual(placed('import XCTest', 'apps/ios/Tests/PhoneWalkTests.swift'), []);
+  assert.deepEqual(placed('import PumaStartup', 'apps/ios/Keyboard/KeyboardController.swift'), ['arch-import'], 'the keyboard links no speech or sound');
+  assert.deepEqual(placed('import PumaLink', 'apps/ios/Keyboard/KeyboardController.swift'), [], 'the keyboard links the shared files');
+  assert.deepEqual(placed('import PumaAdapters', `${KIT}/PumaLink/KeyboardFiles.swift`), ['arch-import']);
   assert.deepEqual(placed('import SwiftUI', SCREEN), []);
   assert.deepEqual(placed('#if os(macOS)\n@_exported import AppKit\n#endif', COMPONENT), ['arch-import']);
   assert.deepEqual(placed('#if os(macOS)\nimport AppKit\n#endif', COMPONENT), []);
@@ -319,6 +328,40 @@ test('a test never opens the real microphone nor asks for it', () => {
   assert.deepEqual(mic('#expect(bench.access.askedForMicrophone == 1)'), [], 'counting a double\'s questions asks nothing');
 });
 
+test('the room\'s source of a PhoneSound the test handed a desk is let through; any other stays found', () => {
+  const mic = (source) => tests.microphoneUse([{ path: TEST, source }]).map(({ rule, line }) => `${rule}:${line}`);
+  const file = (helper, body) => `@MainActor @Suite struct PhoneSoundTests {\n    ${helper}\n    @Test func itOpens() async throws {\n        ${body}\n    }\n}`;
+  const handed = 'PhoneSound(time: .system, mayListen: { true }, desk: { changed in HandDesk() })';
+  const helper = `private func sound() -> PhoneSound {\n        ${handed}\n    }`;
+  const opens = 'let room = try sound.source(for: .room, microphone: nil)';
+  assert.deepEqual(mic(file(helper, `let sound = sound()\n        ${opens}`)), [], 'built by a function of the file that hands it a desk');
+  assert.deepEqual(mic(file('', `let sound = ${handed}\n        ${opens}`)), [], 'built here with a desk');
+  assert.deepEqual(mic(file(helper, `let sound = sound()\n        #expect(throws: (any Error).self) { try sound.source(for: .room, microphone: nil) }`)), [], 'in a closure of the same test');
+  assert.deepEqual(mic(file('', `let sound = PhoneSound()\n        ${opens}`)), ['test-no-mic:5'], 'built without a desk: the real one');
+  assert.deepEqual(mic(file('', `let sound = PhoneSound(time: .system, mayListen: { true }, desk: { EngineDesk(onChange: $0) })\n        ${opens}`)), ['test-no-mic:4', 'test-no-mic:5'], 'handed the real desk');
+  assert.deepEqual(mic(file('', `let sound = PhoneSound(time: .system, mayListen: { true }) { changed in HandDesk() }\n        ${opens}`)), ['test-no-mic:5'], 'a desk the label does not name');
+  assert.deepEqual(mic(file('', `let sound = PhoneSound(time: .system, mayListen: { true }) // desk: { _ in HandDesk() }\n        ${opens}`)), ['test-no-mic:5'], 'a desk in a comment');
+  assert.deepEqual(mic(file('private func sound() -> PhoneSound {\n        PhoneSound()\n    }', `let sound = sound()\n        ${opens}`)), ['test-no-mic:7'], 'a function of the file that hands it none');
+  assert.deepEqual(mic(file('', `var sound = ${handed}\n        sound = PhoneSound()\n        ${opens}`)), ['test-no-mic:6'], 'a var may be built again');
+  assert.deepEqual(mic(file(`func other() {\n        let sound = ${handed}\n    }`, opens)), ['test-no-mic:6'], 'a binding whose scope has closed');
+  assert.deepEqual(mic(file(`private func listen(_ sound: PhoneSound) throws {\n        ${opens}\n    }`, `let sound = ${handed}\n        try listen(sound)`)), ['test-no-mic:3'], 'a parameter: who built it is not known here');
+  assert.deepEqual(mic(file('', `let sound = ${handed}\n        try sound.source(for: .room, microphone: nil)\n        try MacSound().source(for: .room, microphone: nil).start(onSound: { _, _ in }, onLost: {})`)), ['test-no-mic:6'], 'only that receiver is let through');
+  const shadows = (inner) => mic(file('', `let sound = ${handed}\n        ${inner}\n        ${opens}`));
+  assert.deepEqual(shadows('let (sound, _) = (PhoneSound(), 1)'), ['test-no-mic:6'], 'a tuple hides the handed one');
+  assert.deepEqual(shadows('if case let .some(sound) = Optional(PhoneSound()) {}'), ['test-no-mic:6'], 'a case pattern hides the handed one');
+  assert.deepEqual(shadows('let `sound` = PhoneSound()'), ['test-no-mic:6'], 'a name in backticks is the same name');
+  assert.deepEqual(shadows('let other = 1, sound = PhoneSound()'), ['test-no-mic:6'], 'a later name of a let list hides the handed one');
+  assert.deepEqual(shadows('var other = 1, sound: PhoneSound = PhoneSound()'), ['test-no-mic:6'], 'a later name of a var list hides the handed one');
+  const maker = `private func make() -> PhoneSound {\n        ${handed}\n    }`;
+  assert.deepEqual(mic(file(maker, `let make = { PhoneSound() }\n        let sound = make()\n        ${opens}`)), ['test-no-mic:8'], 'a closure of the same name as the function hides it');
+  assert.deepEqual(mic(file(`let make: () -> PhoneSound = { PhoneSound() }\n    func make(_ x: Int) -> PhoneSound {\n        ${handed}\n    }`, `let sound = make()\n        ${opens}`)), ['test-no-mic:8'], 'a property of the same name as the function');
+  assert.deepEqual(mic(file(`${helper}\n    private func opened(_ sound: PhoneSound) {}`, `let sound = sound()\n        ${opens}`)), [], 'the function\'s name also names a PhoneSound, which cannot be called');
+  assert.deepEqual(mic(file('', `let real: @MainActor (@escaping @MainActor @Sendable () -> Void) -> any SoundDesk = { EngineDesk(onChange: $0) }\n        let sound = PhoneSound(time: .system, mayListen: { true }, desk: real)\n        ${opens}`)), ['test-no-mic:4', 'test-no-mic:6'], 'the real desk kept in a name');
+  assert.deepEqual(mic(file('final class Wrapper: SoundDesk {\n        let inner = EngineDesk {}\n    }', `let sound = PhoneSound(time: .system, mayListen: { true }, desk: { _ in Wrapper() })\n        ${opens}`)), ['test-no-mic:3'], 'the real desk wrapped in another');
+  assert.deepEqual(mic('@Suite struct EngineDeskTests {\n    @Test func itRunsOffTheMainThread() async {\n        #expect(await EngineDesk(onChange: {}).isOffTheMainThread())\n    }\n}'), [], 'asking the real desk where it runs, which opens nothing');
+  assert.deepEqual(mic('@Suite struct EngineDeskTests {\n    @Test func itOpens() async throws {\n        try await EngineDesk(onChange: {}).open(Listener())\n    }\n}'), ['test-no-mic:3'], 'the real desk opened');
+});
+
 test('a test copies onto a board of its own, never one of a fixed name or the general one', () => {
   const boards = (line) => tests.sharedBoards([{ path: TEST, source: suite(line) }]).map(({ rule, line: at }) => `${rule}:${at}`);
   for (const shared of ['Clipboard.board = NSPasteboard(name: .init("puma-tests"))', 'let board = NSPasteboard(name: NSPasteboard.Name("puma-check"))',
@@ -360,6 +403,61 @@ test('a file of PumaKit only the Mac uses stands whole inside #if os(macOS)', ()
   assert.ok(!rules('import AppKit\n', 'apps/macos/Sources/Puma/App.swift').includes('mac-own-fence'), 'the Mac app is not built for the iPhone');
   assert.ok(!rules('import PumaCore\n', COMPONENT).includes('mac-own-fence'), 'shared code needs no whole-file fence');
   assert.ok(!rules('import PumaCore\n', `${KIT}/PumaAdapters/Mac/NoteFolder.swift`).includes('mac-own-fence'), 'the iPhone keeps notes the same way');
+});
+
+test('code built for the iPhone that reaches the microphone never does so in the simulator', () => {
+  const phone = `${KIT}/PumaAdapters/Sound/PhoneSound.swift`, rules = (source, path) => arch.lintPlace(source, path).map(({ rule }) => rule);
+  assert.ok(rules('import AVFoundation\nlet a = await AVAudioApplication.requestRecordPermission()\n', phone).includes('sim-no-mic'), 'an unguarded question is found');
+  assert.ok(rules('import AVFoundation\nlet input = engine.inputNode\n', phone).includes('sim-no-mic'), 'an unguarded input is found');
+  assert.ok(!rules('import AVFoundation\n#if targetEnvironment(simulator)\nlet may = false\n#endif\nlet input = engine.inputNode\n', phone).includes('sim-no-mic'));
+  assert.ok(!rules('#if os(macOS)\nimport AVFoundation\nlet input = engine.inputNode\n#endif\n', `${KIT}/PumaAdapters/Sound/Microphone.swift`).includes('sim-no-mic'), 'the Mac\'s own microphone is not the simulator\'s');
+});
+
+/** Each place of the phone's interface, with a file that breaks its rules and one that keeps them: [path, rule, bad, good]. */
+const PHONE_PLACES = [
+  [`${KIT}/PumaUI/Features/Phone/Page.swift`, 'raw-look', view('Text("a").foregroundStyle(.white).padding(Space.s)'), view('Text("a").textStyle(.body).padding(Space.s)')],
+  [`${KIT}/PumaUI/Features/Keyboard/Page.swift`, 'raw-look', view('Image(systemName: "mic").glassEffect()'), view('Text("a").textStyle(.body)')],
+  [`${KIT}/PumaUI/App/Shell/PhoneShell.swift`, 'raw-look', view('NotesPage(phone: phone).background(Palette.page)'), view('NotesPage(phone: phone).pane(.page)')],
+  ['apps/ios/App/PumaApp.swift', 'app-entry', '@main\nstruct PumaApp: App {\n  var body: some Scene { WindowGroup { PhoneShell(phone: phone).font(.title).frame(width: 300) } }\n}',
+    '@main\nstruct PumaApp: App {\n  var body: some Scene { WindowGroup { PhoneShell(phone: phone).onOpenURL { url in phone.open(url) } } }\n}'],
+  ['apps/ios/Keyboard/KeyboardController.swift', 'app-entry',
+    'final class KeyboardController: UIInputViewController {\n  override func viewDidLoad() {\n    let shown = UIHostingController(rootView: KeyboardShell(keyboard: keyboard))\n    shown.view.backgroundColor = .clear\n  }\n}\nstruct Root: View {\n  var body: some View { Text("a") }\n}',
+    'final class KeyboardController: UIInputViewController {\n  override func viewDidLoad() {\n    let shown = KeyboardHost(keyboard: keyboard)\n    addChild(shown)\n    view.addSubview(shown.view)\n  }\n}'],
+  ['apps/macos/Sources/main.swift', 'app-entry', 'let shade = NSColor.systemRed\nNSApplication.shared.run()', 'let delegate = AppDelegate()\nNSApplication.shared.run()'],
+];
+
+for (const [path, rule, bad, good] of PHONE_PLACES) {
+  test(`${path.replace(`${KIT}/`, '')}: a look of its own is found, and a file that only hosts is let through`, async () => {
+    const found = async (source) => (await ui.lintFile(source, path)).map((finding) => finding.rule);
+    assert.ok((await found(bad)).includes(rule), `not found in:\n${bad}`);
+    assert.deepEqual(await found(good), []);
+  });
+}
+
+test('an entry point finds each kind of look, and a test of the walk is no entry point', async () => {
+  const found = async (source, path = 'apps/ios/Keyboard/KeyboardController.swift') => (await ui.lintFile(source, path)).map((finding) => finding.rule);
+  for (const look of ['let tint = Color.red', 'let type = UIFont.systemFont(ofSize: 12)', 'struct Look: ViewModifier {}', 'let a = b.textFieldStyle(.roundedBorder)',
+    'let a = b.padding()', 'shown.view.layer.cornerRadius = 8', 'let shown = UIHostingController(rootView: Text("a"))', 'view.addSubview(UILabel())', 'let field = TextField("a", text: $a)',
+    'view.addSubview(UITextField())', 'let list = List { Text("a") }', 'let on = Toggle("a", isOn: $on)']) assert.ok((await found(look)).includes('app-entry'), look);
+  assert.ok((await found('let a = b.padding()', 'apps/ios/Host/HostApp.swift')).includes('app-entry'), 'the walk\'s host app is an entry point too');
+  assert.deepEqual(await found('WindowGroup { TextField("Message", text: $text).focused($isTyping) }', 'apps/ios/Host/HostApp.swift'), [], 'its one field stands in for another app');
+  assert.deepEqual(await found('let a = app.buttons["Dictate"].frame', 'apps/ios/Tests/PhoneWalkTests.swift'), []);
+  assert.ok((await found('// lint:allow app-entry the keyboard needs it\nlet a = b.padding()')).includes('unwaivable'));
+});
+
+test('a stand-in for tests stands inside #if DEBUG wherever it is named', () => {
+  const sound = `${KIT}/PumaAdapters/Sound/PhoneSound.swift`;
+  assert.ok(placed('let m = try RecordedMicrophone(file)\n', sound).includes('debug-only'), 'a stand-in in a release build is found');
+  assert.ok(placed('#if DEBUG\nlet a = 1\n#else\nlet m = RecordedMicrophone(sound: [])\n#endif\n', sound).includes('debug-only'), 'the #else of DEBUG is a release build');
+  assert.ok(placed('public final class RecordedMicrophone: SoundSource {}\n', `${KIT}/PumaAdapters/Sound/RecordedMicrophone.swift`).includes('debug-only'), 'an unfenced declaration is found');
+  assert.ok(!placed('#if DEBUG\nlet m = try RecordedMicrophone(file)\n#endif\n', sound).includes('debug-only'));
+  assert.ok(!placed('/// Plays like `RecordedMicrophone`.\nlet a = 1 // not RecordedMicrophone\n', sound).includes('debug-only'), 'a comment is no code');
+  assert.ok(!placed('let m = RecordedMicrophone(sound: [])\n', 'packages/PumaKit/Tests/PumaAdaptersTests/PhoneAdapterTests.swift').includes('debug-only'), 'tests build for development');
+});
+
+test('only the signposts among the models may import os', () => {
+  assert.deepEqual(placed('import os', `${KIT}/PumaUI/App/Models/Signposts.swift`), []);
+  assert.deepEqual(placed('import os', MODEL), ['arch-import']);
 });
 
 test('the conventions name every rule and every layer', () => {

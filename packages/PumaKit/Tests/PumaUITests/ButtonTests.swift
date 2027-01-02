@@ -17,6 +17,7 @@ import Testing
         case noPaste, summaries, claudeWaiting, wrongCode, chatgptWaiting, toolMissing, noNetwork, connected
         case opening, tookTooLong, codeExpired, refused, signedOut, notChosen, macOff, macOffNote
         case shortcuts, shortcutListening, shortcutConflict, shortcutSaved
+        case phoneNotes, phoneFreshNotes, phoneRecording, keyboardReady, keyboardListening
         case toastWindow, toastStack, notchToast, assigning, answer, homeSettings
     }
 
@@ -279,22 +280,26 @@ struct Button: Hashable {
 }
 
 /// The real windows on in-memory services, in one state of the app.
-@MainActor private struct Stage {
+@MainActor struct Stage {
     private let bench: Bench
     private let shell: AppShell
     private let place: ButtonTests.Place
+    /// The iPhone's app or the keyboard, where the place is one of theirs; nil: the Mac's windows.
+    private let handheld: Handheld?
 
     init(_ place: ButtonTests.Place) async {
         self.place = place
-        bench = await Bench(notes: [.emptyNotetaker, .emptyInsights].contains(place) ? [] : Self.notes, canType: ![.paste, .noPaste].contains(place),
+        bench = await Bench(notes: [.emptyNotetaker, .emptyInsights, .phoneFreshNotes].contains(place) ? [] : Self.notes, canType: ![.paste, .noPaste].contains(place),
                             writing: ScriptedWriting(ready: [.macOff, .macOffNote].contains(place) ? [] : [.mac]))
         shell = AppShell(app: bench.app, isUnseen: true, laysMenusOpen: true)
+        handheld = Handheld(place, app: bench.app)
         readTheScreen()
         await enter()
         await draw()
     }
 
-    private static var notes: [Note] {
+    /// Made once: a line of the phone's notes says its time, so every stage shows the same names.
+    static let notes: [Note] = {
         var meeting = Note(kind: .notetaker), dictation = Note(kind: .dictation), bare = Note(kind: .notetaker, date: Date().addingTimeInterval(-90_000))
         meeting.title = "Weekly design call"
         meeting.summary = "The page is ready.\n## Next steps\n- Sam: send it"
@@ -307,7 +312,7 @@ struct Button: Hashable {
         short.title = "Hallway chat"
         short.write([Turn(who: "You", sentences: ["See you Friday."])])
         return [meeting, dictation, bare, short]
-    }
+    }()
 
     private func enter() async {
         let app = bench.app, soon = Date().addingTimeInterval(60)
@@ -377,6 +382,7 @@ struct Button: Hashable {
         case .summaries, .claudeWaiting, .wrongCode, .chatgptWaiting, .toolMissing, .noNetwork, .connected, .opening, .tookTooLong, .codeExpired, .refused,
              .signedOut, .notChosen, .macOff:
             await signIn()
+        case .phoneNotes, .phoneFreshNotes, .phoneRecording, .keyboardReady, .keyboardListening: break  // see Handheld
         }
     }
 
@@ -570,7 +576,7 @@ struct Button: Hashable {
                 .signIn: "\(signIn.started) \(signIn.codes) \(signIn.cancelled)",
                 .writing: "\(bench.writing.tasks.count)",
                 .recording: "\(app.recorder.mode)",
-                .calendar: "\(app.agenda.isConnected)"]
+                .calendar: "\(app.agenda.isConnected)"].merging(handheld?.look() ?? [:]) { "\($0) \($1)" }
     }
 
     func buttons() -> [Button] { nodes().keys.sorted { ($0.name, $0.number) < ($1.name, $1.number) } }
@@ -621,7 +627,7 @@ struct Button: Hashable {
         return (toast, buttons.filter { $0.isInSheet || !isSheetShown }.map { ($0.name, $0.frame) })
     }
 
-    private var windows: [NSWindow] { [shell.islandPanel, shell.window(.library), shell.window(.meeting)].compactMap(\.self).filter(\.isVisible) }
+    private var windows: [NSWindow] { handheld.map { [$0.window] } ?? [shell.islandPanel, shell.window(.library), shell.window(.meeting)].compactMap(\.self).filter(\.isVisible) }
 
     /// Lets the windows show what changed.
     private func draw() async {

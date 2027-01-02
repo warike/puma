@@ -127,21 +127,129 @@ const MICROPHONE = new RegExp([
   String.raw`\baskForMicrophone\b`, String.raw`\baskEarly\b`, String.raw`\.source\b(?!\s*\(\s*for:\s*\.call\s*[,)])`,
   // Core Audio's own ways to capture input.
   String.raw`\bAudioQueueNewInput\b`, String.raw`\bkAudioOutputUnitProperty_EnableIO\b`, String.raw`\bAudioDeviceStart\b`,
+  // The phone's real desk, which opens the input: a test never holds one, so it cannot hand one on.
+  String.raw`\bEngineDesk\b`,
 ].join('|'));
 /** The one way a test may name the room's source: asking what kind it is, which builds it and never starts it. */
 const KIND_ONLY = /^\s*#expect\(\s*[\w.()]*\.source\s*\(\s*for:\s*\.room\b[^)]*\)\s+is\s+\w+\s*\)\s*$/;
+/** The one way a test may name the real desk: asking where it runs, which makes one, opens nothing and keeps none. */
+const PLACE_ONLY = /^\s*#expect\(\s*await\s+EngineDesk\s*\(\s*onChange:\s*\{\s*\}\s*\)\s*\.isOffTheMainThread\(\)\s*\)\s*$/;
 
-/** Tests that open the real microphone or ask for it. No list and no waiver: a test feeds sound or a list of devices. */
+/** The room's source asked of a name: `sound.source(for: .room`. */
+const ROOM_OF = /\b(\w+)\s*\.source\s*\(\s*for:\s*\.room\b/g;
+
+/** Where the parentheses or braces opened at `at` close, or -1. */
+function closing(code, at) {
+  const open = code[at], close = open === '(' ? ')' : '}';
+  for (let depth = 0, index = at; index < code.length; index += 1) {
+    depth += code[index] === open ? 1 : code[index] === close ? -1 : 0;
+    if (depth === 0) return index;
+  }
+  return -1;
+}
+
+/** The text of each `PhoneSound(…)` call in `code`, its parentheses included, and whether a trailing closure follows. */
+function phoneSoundsIn(code) {
+  return [...code.matchAll(/\bPhoneSound\s*(?:\.init\s*)?\(/g)].map((match) => {
+    const open = match.index + match[0].length - 1, end = closing(code, open);
+    return { args: end < 0 ? '' : code.slice(open + 1, end), trailing: end >= 0 && /^\s*\{/.test(code.slice(end + 1)) };
+  });
+}
+
+/** The arguments at the top of an argument list, as `{ label, text }`. */
+function argumentsAt(args) {
+  const parts = [];
+  let depth = 0, from = 0;
+  for (let index = 0; index <= args.length; index += 1) {
+    const char = args[index];
+    if (index === args.length || (char === ',' && depth === 0)) {
+      const text = args.slice(from, index), label = /^\s*(\w+)\s*:(?!:)/.exec(text)?.[1] ?? null;
+      parts.push({ label, text });
+      from = index + 1;
+    } else depth += '([{'.includes(char) ? 1 : ')]}'.includes(char) ? -1 : 0;
+  }
+  return parts;
+}
+
+/**
+ * A `PhoneSound` handed a desk by the label `desk:`, written out there as a closure, so it never builds the real one
+ * (`EngineDesk`, which no test may hold). A desk kept in a name, or none, is not known safe.
+ */
+const isHandedADesk = ({ args, trailing }) => !trailing
+  && argumentsAt(args).some(({ label, text }) => label === 'desk' && /^\s*desk\s*:\s*\{[\s\S]*\}\s*$/.test(text) && !/\bEngineDesk\b/.test(text));
+
+/** A function of the file, `func name(…) -> PhoneSound { … }`, whose every `PhoneSound` it builds is handed a desk. */
+function buildsHandedSounds(code, name) {
+  const declarations = [...code.matchAll(new RegExp(String.raw`\bfunc\s+${name}\s*\(`, 'g'))];
+  return declarations.length > 0 && declarations.every((match) => {
+    const parameters = closing(code, match.index + match[0].length - 1);
+    const head = /^\s*(?:async\s+)?(?:throws\s+)?->\s*PhoneSound\s*\{/.exec(code.slice(parameters + 1));
+    if (parameters < 0 || !head) return false;
+    const open = parameters + head[0].length, body = code.slice(open + 1, closing(code, open));
+    const built = phoneSoundsIn(body);
+    return built.length > 0 && built.every(isHandedADesk) && !/\bEngineDesk\b/.test(body);
+  });
+}
+
+/**
+ * Every way Swift declares a name: `let`/`var`, a later name of their list, a tuple or a `case` pattern, a parameter or
+ * a label, a closure's or a loop's name.
+ */
+const declarations = (name) => new RegExp([String.raw`\bcase\b[^=:{\n]*\b${name}\b`, String.raw`\b(?:let|var)\s*\([^=]*?\b${name}\b`,
+  String.raw`\b(?:let|var)\s+${name}\b`, String.raw`,\s*${name}\s*(?::[^=,\n]*)?=(?!=)`, String.raw`\b${name}\s*:(?!:)`,
+  String.raw`\b${name}\s*(?:,[\w\s,]*)?\)?\s+in\b`].join('|'), 'g');
+
+/**
+ * Whether a call of `name` can only be the file's function: anything else the file names so (a closure, a property, a
+ * parameter) would be called instead. A `PhoneSound` of that name cannot be called, so `let name = name(…)` and a
+ * parameter `name: PhoneSound` may stand beside it.
+ */
+function isOnlyAFunction(code, name) {
+  const result = new RegExp(String.raw`^let\s+${name}\s*(?::\s*PhoneSound\s*)?=\s*(?:try\s+)?(?:await\s+)?${name}\s*\(`);
+  const parameter = new RegExp(String.raw`^${name}\s*:\s*PhoneSound\s*[,)]`);
+  return [...code.matchAll(declarations(name))].every((match) => result.test(code.slice(match.index)) || parameter.test(code.slice(match.index)));
+}
+
+/**
+ * Whether the name at `at` stands for a `PhoneSound` the test handed a desk: the nearest declaration of the name before
+ * it is a `let`, in a scope still open there, built as `PhoneSound(…, desk: …)` or by a function of the file that builds
+ * only such. A `var`, a parameter, a closure's name or any other building is not known safe, so it stays found.
+ */
+function isHandedSound(code, name, at) {
+  const nearest = [...code.slice(0, at).matchAll(declarations(name))].at(-1);
+  if (!nearest || !nearest[0].startsWith('let')) return false;
+  let depth = 0;
+  for (let index = nearest.index; index < at; index += 1) {
+    depth += code[index] === '{' ? 1 : code[index] === '}' ? -1 : 0;
+    if (depth < 0) return false;
+  }
+  const built = new RegExp(String.raw`^let\s+${name}\s*(?::\s*PhoneSound\s*)?=\s*(?:try\s+)?(?:await\s+)?(\w+)\s*\(`).exec(code.slice(nearest.index));
+  if (!built) return false;
+  if (built[1] !== 'PhoneSound') return isOnlyAFunction(code, built[1]) && buildsHandedSounds(code, built[1]);
+  const [sound] = phoneSoundsIn(code.slice(nearest.index + built[0].lastIndexOf('PhoneSound')));
+  return sound !== undefined && isHandedADesk(sound);
+}
+
+/**
+ * Tests that open the real microphone or ask for it. No list and no waiver: a test feeds sound or a list of devices.
+ * The room's source of a `PhoneSound` the same file handed a desk (`isHandedSound`) is let through: its input is the
+ * test's own desk, never the engine's.
+ */
 export function microphoneUse(files) {
   const everywhere = new RegExp(MICROPHONE.source, 'g');
   return files.flatMap(({ path, source }) => {
     // The whole file at once, without comments and strings: a call split over lines is still one call.
     const raw = source.split('\n');
-    const lines = codeOf(source).split('\n').map((text, index) => (KIND_ONLY.test(raw[index]) ? '' : text));
+    const lines = codeOf(source).split('\n').map((text, index) => (KIND_ONLY.test(raw[index]) || PLACE_ONLY.test(raw[index]) ? '' : text));
     const starts = lines.reduce((all, text, index) => [...all, index ? all[index - 1] + lines[index - 1].length + 1 : 0], []);
     const found = new Map();
     const code = lines.join('\n');
+    // A name in backticks is the same name: `sound` and \`sound\` are one.
+    const names = code.replaceAll('`', ' ');
+    const handed = new Set([...names.matchAll(ROOM_OF)].filter((room) => isHandedSound(names, room[1], room.index))
+      .map((room) => room.index + room[0].indexOf('.source')));
     for (const match of code.matchAll(everywhere)) {
+      if (handed.has(match.index)) continue;
       const line = starts.findLastIndex((start) => start <= match.index) + 1;
       if (!found.has(line)) found.set(line, match[0].replace(/\s+/g, ' '));
     }

@@ -170,3 +170,15 @@ import PumaCore
         expiring = later(.seconds(seconds)) { [weak self] in self?.card = nil }
     }
 }
+
+extension IslandModel.Question {
+    /// What the card asks, in words: its title, a line about it, and its two answers.
+    /// `tip`: what yes does, where its name does not say it all.
+    public var words: (title: String, about: String, no: String, yes: String, tip: String?) {
+        switch self {
+        case .keep: ("Started by mistake?", "Only a few words were captured.", "Discard", "Keep", nil)
+        case .add(let code):
+            ("Speaking \(Language.name(of: code))?", "Add it, so it is always written down right.", "Not now", "Add \(Language.name(of: code))", nil)
+        }
+    }
+}

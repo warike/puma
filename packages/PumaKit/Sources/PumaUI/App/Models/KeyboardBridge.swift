@@ -10,11 +10,18 @@ import PumaCore
     private var asking: UUID?
     /// The last ask that was finished or thrown away: the same ask again changes nothing.
     private var done: UUID?
-    private var readyUntil = Date.distantPast
+    /// Until when the app listens for the keyboard without being opened.
+    public private(set) var readyUntil = Date.distantPast
+    /// The keyboard has written to the shared folder at least once, which it can only do with Full Access.
+    public var hasHeardTheKeyboard: Bool { line.lastAsk != nil }
 
-    public init(app: AppModel, line: any KeyboardLine) {
+    /// The phone's input is on: iOS lets no app start it from the background, so only then can the keyboard start one.
+    private let inputIsOn: @MainActor () -> Bool
+
+    public init(app: AppModel, line: any KeyboardLine, inputIsOn: @escaping @MainActor () -> Bool = { true }) {
         self.app = app
         self.line = line
+        self.inputIsOn = inputIsOn
         line.listen { [weak self] in self?.take($0) }
     }
 
@@ -43,6 +50,12 @@ import PumaCore
             app.dictation.cancel()
             answer(at: now)
         }
+    }
+
+    /// Puma was opened: the keyboard may start dictations from any app for `Link.ready`.
+    public func wake(at now: Date = Date()) {
+        readyUntil = max(readyUntil, now.addingTimeInterval(Link.ready))
+        answer(at: now)
     }
 
     /// Every `Link.beat`: reads the keyboard's file again, in case a bell was missed, and says what it shows.
@@ -93,7 +106,7 @@ import PumaCore
             line.answer(.listening(id: asking, levels: app.recorder.levels, words: Word.join(app.recorder.live[.room] ?? [])))
         } else if let id = line.finishing, holds(id, at: now) {
             return
-        } else if readyUntil > now {
+        } else if readyUntil > now, inputIsOn() {
             line.answer(.ready(until: readyUntil))
         }
     }

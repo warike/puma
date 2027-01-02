@@ -1,6 +1,16 @@
 import Foundation
 import PumaCore
 
+/// The folder the app and the keyboard share (ADR 0005). Each writes its own file in it.
+public enum SharedFolder {
+    public static let group = "group.tech.warike.puma"
+
+    /// Without the App Group, as in a test, a folder of this process's own.
+    public static var url: URL {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) ?? FileManager.default.temporaryDirectory
+    }
+}
+
 /// The shared folder of the Puma keyboard and the app (ADR 0005): `keyboard.json` has one writer, the keyboard;
 /// `app.json` has one writer, the app. After each write the writer rings the other side with a Darwin notification.
 struct KeyboardFolder {

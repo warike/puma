@@ -17,18 +17,26 @@ function swiftIn(folder) {
     .map((entry) => read(relative(ROOT, join(entry.parentPath, entry.name))));
 }
 
+/** What the system finds by name: the iPhone app's Info.plist files and its UI tests, which the test runner runs. */
+function systemNamed() {
+  if (!existsSync(join(ROOT, 'apps/ios'))) return [];
+  return readdirSync(join(ROOT, 'apps/ios'), { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && (entry.name.endsWith('.plist') || (entry.parentPath.endsWith('Tests') && entry.name.endsWith('.swift'))))
+    .map((entry) => readFileSync(join(entry.parentPath, entry.name), 'utf8'));
+}
+
 async function main() {
-  const files = [...swiftIn('packages/PumaKit/Sources'), ...swiftIn('apps/macos/Sources')];
+  const files = [...swiftIn('packages/PumaKit/Sources'), ...swiftIn('apps/macos/Sources'), ...(existsSync(join(ROOT, 'apps/ios')) ? swiftIn('apps/ios') : [])];
   const wordsOf = (folder) => swiftIn(folder).map(({ source }) => source).join('\n');
   const findings = [];
   for (const { path, source } of files) for (const finding of [...lintPlace(source, path), ...await lintFile(source, path)]) findings.push({ path, ...finding });
-  findings.push(...await lintTypes(files, wordsOf('packages/PumaKit/Tests')), ...await repeatedChains(files), ...untestedAdapters(files, wordsOf('packages/PumaKit/Tests/PumaAdaptersTests')));
-  findings.push(...fixedWaits(swiftIn('packages/PumaKit/Tests')), ...await stateBools(files));
+  findings.push(...await lintTypes(files, [wordsOf('packages/PumaKit/Tests'), ...systemNamed()].join('\n')), ...await repeatedChains(files), ...untestedAdapters(files, wordsOf('packages/PumaKit/Tests/PumaAdaptersTests')));
+  findings.push(...fixedWaits([...swiftIn('packages/PumaKit/Tests'), ...swiftIn('apps/ios/Tests')]), ...await stateBools(files));
   const appTests = readdirSync(join(ROOT, 'apps')).map((app) => `apps/${app}/Tests`).filter((folder) => existsSync(join(ROOT, folder)));
   findings.push(...microphoneUse(['packages/PumaKit/Tests', ...appTests].flatMap(swiftIn)));
   findings.push(...sharedBoards([...swiftIn('packages/PumaKit/Tests'), ...swiftIn('packages/PumaKit/Sources/PumaCheck')]));
   findings.push(...targetFindings(['packages/PumaKit/Package.swift', 'apps/macos/Package.swift', 'apps/macos/Info.plist'].map(read)));
-  findings.push(...targetFindings(['packages/PumaKit/Package.swift', 'apps/ios/project.yml'].filter((path) => existsSync(path)).map(read), 'iOS'));
+  findings.push(...targetFindings(['packages/PumaKit/Package.swift', 'apps/ios/project.yml'].filter((path) => existsSync(join(ROOT, path))).map(read), 'iOS'));
   for (const { path, line, rule, message } of findings) console.log(`${path}:${line}: error [${rule}] ${message}`);
   console.log(`${files.length} Swift files, ${findings.length} finding(s)`);
   if (findings.length > 0) process.exitCode = 1;

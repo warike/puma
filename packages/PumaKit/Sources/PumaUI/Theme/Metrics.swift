@@ -110,6 +110,26 @@ public enum Metrics {
     public static let shortcutField: CGFloat = 240
     public static let shortcutsSheet = CGSize(width: 680, height: 640)
 
+    /// The iPhone and the iPad.
+    public enum Phone {
+        /// The Puma keyboard is as tall in every state: room for the words over the pill is always kept.
+        public static let keyboard: CGFloat = 268
+        public static let words: CGFloat = 76
+        public static let mic: CGFloat = 76
+        public static let key: CGFloat = 46
+        public static let keyWidth: CGFloat = 64
+        public static let keys: CGFloat = 900
+        public static let pill: CGFloat = 56
+        public static let pillWidth: CGFloat = 340
+        public static let bars: CGFloat = 130
+        /// The pill's round buttons: a 44-point target, the least a finger needs.
+        public static let dot: CGFloat = 44
+        /// A note's line in the list is never shorter than a finger's target.
+        public static let row: CGFloat = 44
+        public static let page: CGFloat = 640
+        public static let start: CGFloat = 420
+    }
+
     /// The pill at the side of the screen.
     public enum Side {
         /// The window it stands in: room for the widest and tallest thing beside it.
