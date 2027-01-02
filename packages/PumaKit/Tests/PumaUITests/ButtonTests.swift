@@ -17,7 +17,8 @@ import Testing
         case noPaste, summaries, claudeWaiting, wrongCode, chatgptWaiting, toolMissing, noNetwork, connected
         case opening, tookTooLong, codeExpired, refused, signedOut, notChosen, macOff, macOffNote
         case shortcuts, shortcutListening, shortcutConflict, shortcutSaved
-        case phoneNotes, phoneFreshNotes, phoneRecording, phoneDictation, phoneDictationReady, phoneSettings, keyboardReady, keyboardListening
+        case phoneNotes, phoneFreshNotes, phoneRecording, phoneDictation, phoneDictationReady, phoneSettings
+        case keyboardReady, keyboardGettingReady, keyboardListening, keyboardWriting, keyboardEmail, keyboardDigits, keyboardBusy
         case phoneWelcomeMicrophone, phoneWelcomeKeyboard, phoneWelcomeFullAccess, phoneWelcomeTry
         case phoneNoteThoughts, phoneNoteTranscript, phoneNoteSummary, phoneSearchEmpty, phoneSearchResults, phoneSearchList
         case phoneBar, phoneMistake, phoneFolded, phoneAllSet, phoneMeetings
@@ -391,8 +392,9 @@ struct Button: Hashable {
             await signIn()
         case .phoneAllSet: bench.calendar.show([])
         case .phoneMeetings: bench.calendar.show([MeetingEvent(id: "b", title: "Supplier call", start: soon.addingTimeInterval(-600), end: soon.addingTimeInterval(1_800))])
-        case .phoneNotes, .phoneFreshNotes, .phoneRecording, .phoneBar, .phoneMistake, .phoneFolded, .keyboardReady, .keyboardListening, .phoneNoteThoughts,
-             .phoneNoteTranscript, .phoneNoteSummary, .phoneSearchEmpty, .phoneSearchResults, .phoneSearchList, .phoneDictation, .phoneDictationReady, .phoneSettings,
+        case .phoneNotes, .phoneFreshNotes, .phoneRecording, .phoneBar, .phoneMistake, .phoneFolded, .keyboardReady, .keyboardGettingReady, .keyboardListening,
+             .keyboardWriting, .keyboardEmail, .keyboardDigits, .keyboardBusy, .phoneNoteThoughts, .phoneNoteTranscript, .phoneNoteSummary,
+             .phoneSearchEmpty, .phoneSearchResults, .phoneSearchList, .phoneDictation, .phoneDictationReady, .phoneSettings,
              .phoneWelcomeMicrophone, .phoneWelcomeKeyboard, .phoneWelcomeFullAccess, .phoneWelcomeTry:
             await handheld?.settle()  // see Handheld
         }

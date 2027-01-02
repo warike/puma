@@ -81,7 +81,7 @@ import Testing
         phone.endReady()
         #expect(bench.app.recorder.mode == .dictating)
         #expect(!line.answers.contains(.closed(.timedOut)))
-        guard case .listening(let heard, _, _) = line.answers.last else { Issue.record("not listening: \(line.answers)"); return }
+        guard case .listening(let heard, _, _, _) = line.answers.last else { Issue.record("not listening: \(line.answers)"); return }
         #expect(heard == id)
     }
 
@@ -110,13 +110,6 @@ import Testing
         #expect(ReadyBar.minutes(until: .at(now.addingTimeInterval(90)), at: now) == 2)
         #expect(ReadyBar.minutes(until: .at(now.addingTimeInterval(20)), at: now) == 1)
         #expect(ReadyBar.minutes(until: .noEnd, at: now) == nil)
-    }
-
-    /// The keyboard's mark says the clock time the ready time ends at, and with no end only "Ready".
-    @Test func theKeyboardsMarkSaysTheEndOrOnlyReady() {
-        let end = Date(timeIntervalSinceReferenceDate: 820_000_000)
-        #expect(ReadyMark.words(.at(end)) == "Ready until \(end.time)")
-        #expect(ReadyMark.words(.noEnd) == "Ready")
     }
 
     /// Made ready at a time off the minute, with 5 minutes chosen: the bar says 5 at once, and 4 a minute later, as the

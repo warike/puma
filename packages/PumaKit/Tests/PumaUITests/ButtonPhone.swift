@@ -12,9 +12,11 @@ import Testing
     let window: NSWindow
     private let phone: PhoneApp?
     private let keyboard: KeyboardModel?
+    private let typing = TypingModel()
     private let link: HandApp
-    /// The keys of the keyboard that typed into the field, in order.
-    private var typed: [KeyboardModel.HostKey] = []
+    /// What the keyboard's keys did to the field, in order, and how often its mark opened Puma on its notes.
+    private var typed: [Typing.Edit] = []
+    private var openedPuma = 0
 
     /// Nil in a place of the Mac's.
     init?(_ place: ButtonTests.Place, app: AppModel) {
@@ -70,16 +72,23 @@ import Testing
             self.phone = phone
             keyboard = nil
             content = AnyView(PhoneShell(phone: phone))
-        case .keyboardReady, .keyboardListening:
+        case .keyboardReady, .keyboardGettingReady, .keyboardListening, .keyboardWriting, .keyboardEmail, .keyboardDigits, .keyboardBusy:
             let keyboard = KeyboardModel(link: link)
-            link.say(.ready(until: .at(Date().addingTimeInterval(200))))
-            if place == .keyboardListening {
+            link.say(place == .keyboardGettingReady ? .gettingReady : .ready(until: .at(Date().addingTimeInterval(200))))
+            if place == .keyboardListening || place == .keyboardWriting {
                 keyboard.tapMic()
-                if let id = link.asks.last?.id { link.say(.listening(id: id, levels: [0.2, 0.6, 0.4], words: "Bring the blue folder")) }
+                if let id = link.asks.last?.id { link.say(.listening(id: id, levels: [0.2, 0.6, 0.4], words: "Bring the blue folder", microphone: "ACME Microphone")) }
+                if place == .keyboardWriting { keyboard.finish() }
             }
+            // The notetaker has the microphone: the tap started nothing, and the bar says so.
+            if place == .keyboardBusy {
+                keyboard.tapMic()
+                link.say(.closed(.busy))
+            }
+            typing.enter(place == .keyboardEmail ? Field(kind: .email, returnKey: .go) : place == .keyboardDigits ? Field(kind: .digits) : Field())
             phone = nil
             self.keyboard = keyboard
-            content = AnyView(KeyboardPage(keyboard: keyboard, needsGlobe: true))
+            content = AnyView(KeyboardPage(keyboard: keyboard, typing: typing, needsGlobe: true))
         default: return nil
         }
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 390, height: 844), styleMask: [.borderless], backing: .buffered, defer: false)
@@ -87,7 +96,8 @@ import Testing
         window.ignoresMouseEvents = true
         window.alphaValue = 0
         window.contentView = NSHostingView(rootView: content)
-        keyboard?.onKey = { [weak self] in self?.typed.append($0) }
+        typing.onEdit = { [weak self] in self?.typed.append($0) }
+        keyboard?.onOpenPuma = { [weak self] in self?.openedPuma += 1 }
         window.orderFront(nil)
     }
 
@@ -96,7 +106,7 @@ import Testing
     func look() -> [Change: String] {
         [.page: "\(String(describing: phone?.reading)) \(String(describing: phone?.page)) \(String(describing: phone?.settingsOver)) \(String(describing: phone?.welcome?.step))",
          .panel: "\(String(describing: phone?.recording)) \(String(describing: phone?.search.stage)) \(String(describing: phone?.dictationSearch)) \(phone?.readyUntil != nil)",
-         .asked: "\(link.asks.map(\.act)) \(link.opened)", .typed: "\(typed)"]
+         .asked: "\(link.asks.map(\.act)) \(link.opened) \(openedPuma)", .typed: "\(typed) \(typing.plane)"]
     }
 
     /// What the place started has come: the notes a search finds.

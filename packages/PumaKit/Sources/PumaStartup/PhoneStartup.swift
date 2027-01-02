@@ -24,7 +24,7 @@ import PumaUI
                                 calls: NoCalls(), typer: KeyboardTyper(line: line) { Clipboard.copy($0) }, keys: NoShortcuts(),
                                 access: PhoneAccess(hearsFile: hearsFile), signIn: NoSignIn(), meaning: MacMeaning())
         let phone = PhoneApp(app: AppModel(services: services, preferences: preferences), line: line, keepOn: { sounds.keepOn(until: $0) }, input: { sounds.input },
-                             welcome: store)
+                             microphone: { sounds.microphoneName }, welcome: store)
         sounds.onMove = { [weak phone] _ in phone?.inputMoved() }
         return phone
     }

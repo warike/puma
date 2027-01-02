@@ -2,7 +2,7 @@ import PumaCore
 import SwiftUI
 
 /// The recording sheet: the words as they are heard, at the top and larger; what Puma hears, until it is closed; and at
-/// its foot the line about asking the room and the pill that stops it. One surface: the sheet's own ground.
+/// its foot the line about asking the room and the black bar that stops it. One surface: the sheet's own ground.
 struct RecordingPage: View {
     let phone: PhoneApp
 

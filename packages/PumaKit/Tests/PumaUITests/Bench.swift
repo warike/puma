@@ -17,7 +17,7 @@ import PumaMocks
     let signIn: ScriptedSignIn
     let voices: ScriptedVoices
 
-    init(speech: ScriptedSpeech = ScriptedSpeech(Bench.said), voices: [VoiceStretch] = [], notes: [Note] = [],
+    init(speech: any SpeechService = ScriptedSpeech(Bench.said), voices: [VoiceStretch] = [], notes: [Note] = [],
          canType: Bool = true, microphone: Permission = .granted, calls: [AppSound] = [], writing: ScriptedWriting = ScriptedWriting(),
          voicesWait: Gate? = nil, signIn: ScriptedSignIn = ScriptedSignIn(logins: [.claude: .signedIn(Account(plan: "Claude Pro", isOwnLogin: true))]),
          meaning: ScriptedMeaning = ScriptedMeaning()) async {

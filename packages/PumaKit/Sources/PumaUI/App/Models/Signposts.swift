@@ -8,7 +8,7 @@ import os
     public enum Interval: CaseIterable {
         /// The keyboard's model is made → its view first appears.
         case keyboardLoad
-        /// A key of the host's own (space, delete, return) is pressed → the text is in the field.
+        /// UIKit hands the keys a finger's touch that types (a lift, a delete, a repeat, an accent) → the text is in the field.
         case keyPress
         /// The round mic is tapped → the app says it listens.
         case micToListening
@@ -28,6 +28,12 @@ import os
         }
     }
 
+    /// How an interval ended when it did not end as its name says.
+    public enum Outcome {
+        /// The mic's tap got no answer and Puma was opened instead: not a time to listening.
+        case pumaOpened
+    }
+
     private static let poster = OSSignposter(subsystem: "tech.warike.puma", category: "Bench")
     private static var open: [Interval: OSSignpostIntervalState] = [:]
 
@@ -40,5 +46,13 @@ import os
     public static func end(_ interval: Interval) {
         guard let state = open.removeValue(forKey: interval) else { return }
         poster.endInterval(interval.name, state)
+    }
+
+    /// Ends `interval` under the name of how it ended instead (docs/bench.md): the bench counts it apart.
+    public static func end(_ interval: Interval, as outcome: Outcome) {
+        guard let state = open.removeValue(forKey: interval) else { return }
+        switch outcome {
+        case .pumaOpened: poster.endInterval(interval.name, state, "Puma opened")
+        }
     }
 }

@@ -243,3 +243,31 @@ Simulator numbers, as the ground a phone's numbers will be compared with: one Ma
 A Release build of the after tree for the simulator: the keyboard is 4,875,280 bytes and has none of those symbols either, and the app holds no `RecordedMicrophone` symbol (`nm -a`; `PhoneSound` has 252, so the check reads the binary).
 
 At launch the app asked the sound system for its input on the main thread; in two crash reports of a simulator build it gave no answer for about 9 s and iOS ended the app. After, the main thread only starts the open: the engine answers on a queue of its own, and no answer within 3 s counts as a failure (`PhoneSoundTests.theMainActorIsFreeWhileTheSoundSystemHangs`). How long each step takes on a phone is measured with the signposts in [bench.md](bench.md#the-phone-and-its-keyboard-signposts).
+
+## The Puma keyboard on the simulator (R17)
+
+Before is the keyboard of `ios/app` at fac8cf5: the mic and four keys of the host's own (space, delete, return, the globe). After is this row at 622d00c: the letter keys of the glass design, typing without Puma, and the listening pane. Fixed is this row with the two fixes below.
+
+**How it was read.** The keyboard is a Release build for an iOS 26.2 iPhone simulator, put into the Debug app (only a Debug app hears a recording; a Release one would ask for the simulator's microphone, which is the Mac's own). A UI test holds the keyboard in each state while the Mac reads the keyboard's process with `footprint` (three reads a second apart), and `vmmap --summary` and `heap` in runs of their own, since they stop the process: at rest with the letters shown, while it listens with the words heard, after ✓, and after the keyboard went away and came back four more times, with a dictation each time. Three runs each, one Mac with Xcode 26; the three agreed within 1 MB. Simulator numbers are for comparing two trees, not for the budgets: about 23 MB of the simulator's footprint is dyld's own memory and the system libraries' `__DATA`, which a phone shares through its shared cache.
+
+| Keyboard memory (`footprint`, MB) | Budget | Before | After | Fixed |
+| --- | --- | --- | --- | --- |
+| At rest, the letters shown | 30 | 42 | 48-49 | 47 |
+| Listening, the words heard | 35 | 44 | 50 | 48-49 |
+| After ✓ | | 44 | 52 | 49-50 |
+| Shown again four more times | | 46 | 73-74 | 54-56 |
+| Most over the run (`phys_footprint_peak`) | | 49 | 74-75 | 57-59 |
+| Keyboard code (Release binary) | | 5,175,040 bytes | 6,052,416 bytes | 6,052,416 bytes |
+
+**Where it went.** Each part was turned off in a copy of after, one at a time, and the heap read with it:
+
+- **Every showing kept the keyboard before it: +21 MB after four.** iOS makes a new controller each time the keyboard shows again, in the same process, and keeps the input view of the one that went. The SwiftUI view stood in it, so each went on living with its models and about 5 MB of SwiftUI's graph for the keys: after five showings the heap held five `_UIHostingView<KeyboardShell>`, five `KeyboardModel`s and 155 keys. Before leaked the same way, but its view was four keys. Fixed: the host takes its view out when it goes (`KeyboardHost`'s `deinit`, `KeyboardHostTests.aKeyboardThatWentLeavesNothingInTheViewIOSKeeps`), and one hosting view is left: 74 to 55 MB.
+- **The letter keys: +8 MB at rest.** Without them the keyboard is 40 MB. The heap has 4.9 MB more, in 47,000 more blocks: the values SwiftUI tracks for each key, its accessibility, its button style, and the graph's own pages. A button each, with its style and gestures, was 2 MB of it: a key is now a view that VoiceOver presses, as it was (the surface over the keys takes the fingers): 49 to 47 MB.
+- **Not where it went:** the keys' hard edge (a shadow each: no change), the glass under the keys (one `glassEffect` for the whole keyboard, not one a key: 1 MB, within a run's spread), the touch surface (none), the input view that clicks (none), the fonts (1 MB of files, mapped and clean), and the letters while Puma listens (they are not built). The listening pane adds 1-2 MB, the words and the bars.
+- **Left, a follow-up:** each showing still adds about 1.5 MB (iOS keeps the old input views, five after five showings, each now empty), against about 0.5 MB before. Whether a phone does the same, and whether the keyboard's own input view (`KeyboardHost.ground()`, for the clicks) or the system's is the one kept, is to be read on a phone.
+
+**What it would take to meet 30 and 35 MB.** The simulator cannot say whether a phone meets them; a phone in Release, with Instruments' allocations, can. If it does not, the keys are the part that is left: drawing the keyboard as one view (one `Canvas` for the keys, and one accessibility element a key made by hand for VoiceOver) in place of a SwiftUI view a key would take back up to the 7 MB the keys cost here, without changing the look. That changes how the keys are built, and is its own row.
+
+- **The three times are not measured.** `phone-moments.sh` streams the simulator's log for the signposts of [bench.md](bench.md#the-phone-and-its-keyboard-signposts), and it read none: `log stream` does not show signposts, and `log show --signpost` read after the walk found none either. Reading them needs a trace (`xctrace record`, as bench.md says) or `XCTOSSignpostMetric` in the walk; until then no time is given, and none is estimated.
+- **Speech stays out of the keyboard.** Its binary has no speech or engine symbols (`nm`: tinyasr, FluidAudio, SpeechEngine, AVAudioEngine, SFSpeech: 0 before and after) and links none of their libraries (`otool -L`: 0).
+- **What the code does for the times.** A key press redraws only the keys' own view, and only where the plane, the field or the finger changed; the keys' places are worked out once per width and rows; the keys themselves are one view that is skipped when nothing they draw changed; a long dictation's live words are cut to their newest 400 characters; and the letters are not built while Puma listens. Tests hold each of these (`TypingModelTests.aPressThatChangesNoKeyRedrawsNone`, `KeyboardPartsTests.onlyTheSideThatShowsIsBuilt`, `KeyboardPartsTests.liveWordsTakeOnlyTheirEnd`).

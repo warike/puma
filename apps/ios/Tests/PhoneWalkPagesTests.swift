@@ -44,4 +44,33 @@ extension PhoneWalkTests {
         choice.tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "value ==[c] '15 minutes'")).firstMatch.waitForExistence(timeout: 5))
     }
+
+    /// The host app's field with the Puma keyboard up.
+    func pumaKeyboard(in host: XCUIApplication) -> (field: XCUIElement, keyboard: XCUIElement) {
+        let field = host.textFields.firstMatch
+        // A second tap on a field that has the keyboard opens the edit menu over it.
+        if !((field.value(forKey: "hasKeyboardFocus") as? Bool) ?? false) { field.tap() }
+        // The test runner may bring its own keyboard first: the globe goes round to the Puma keyboard.
+        let keyboard = host.otherElements["Puma keyboard"]
+        let globe = host.buttons.matching(NSPredicate(format: "label ==[c] 'Next keyboard' OR identifier ==[c] 'Next keyboard'")).firstMatch
+        for _ in 0..<3 where !keyboard.waitForExistence(timeout: 5) {
+            add(XCTAttachment(string: host.debugDescription))
+            if globe.exists { globe.tap() }
+        }
+        XCTAssertTrue(keyboard.buttons["Dictate"].waitForExistence(timeout: 10))
+        return (field, keyboard)
+    }
+
+    /// ✓ is on once Puma says it listens: the walk taps it then, not as soon as it shows.
+    func finish(in host: XCUIApplication) {
+        let tick = host.buttons["Finish and paste"]
+        expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: tick)
+        waitForExpectations(timeout: 10)
+        tick.tap()
+    }
+
+    func fieldGets(_ words: String, _ field: XCUIElement) {
+        expectation(for: NSPredicate(format: "value CONTAINS[c] %@", words), evaluatedWith: field)
+        waitForExpectations(timeout: 30)
+    }
 }

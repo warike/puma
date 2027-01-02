@@ -20,13 +20,10 @@ extension Metrics {
         public static let letterRadius: CGFloat = 9
         /// The round top corners of the keyboard's glass, as iOS 26 draws its own.
         public static let groundRadius: CGFloat = 28
-        /// How many keys of the top row the keyboard is wide: the unit every other key is measured in.
-        public static let row: Double = 10
-        /// How many keys of the top row wide: shift and delete, `123` and return, the two beside the globe, the space.
-        public static let shift: Double = 1.5
-        public static let wideKey: Double = 2.5
-        public static let globe: Double = 1.25
-        public static let space: Double = 5
+        /// How far the letter over a held key, and the accents of a held letter, stand above it.
+        public static let balloonLift: CGFloat = 12
+        /// How small a word on a key may get to fit it, as a share of its size.
+        public static let leastWord: CGFloat = 0.6
 
         /// The bars that are heard while the keyboard listens: the middle of what it shows, larger than the island's.
         public static let soundBar: CGFloat = 4

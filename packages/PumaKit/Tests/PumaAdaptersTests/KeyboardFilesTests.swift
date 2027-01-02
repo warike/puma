@@ -27,6 +27,16 @@ import Testing
         #expect(opened == 1)
     }
 
+    /// The answers the keyboard's dictation follows go across whole: getting ready, and the microphone heard with.
+    @Test func gettingReadyAndTheMicrophoneGoAcross() throws {
+        let place = try folder(), id = UUID()
+        let keyboard = FileAppLink(folder: place) {}, app = FileKeyboardLine(folder: place)
+        app.answer(.gettingReady)
+        #expect(keyboard.line?.answer == .gettingReady)
+        app.answer(.listening(id: id, levels: [0.5], words: "Move the", microphone: "ACME Microphone"))
+        #expect(keyboard.line?.answer == .listening(id: id, levels: [0.5], words: "Move the", microphone: "ACME Microphone"))
+    }
+
     @Test func eachFileHasOneWriter() throws {
         let place = try folder()
         let keyboard = FileAppLink(folder: place) {}, app = FileKeyboardLine(folder: place)
