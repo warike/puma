@@ -21,7 +21,7 @@ import Testing
         case keyboardReady, keyboardGettingReady, keyboardListening, keyboardWriting, keyboardEmail, keyboardDigits, keyboardBusy
         case phoneWelcomeMicrophone, phoneWelcomeKeyboard, phoneWelcomeFullAccess, phoneWelcomeTry
         case phoneNoteThoughts, phoneNoteTranscript, phoneNoteSummary, phoneSearchEmpty, phoneSearchResults, phoneSearchList
-        case phoneBar, phoneMistake, phoneFolded, phoneAllSet, phoneMeetings
+        case phoneBar, phoneMistake, phoneFolded, phoneAllSet, phoneMeetings, phoneToast
         case toastWindow, toastStack, notchToast, assigning, answer, homeSettings
     }
 
@@ -390,6 +390,10 @@ struct Button: Hashable {
         case .summaries, .claudeWaiting, .wrongCode, .chatgptWaiting, .toolMissing, .noNetwork, .connected, .opening, .tookTooLong, .codeExpired, .refused,
              .signedOut, .notChosen, .macOff:
             await signIn()
+        // The microphone refused: the Mac's toast over the record button, with Turn on and its cross.
+        case .phoneToast:
+            app.toasts.show(.noMicrophone { [access = bench.access] in access.open(.microphone) })
+            await handheld?.settle()
         case .phoneAllSet: bench.calendar.show([])
         case .phoneMeetings: bench.calendar.show([MeetingEvent(id: "b", title: "Supplier call", start: soon.addingTimeInterval(-600), end: soon.addingTimeInterval(1_800))])
         case .phoneNotes, .phoneFreshNotes, .phoneRecording, .phoneBar, .phoneMistake, .phoneFolded, .keyboardReady, .keyboardGettingReady, .keyboardListening,

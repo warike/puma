@@ -23,7 +23,7 @@ import Testing
         let content: AnyView, link = HandApp()
         self.link = link
         switch place {
-        case .phoneNotes, .phoneFreshNotes, .phoneRecording, .phoneBar, .phoneMistake, .phoneFolded, .phoneAllSet, .phoneMeetings, .phoneNoteThoughts,
+        case .phoneNotes, .phoneFreshNotes, .phoneRecording, .phoneBar, .phoneMistake, .phoneFolded, .phoneAllSet, .phoneMeetings, .phoneToast, .phoneNoteThoughts,
              .phoneNoteTranscript, .phoneNoteSummary, .phoneSearchEmpty, .phoneSearchResults, .phoneSearchList, .phoneDictation, .phoneDictationReady,
              .phoneSettings:
             let line = HandKeyboard(), phone = PhoneApp(app: app, line: line)
