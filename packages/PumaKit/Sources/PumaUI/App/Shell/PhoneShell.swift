@@ -1,8 +1,9 @@
 import PumaCore
 import SwiftUI
 
-/// The app on the iPhone and the iPad: the first start until it is finished, then the Notetaker's and the Dictation's tabs, the notetaker while it runs, or the
-/// note that is read. Settings open over the Dictation page, with iOS's own back button to it.
+/// The app on the iPhone and the iPad: the first start until it is finished, then the Notetaker's and the Dictation's
+/// tabs, the notetaker while it runs, or the note that is read. Settings open over the Dictation page, with iOS's own
+/// back button to it.
 public struct PhoneShell: View {
     @Bindable private var phone: PhoneApp
 
