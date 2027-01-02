@@ -58,6 +58,15 @@ public struct WordButtonStyle: ButtonStyle {
 }
 
 extension View {
+    /// On touch, a small button takes presses across a finger's room around it, `Metrics.touch`; the Mac's pointer needs none.
+    @ViewBuilder func touchRoom() -> some View {
+        #if os(macOS)
+        self
+        #else
+        frame(minWidth: Metrics.touch, minHeight: Metrics.touch).contentShape(.rect)
+        #endif
+    }
+
     fileprivate func pressed(_ configuration: ButtonStyleConfiguration) -> some View { opacity(configuration.isPressed ? Opacity.pressed : 1).contentShape(.rect) }
 }
 
@@ -125,7 +134,7 @@ public struct IconButton: View {
     public var body: some View {
         Button(action: act) {
             Image(systemName: symbol).font(Typeface.symbol(13)).foregroundStyle(!isEnabled ? Palette.faint : isFilled ? Palette.ink : Palette.soft)
-                .frame(width: size, height: size).edgeIcon(name, radius: Metrics.controlRadius).hoverHighlight(isSelected: isFilled)
+                .frame(width: size, height: size).edgeIcon(name, radius: Metrics.controlRadius).hoverHighlight(isSelected: isFilled).touchRoom()
         }
         .buttonStyle(.plain).tip(name, isBelow: isTipBelow, edge: edge)
     }

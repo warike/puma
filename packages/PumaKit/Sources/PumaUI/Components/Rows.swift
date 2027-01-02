@@ -174,7 +174,7 @@ extension View {
     public func tagged() -> some View { padding(.horizontal, Space.s).frame(height: Metrics.tag).surface(.card, radius: Metrics.rowRadius) }
 
     /// A quiet message over a list.
-    public func banner() -> some View { padding(.horizontal, Space.m).frame(height: Metrics.transcriptBar).surface(.quiet, radius: Metrics.controlRadius) }
+    public func banner() -> some View { padding(.horizontal, Space.m).frame(minHeight: Metrics.transcriptBar).surface(.quiet, radius: Metrics.controlRadius) }
 }
 
 /// One of the pages of a note.

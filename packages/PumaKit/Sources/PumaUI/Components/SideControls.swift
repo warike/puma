@@ -73,19 +73,58 @@ struct SideName: View {
     }
 }
 
-/// The capsule while something is recorded.
+/// The capsule while something is recorded: upright at the side of the Mac's screen, or lying down as the phone's black
+/// bar over the tabs. Both are the same black, with the same line around it.
 public struct SideCapsule<Content: View>: View {
-    private let height: CGFloat
+    /// How it stands: upright and as tall as asked, or lying as a bar as wide as its room.
+    public enum Stand: Equatable { case upright(height: CGFloat), lying }
+    private let stand: Stand
     private let content: Content
 
-    public init(height: CGFloat, @ViewBuilder content: () -> Content) {
-        self.height = height
+    public init(height: CGFloat, @ViewBuilder content: () -> Content) { self.init(.upright(height: height), content: content) }
+
+    public init(_ stand: Stand, @ViewBuilder content: () -> Content) {
+        self.stand = stand
         self.content = content()
     }
 
     public var body: some View {
-        VStack(spacing: Space.s) { content }.padding(.vertical, Space.edge).frame(width: Metrics.Side.width, height: height)
-            .modifier(SideFill(radius: Metrics.Side.radius))
+        switch stand {
+        case .upright(let height):
+            VStack(spacing: Space.s) { content }.padding(.vertical, Space.edge).frame(width: Metrics.Side.width, height: height)
+                .modifier(SideFill(radius: Metrics.Side.radius))
+        case .lying:
+            HStack(spacing: Space.m) { content }.padding(.leading, Space.l).padding(.trailing, Space.edge)
+                .frame(maxWidth: .infinity, minHeight: Metrics.Phone.pill, maxHeight: Metrics.Phone.pill).modifier(SideFill(radius: Metrics.Phone.pill / 2))
+        }
+    }
+}
+
+/// The black bar the phone's recording sheet shrinks into, over the tabs: the bars, the time and the note's name, and a
+/// round Stop. A tap anywhere else brings the sheet back. Where the bar is narrow the name goes whole before the time does.
+public struct RecordingBar: View {
+    private let name: String
+    private let time: String
+    private let levels: [Double]
+    private let open: () -> Void
+    private let stop: () -> Void
+
+    public init(name: String, time: String, levels: [Double], open: @escaping () -> Void, stop: @escaping () -> Void) {
+        self.name = name
+        self.time = time
+        self.levels = levels
+        self.open = open
+        self.stop = stop
+    }
+
+    public var body: some View {
+        SideCapsule(.lying) {
+            SoundBars(levels, look: .noting).accessibilityHidden(true)
+            LiveWords(name, in: .bar(time: time)).frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityAddTraits(.isButton).accessibilityHint("Shows the recording").accessibilityAction(open)
+            RoundButton(.symbol("stop.fill"), "Stop", tone: .dark, size: .key, act: stop)
+        }
+        .contentShape(.capsule).onTapGesture(perform: open)
     }
 }
 

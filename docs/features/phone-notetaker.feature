@@ -41,3 +41,27 @@ Feature: Puma on the iPhone and the iPad
   Scenario: The Puma keyboard keeps its height
     Then the keyboard is as tall ready, recording, after the text, and while Puma is not listening
     And the words over the pill have the pill's two edges
+
+  Scenario: A note's row says where its note stands
+    Given the Notetaker's list
+    Then a saved note's card shows its name and its time
+    And the note being recorded says "Recording" in green, and the one being summed up says "Writing the summary…"
+    And the open note is marked, and every card is at least as tall as a finger's target
+
+  Scenario: The calendar card folds
+    Given the calendar is not connected
+    When I press the round − on its card
+    Then the card folds to one slim row with Connect
+    And once the calendar is connected and nothing more comes today, the card says "All set for the day"
+
+  Scenario: The black bar keeps the time
+    Given the recording sheet is pulled down into the black bar
+    When the bar is too narrow for the note's name
+    Then the name goes whole and the time stays, never "Ne…"
+    And a tap on the bar brings the sheet back, and its round Stop stops
+
+  Scenario: A dictation slides open
+    Given the Dictation list on a phone
+    When I slide a dictation to the left
+    Then Copy and Move to Trash show at its end
+    And VoiceOver offers both as the dictation's actions without a slide

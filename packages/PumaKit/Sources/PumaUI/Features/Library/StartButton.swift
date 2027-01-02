@@ -6,6 +6,6 @@ struct StartButton: View {
     let app: AppModel
 
     var body: some View {
-        Button(app.recorder.mode == .noting ? "Recording…" : "Start Notetaker", systemImage: "record.circle") { app.startOrShowNotetaker() }.buttonStyle(.filled())
+        NotetakerStart(isRecording: app.recorder.mode == .noting) { app.startOrShowNotetaker() }
     }
 }
