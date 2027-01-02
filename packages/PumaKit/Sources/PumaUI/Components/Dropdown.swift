@@ -3,6 +3,8 @@ import SwiftUI
 /// At the end of a row in Settings: the choice made, and a list to choose from. The list is Puma's own card, drawn above
 /// the page by `dropdownLayer`, so no later row covers it and no sheet cuts it. One of several, or any of many ticked.
 /// Every dropdown is as wide as the others; a long choice is cut, and the whole of it shows under the pointer.
+/// On the iPhone and the iPad it is the system's own menu instead: the choice in grey with the up and down arrows, drawn
+/// once by its label, and the choices ticked by the system.
 public struct Dropdown<Value: Hashable>: View {
     private struct Choice: Identifiable { let id: Value, name: String }
     private let name: String
@@ -36,11 +38,13 @@ public struct Dropdown<Value: Hashable>: View {
 
     /// What the button says: the choice, or the ticked ones. A choice that is no line, like a microphone that is gone,
     /// asks for one.
-    private var shown: String {
-        let chosen = choices.filter { isChosen($0.id) }.map(\.name)
-        return chosen.isEmpty ? isMany ? "None" : "Choose…" : chosen.joined(separator: ", ")
+    private var shown: String { Self.shown(choices.filter { isChosen($0.id) }.map(\.name), isMany: isMany) }
+
+    static func shown(_ chosen: [String], isMany: Bool) -> String {
+        chosen.isEmpty ? isMany ? "None" : "Choose…" : chosen.joined(separator: ", ")
     }
 
+    #if os(macOS)
     public var body: some View {
         Button(action: toggle) {
             HStack(spacing: Space.s) {
@@ -63,6 +67,31 @@ public struct Dropdown<Value: Hashable>: View {
     }
 
     private func toggle() { dropdowns?.open = isOpen ? nil : name }
+    #else
+    /// The system adds no arrows of its own to the menu: its label already draws them, once.
+    static var systemArrows: Visibility { .hidden }
+
+    public var body: some View {
+        OpenableMenu(title: name) { items } label: { SettingValue(value: shown, arrow: .menu) }
+            .menuIndicator(Self.systemArrows)
+            // Any of many: the menu stays open for the next tick, as the Mac's list does.
+            .menuActionDismissBehavior(isMany ? .disabled : .automatic)
+            .accessibilityValue(shown)
+    }
+
+    /// One of several is the system's picker, which ticks the one chosen; any of many is a switch for each, ticked while on.
+    @ViewBuilder private var items: some View {
+        if isMany {
+            ForEach(choices) { choice in Toggle(choice.name, isOn: .choice(isChosen(choice.id)) { _ in pick(choice.id) }) }
+        } else {
+            let values = choices.map(\.id), pick = pick
+            Picker(name, selection: .choice(choices.firstIndex { isChosen($0.id) } ?? -1) { pick(values[$0]) }) {
+                ForEach(Array(choices.enumerated()), id: \.element.id) { place, choice in Text(choice.name).tag(place) }
+            }
+            .pickerStyle(.inline).labelsHidden()
+        }
+    }
+    #endif
 
     /// The open list, handed up with where its dropdown is; none while it is closed.
     private var list: (Anchor<CGRect>) -> OpenDropdown? {

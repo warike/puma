@@ -59,8 +59,8 @@ const STORES = ['PumaAdapters', 'PumaLink', 'PumaStartup', 'PumaCheck'].map((mod
 /** What only macOS has. The folders that are the Mac's own may use it freely. */
 const MAC_ONLY = /^import (AppKit|Carbon|CoreAudio|EventKit)\b|\bNS(Color|Font|Image|Window|Panel|View|Application|Workspace|Pasteboard|Screen|Event|Menu|MenuItem|Hosting\w*|Appearance|Toolbar|Cursor|RunningApplication)\b|\.onExitCommand\b|\.radioGroup\b|\.borderlessButton\b|\bCGEvent\w*|\bAXIsProcessTrusted|\bProcess\(\)/;
 const MAC_OWN = [`${KIT}/PumaAdapters/Mac/`, `${KIT}/PumaCheck/`, 'apps/macos/'];
-/** What asks for the microphone or opens it. */
-const MICROPHONE = /\brequestRecordPermission\b|\brecordPermission\b|\.inputNode\b|\.playAndRecord\b|\.record\b\s*[,)]/;
+/** What asks for the microphone or opens it. `RoundButton(.record, …, size: .record)` is the red dot of a button and its size, and opens nothing. */
+const MICROPHONE = /\brequestRecordPermission\b|\brecordPermission\b|\.inputNode\b|\.playAndRecord\b|(?<!\bRoundButton\(\s*|\bsize:\s*)\.record\b\s*[,)]/;
 /** Stand-ins for tests that the apps reach only in a build for development. */
 const DEBUG_ONLY = /\bRecordedMicrophone\b/;
 /** In a Mac folder, and the iPhone's too: the notes are kept in files the same way on both. */

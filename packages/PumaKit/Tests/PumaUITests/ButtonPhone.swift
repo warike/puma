@@ -22,14 +22,20 @@ import SwiftUI
         let content: AnyView, link = HandApp()
         self.link = link
         switch place {
-        case .phoneNotes, .phoneFreshNotes, .phoneRecording:
+        case .phoneNotes, .phoneFreshNotes, .phoneRecording, .phoneBar, .phoneMistake, .phoneFolded, .phoneAllSet, .phoneMeetings:
             let line = HandKeyboard(), phone = PhoneApp(app: app, line: line)
             // The keyboard has written once, so it has Full Access; a fresh phone has not heard it yet.
             if place != .phoneFreshNotes {
                 line.write(KeyboardAsk(id: UUID(), act: .finish, isShowing: true, beat: Date()))
                 phone.wake()
             }
-            if place == .phoneRecording { phone.startNotetaker() }
+            if [.phoneRecording, .phoneBar].contains(place) { phone.startNotetaker() }
+            if place == .phoneBar { phone.pullDown() }
+            if place == .phoneFolded { app.preferences.foldsCalendar = true }
+            // A short note, as the notetaker tells it: the page asks whether it was started by mistake.
+            if place == .phoneMistake, let short = app.notes.saved.first(where: { $0.title == "Hallway chat" })?.id {
+                for news in [NotetakerModel.News.began(short), .stopped(short), .short(short)] { app.notetaker.onNews(news) }
+            }
             self.phone = phone
             keyboard = nil
             content = AnyView(PhoneShell(phone: phone))
@@ -62,9 +68,9 @@ import SwiftUI
         window.orderFront(nil)
     }
 
-    /// What a press here can change besides the app: the note that is read, the keyboard's asks and its keys.
+    /// What a press here can change besides the app: the note that is read, the recording sheet, the keyboard's asks and its keys.
     func look() -> [Change: String] {
-        [.page: "\(String(describing: phone?.reading))", .asked: "\(link.asks.map(\.act)) \(link.opened) \(openedPuma)", .typed: "\(typed) \(typing.plane)"]
+        [.page: "\(String(describing: phone?.reading))", .panel: "\(String(describing: phone?.recording))", .asked: "\(link.asks.map(\.act)) \(link.opened) \(openedPuma)", .typed: "\(typed) \(typing.plane)"]
     }
 }
 #endif

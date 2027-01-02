@@ -132,6 +132,10 @@ const SPELLINGS = [
   ['raw-control', SCREEN, view('Menu("More") { Button("a") { go() } }'), view('MoreMenu { Toggle("a", isOn: $on) }')],
   ['raw-control', SCREEN, view('Slider(value: $level)'), view('Dropdown("a", selection: $on, choices: choices)')],
   ['raw-control', SCREEN, view('Picker("Theme", selection: $theme) { Text("Dark") }'), view('Dropdown("Theme", selection: $theme, choices: choices)')],
+  ['raw-control', SCREEN, view('Text("a").searchable(text: $text)'), view('Text("a").pageSearch("Titles and words", text: text) { text = $0 }')],
+  ['raw-control', SCREEN, view('Text("a").sheet(isPresented: $isOpen) { Text("b") }'), view('SheetLayer(isShown: isOpen) { Text("b") }')],
+  ['raw-control', SCREEN, view('NavigationSplitView { Text("a") } detail: { Text("b") }'), view('SplitPages { Text("a") } detail: { Text("b") }')],
+  ['raw-control', SCREEN, view('Picker("Part", selection: $part) { Text("a") }.pickerStyle(.segmented)'), view('PartTabs("Part", selection: $part, parts: parts)')],
   ['screen-token', SCREEN, view('Text("a").onTapGesture { withAnimation(.easeOut(duration: Motion.quick)) { go() } }'), view('Text("a").onTapGesture { go() }')],
   ['screen-size', SCREEN, view('Text("a").padding(.horizontal, gap)'), view('Text("a").padding(.horizontal, Space.s)')],
   ['screen-size', SCREEN, view('Text("a").padding(Space.s * 2)'), view('Text("a").padding([.top, .bottom], Space.s)')],
@@ -409,6 +413,9 @@ test('code built for the iPhone that reaches the microphone never does so in the
   const phone = `${KIT}/PumaAdapters/Sound/PhoneSound.swift`, rules = (source, path) => arch.lintPlace(source, path).map(({ rule }) => rule);
   assert.ok(rules('import AVFoundation\nlet a = await AVAudioApplication.requestRecordPermission()\n', phone).includes('sim-no-mic'), 'an unguarded question is found');
   assert.ok(rules('import AVFoundation\nlet input = engine.inputNode\n', phone).includes('sim-no-mic'), 'an unguarded input is found');
+  assert.ok(rules('import AVFoundation\ntry session.setCategory(.record, mode: .measurement)\n', phone).includes('sim-no-mic'), 'a session that records is found');
+  const button = `${KIT}/PumaUI/Components/NoteRows.swift`;
+  assert.ok(!rules('RoundButton(.record, "Record", tone: .dark, size: .record, act: act)\n', button).includes('sim-no-mic'), 'the red dot of a button opens nothing');
   assert.ok(!rules('import AVFoundation\n#if targetEnvironment(simulator)\nlet may = false\n#endif\nlet input = engine.inputNode\n', phone).includes('sim-no-mic'));
   assert.ok(!rules('#if os(macOS)\nimport AVFoundation\nlet input = engine.inputNode\n#endif\n', `${KIT}/PumaAdapters/Sound/Microphone.swift`).includes('sim-no-mic'), 'the Mac\'s own microphone is not the simulator\'s');
 });
@@ -531,8 +538,7 @@ test('a machine named in DEBT stays only as it is, and an entry that matches not
   assert.deepEqual(await machines(model('    var isBusy = false'), MODELS, [entry]), ['state-bools:1 take it out of DEBT in tools/native/lint-state.mjs']);
 });
 
-test('every machine left in DEBT names its model and fields and says why', () => {
-  for (const entry of state.DEBT) {
-    assert.ok(entry.path.startsWith(`${KIT}/PumaUI/`) && entry.type && entry.fields.length >= 2 && entry.why?.length > 5, JSON.stringify(entry));
-  }
+test('no machine is left in DEBT: each model is one enum, and new code gets no entry', () => {
+  assert.deepEqual(state.DEBT.map(({ type }) => type), []);
 });
+

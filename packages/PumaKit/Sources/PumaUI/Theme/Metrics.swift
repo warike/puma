@@ -118,8 +118,17 @@ public enum Metrics {
         public static let dot: CGFloat = 44
         /// A note's line in the list is never shorter than a finger's target.
         public static let row: CGFloat = 44
+        /// A note's card in the Notetaker's list, and the calendar's slim rows beside it.
+        public static let noteRow: CGFloat = 64
+        /// The share of the recording sheet's height, at each end, where its ground thins to the system's glass.
+        public static let sheetRim: CGFloat = 0.06
         public static let page: CGFloat = 640
         public static let start: CGFloat = 420
+        /// The round tile of a welcome step, and the glyph on it.
+        public static let tile: CGFloat = 96
+        public static let tileSymbol: CGFloat = 40
+        /// The list at the side of the iPad's two columns.
+        public static let splitSide: CGFloat = 320
     }
 
     /// The pill at the side of the screen.

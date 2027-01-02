@@ -1,15 +1,38 @@
 Feature: Puma on the iPhone and the iPad
-  One screen: the notes, and one big button. The sound never leaves the phone and is never kept.
+  The Notetaker: Settings, its name and Search in its bar; what comes up today; the notes, a day at a time, each on its
+  card; and the round record button that floats over them, where the list fades. The sound never leaves the phone and is
+  never kept.
 
   Scenario: One button starts the notetaker
     When the person opens Puma and presses Start Notetaker
-    Then the words stand on the screen as they are heard, over the pill with its time and stop
+    Then the recording sheet rises over the notes, one surface, nearly solid where the words stand and glass at its edges
+    And the words stand at its top, larger, as they are heard, "Listening…" until there are any
+    And it says "Puma hears the room around you. Calls and meeting apps aren't captured." until that is closed, once
+    And at its foot "Ask the people in the room before you record them." over the pill with its time and stop
+    And the note stands first in the list, "Recording" in green
+
+  Scenario: The sheet pulls down into the black bar
+    Given the recording sheet is up
+    When the person pulls it down
+    Then it goes into the black bar over the tabs, with the bars, the time and the note's name, and a round Stop
+    And a tap on the bar, or on the note's line, brings the sheet back
 
   Scenario: A finished note
-    When the person presses stop
+    When the person presses stop, on the sheet or on the black bar
+    Then the sheet goes, and the note's line says "Writing the summary…" while the last of it is written
     Then the note opens with what was said
     And the phone's own model writes its title and summary, when it has one
     And until then, or without it, the note is headed by its first words
+
+  Scenario: Started by mistake?
+    Given only a few words were heard when the person pressed stop
+    Then the Notetaker asks "Started by mistake?" in the page, over the notes, with Keep and Discard, and no dialog
+    And Keep keeps the note, Discard moves it to the Trash
+    And a new note started instead keeps the short one
+    And when nothing at all was heard there is no note, and nothing opens
+
+  Scenario: The microphone goes while a note is recorded
+    Then the note stops by itself, the sheet or the bar goes, and what was heard is kept
 
   Scenario: Back to the notes
     Given a note is open
@@ -20,9 +43,6 @@ Feature: Puma on the iPhone and the iPad
     Given the Puma keyboard has not talked to Puma yet
     Then the notes say "Full Access lets the keyboard talk to Puma. Nothing leaves this phone."
     And once the keyboard has talked to Puma, which it can only with Full Access, the line goes
-
-  Scenario: A phone call
-    Then the big button says "Hears the room, not the other side of a phone call."
 
   Scenario: Ready for the keyboard
     When Puma has been opened
@@ -41,3 +61,28 @@ Feature: Puma on the iPhone and the iPad
   Scenario: The Puma keyboard keeps its height
     Then the keyboard is as tall ready, recording, after the text, and while Puma is not listening
     And the words over the pill have the pill's two edges
+
+  Scenario: A note's row says where its note stands
+    Given the Notetaker's list
+    Then a saved note's card shows its name and its time
+    And the note being recorded says "Recording" in green, and the one being summed up says "Writing the summary…"
+    And the open note is marked, and every card is at least as tall as a finger's target
+
+  Scenario: The calendar card folds
+    Given the calendar is not connected
+    When I press the round − on its card
+    Then the card folds to one slim row with Connect, and stays folded the next time Puma opens
+    And once the calendar is connected, the meetings still to come today stand under COMING UP, and a tap starts a note
+    And when nothing more comes today, the card says "All set for the day"
+
+  Scenario: The black bar keeps the time
+    Given the recording sheet is pulled down into the black bar
+    When the bar is too narrow for the note's name
+    Then the name goes whole and the time stays, never "Ne…"
+    And a tap on the bar brings the sheet back, and its round Stop stops
+
+  Scenario: A dictation slides open
+    Given the Dictation list on a phone
+    When I slide a dictation to the left
+    Then Copy and Move to Trash show at its end
+    And VoiceOver offers both as the dictation's actions without a slide

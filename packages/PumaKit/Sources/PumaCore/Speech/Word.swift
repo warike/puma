@@ -39,6 +39,13 @@ public struct Word: Sendable, Equatable {
         return word
     }
 
+    /// The most words that stand on a screen as they are heard: more than its few lines hold, and never the whole of a
+    /// long meeting, which would be laid out again with every word.
+    public static let onScreen = 80
+
+    /// The newest words, as many as stand on a screen.
+    public static func newest(_ words: [Word]) -> String { join(words.suffix(onScreen)) }
+
     /// The end of a text still being heard: at most `most` characters, from the start of a word. What a few lines of live
     /// words show, so a long dictation is not laid out whole at every beat.
     public static func newest(_ text: String, most: Int) -> String {

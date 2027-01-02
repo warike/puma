@@ -10,10 +10,8 @@ struct MeetingRow: View {
 
     var body: some View {
         SpreadRow(spacing: Space.m) {
-            RowIcon("doc.text", look: .file)
-            VStack(alignment: .leading, spacing: Space.xxs) {
-                // A click anywhere opens it; for one who reads the screen, the name is the button.
-                Text(note.name).textStyle(.row).lineLimit(1).accessibilityAddTraits(.isButton).accessibilityAction { app.open(note) }
+            // A click anywhere opens it; for one who reads the screen, the name is the button.
+            NoteFace(note.name, open: { app.open(note) }) {
                 HStack(spacing: Space.xs) {
                     Text("\(note.date.time) • \(note.seconds.clock)").textStyle(.detail, .soft)
                     if isPointed, note.summary == nil {

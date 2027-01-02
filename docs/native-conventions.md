@@ -58,7 +58,7 @@ A screen is a file in `PumaUI/Features`. It puts components together and calls m
 | `screen-part` | No modifier, shape, style, layout, protocol or `typealias`, an `extension` only of a type in the same file, and no name in backticks. Also in `App/Shell` |
 | `raw-shape` | No shape, path, `Canvas`, picture, gradient, material, `Font`, `CGFloat`, `EdgeInsets`, `GeometryReader` or `AttributedString` |
 | `raw-motion` | No curve, `.animation`, `withAnimation(curve)` or `.transition`, not even a named one; what comes and goes does it through `arrives(_:)` from `Components` |
-| `raw-control` | No `Toggle`, `Picker`, `Slider`, `Menu`, `Label` or other system control, and no `.help`; menus may hold them |
+| `raw-control` | No `Toggle`, `Picker`, `Slider`, `Menu`, `Label`, `TabView`, `NavigationSplitView` or other system control, no `.help`, and no `.sheet`, `.fullScreenCover` or `.searchable`: those are `PageTabs`, `SplitPages`, `SheetLayer` and `pageSearch`. Menus may hold controls |
 | `raw-scroll-view` | No `ScrollView`, `ScrollViewReader`, `List` or `Form`: a page that scrolls is a `PageScroll`, and `PageScroll(scrollsTo:)` brings a part to the middle |
 | `raw-section-header` | No text takes a style of a title or a header (`.pageTitle`, `.sheetTitle`, `.noteTitle`, `.heading`, `.readingTitle`, `.brand`, `.caps`): it is a `Title` or a `SectionHeader`. Text with a style of the body stays |
 | `raw-row-line` | No `Spacer`: a line with something at its end is a `SpreadRow`, a column with a foot a `SpreadColumn` |
@@ -133,7 +133,9 @@ A flow is one enum, with its data in its cases and one place that moves it. Bool
 | --- | --- |
 | `state-bools` | In each type in `PumaUI/App/Models`, and each `@Observable` class in `PumaUI`: no two stored `var`s of type `Bool`, written or inferred from `true`, `false` or `Bool(…)`; and no stored `Bool` that a function sets together with a stored optional. A computed `Bool`, a `let` and a `static` are let through, as is an optional `Task`, the handle that cancels work. So is a setting of `Preferences`, the one owner of the person's choices, at the top of `App/Models/Preferences.swift`: a stored value whose `didSet` is one call and nothing else, handing the value to `store.set` on its `UserDefaults`, or to a function of `Preferences` whose one statement hands one of its parameters to `store.set`, the value standing in that parameter's place. A setting is the person's own choice, read back at the next start, and describes no step of a flow. A flow kept in the store, in any other model, is still a flow |
 
-The machines older than the rule are named in `DEBT` in `tools/native/lint-state.mjs`, each by its model and its fields, with why, to be made one enum in their own PR. A machine that changes is found again, and an entry that matches nothing any more is found too, so the list only shrinks. New code gets no entry, and no waiver in the code covers this rule.
+A machine is one enum in its model, with a `Move` for what can happen and one `after(_:)` that says where each move takes it, nil when the move is refused; the model moves it in one private `move(_:)`, and views read computed properties. `TalkModel.Question`, `ShortcutsModel.Field`, `NotetakerModel.Ending`, `IslandModel.Pointer` and `MeetingModel.Screen` (the note on screen and its look) are the examples, each with a test for every move it allows and every move it refuses. `Preferences.Summarizer` has one move, a choice, which always lands: the one it refuses, back to not chosen, does not exist, and a test shows no choice leads there.
+
+`DEBT` in `tools/native/lint-state.mjs` named the machines older than the rule; it is empty now and only shrinks: an entry that matches nothing is found too. New code gets no entry, and no waiver in the code covers this rule.
 
 ## Tests
 

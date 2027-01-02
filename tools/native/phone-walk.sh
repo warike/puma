@@ -13,6 +13,8 @@ mkdir -p "$out"
 words="Move the design review to Thursday at three and send the new pricing page before lunch."
 say -o "$out/clip.aiff" "$words"
 afconvert -f WAVE -d LEI16@16000 -c 1 "$out/clip.aiff" "$out/clip.wav"
+say -o "$out/short.aiff" "Good morning."
+afconvert -f WAVE -d LEI16@16000 -c 1 "$out/short.aiff" "$out/short.wav"
 say -o "$out/silence.aiff" "[[slnc 4000]]"
 afconvert -f WAVE -d LEI16@16000 -c 1 "$out/silence.aiff" "$out/silence.wav"
 runtime="$(xcrun simctl list runtimes available | awk '/^iOS / { split($2, v, "."); if (v[1] >= 26) id = $NF } END { print id }')"
@@ -76,7 +78,7 @@ for pair in "Puma walk iPhone:com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pr
         case) pick="-only-testing:PumaWalkTests/PhoneWalkTests/$CASE" ;;
         *) pick="-skip-testing:$fresh" ;;
       esac
-      TEST_RUNNER_PUMA_CLIP="$PWD/$out/clip.wav" TEST_RUNNER_PUMA_SILENCE="$PWD/$out/silence.wav" TEST_RUNNER_PUMA_WORDS="lunch" \
+      TEST_RUNNER_PUMA_CLIP="$PWD/$out/clip.wav" TEST_RUNNER_PUMA_SILENCE="$PWD/$out/silence.wav" TEST_RUNNER_PUMA_SHORT="$PWD/$out/short.wav" TEST_RUNNER_PUMA_WORDS="lunch" \
         xcodebuild -quiet test-without-building -xctestrun "$(ls "$products"/*.xctestrun | head -1)" -destination "id=$id" \
         -resultBundlePath "$result" "$pick" || failed=1
       xcrun xcresulttool export attachments --path "$result" --output-path "$result.pictures" >/dev/null

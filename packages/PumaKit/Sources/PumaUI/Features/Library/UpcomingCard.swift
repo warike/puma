@@ -11,34 +11,16 @@ struct UpcomingCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
             SectionHeader("Upcoming", tone: .ink)
-            if !agenda.isConnected { offer("Connect your calendar", "Names your notes and the people in them, and tells you when a meeting starts", "Connect") { agenda.connect() } }
-            else if !agenda.hasAccount { offer("Add your calendar to this Mac", "Google or Outlook, in System Settings, Internet Accounts", "Add") { app.openAccounts() } }
+            if !agenda.isConnected { ConnectOffer("Connect your calendar", about: "Names your notes and the people in them, and tells you when a meeting starts", action: "Connect") { agenda.connect() } }
+            else if !agenda.hasAccount { ConnectOffer("Add your calendar to this Mac", about: "Google or Outlook, in System Settings, Internet Accounts", action: "Add") { app.openAccounts() } }
             else if agenda.upcoming.isEmpty { Text("Nothing more today or tomorrow").textStyle(.body, .soft) }
             else { ForEach(agenda.upcoming.prefix(Self.most)) { row($0) } }
         }
         .frame(maxWidth: .infinity, alignment: .leading).padding(Space.l).surface(.side)
     }
 
-    private func offer(_ title: String, _ about: String, _ action: String, act: @escaping () -> Void) -> some View {
-        SpreadRow(spacing: Space.m) {
-            RowIcon("calendar", look: .calendar)
-            VStack(alignment: .leading, spacing: Space.xxs) {
-                Text(title).textStyle(.row)
-                Text(about).textStyle(.detail, .soft)
-            }
-        } trailing: {
-            Button(action, action: act).buttonStyle(.filled(isMain: true))
-        }
-    }
-
     private func row(_ event: MeetingEvent) -> some View {
-        SpreadRow(spacing: Space.m) {
-            EventMark(isNow: event.start <= Date())
-            VStack(alignment: .leading, spacing: Space.xxs) {
-                Text(event.title).textStyle(.row).lineLimit(1)
-                Text(about(event)).textStyle(.detail, .soft).lineLimit(1)
-            }
-        } trailing: {
+        EventLine(event.title, about: about(event), isNow: event.start <= Date()) {
             if let link = event.link { Button("Join") { app.open(link) }.buttonStyle(.filled(height: Metrics.chip)) }
         }
     }

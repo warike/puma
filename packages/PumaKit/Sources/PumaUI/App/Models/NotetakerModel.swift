@@ -3,6 +3,39 @@ import PumaCore
 
 /// Writes down a meeting: starts, keeps the note up to date, stops, and goes on with it when asked.
 @MainActor public final class NotetakerModel {
+    /// What follows a finished note: it is handed over, the person asked to go on with it while it was being finished,
+    /// or the app quits. Quitting wins over a resume asked before it.
+    enum Ending: Equatable, Sendable {
+        case handOver, resume, quit
+
+        enum Move: Equatable, Sendable { case askResume, quit, resumed }
+
+        /// Where `move` takes the ending; nil: it is refused and nothing changes.
+        func after(_ move: Move) -> Self? {
+            switch (self, move) {
+            case (.handOver, .askResume): .resume
+            case (.handOver, .quit), (.resume, .quit): .quit
+            case (.resume, .resumed): .handOver
+            default: nil
+            }
+        }
+    }
+
+    /// What became of a note, for whoever shows it. The phone's sheet follows every step; the Mac asks about a short note
+    /// on the island, and needs nothing else.
+    public enum News: Equatable, Sendable {
+        /// It records this note.
+        case began(UUID)
+        /// It stopped, by Stop or by itself, and reads the last of it.
+        case stopped(UUID)
+        /// The note is saved and handed over.
+        case done(UUID)
+        /// Nothing was heard: there is no note.
+        case empty(UUID)
+        /// Only a few words were heard: was it started by mistake?
+        case short(UUID)
+    }
+
     /// How long Resume goes on with the last meeting's words and voices; its sound was never kept.
     private static let timeToResume = Duration.seconds(600)
     private static let secondsUntilDeaf = 8
@@ -13,9 +46,7 @@ import PumaCore
     /// The last meeting's words and sound.
     private var sitting: Sitting?
     private var forgetting: Task<Void, Never>?
-    /// Resume was clicked while the note was being finished.
-    private var resumesNext = false
-    private var isQuitting = false
+    private var ending = Ending.handOver
     private var deafSeconds = 0
     /// The live turns, made again from the last settled place only.
     private var live = LiveTurns()
@@ -33,6 +64,8 @@ import PumaCore
     private let access: any MacAccess
     private let preferences: Preferences
     private let calls: any CallSensor
+    /// Hears what became of each note; the Mac's asks about a short one on the island.
+    var onNews: @MainActor (News) -> Void
 
     init(recorder: Recorder, notes: NotesModel, meeting: MeetingModel, after: AfterCallModel, agenda: AgendaModel, island: IslandModel,
          windows: WindowsModel, toasts: Toasts, access: any MacAccess, preferences: Preferences, calls: any CallSensor) {
@@ -47,6 +80,7 @@ import PumaCore
         self.access = access
         self.preferences = preferences
         self.calls = calls
+        onNews = { [weak island] in if case .short(let id) = $0 { island?.show(.question(.keep(id))) } }
     }
 
     // MARK: Starting
@@ -65,7 +99,7 @@ import PumaCore
     /// Goes on with the note on screen.
     public func resume() {
         island.closeCard()
-        if recorder.mode == .finishing { resumesNext = true } else if recorder.mode != .noting { start(meeting.note, resuming: true) }
+        if recorder.mode == .finishing { move(.askResume) } else if recorder.mode != .noting { start(meeting.note, resuming: true) }
     }
 
     private func start(_ note: Note, resuming: Bool) {
@@ -84,6 +118,7 @@ import PumaCore
         meeting.show(note.id, tab: .transcript)
         loops = [every(.seconds(0.4)) { [weak self] in self?.refresh() }, every(.seconds(1)) { [weak self] in self?.tick() }]
         windows.show(.meeting)
+        onNews(.began(note.id))
     }
 
     private func lost() {
@@ -121,7 +156,8 @@ import PumaCore
         loops.forEach { $0.cancel() }
         if preferences.writer != nil || !preferences.hasChosenWriter { meeting.tab = .summary }
         recorder.stop { [weak self] in self?.write($0) }
-        if !isQuitting { island.show(.stopped) }
+        if ending != .quit { island.show(.stopped) }
+        if let id = notes.draft?.id { onNews(.stopped(id)) }
     }
 
     /// The call this was started for is over.
@@ -129,7 +165,7 @@ import PumaCore
 
     /// Quitting mid-meeting first writes down what was said.
     func finishNow() async {
-        isQuitting = true
+        move(.quit)
         stop()
         await recorder.finished()
     }
@@ -150,12 +186,13 @@ import PumaCore
         guard notes.finishDraft() else {
             island.closeCard()
             windows.hide(.meeting)
-            return toasts.show(.noSpeech)
+            toasts.show(.noSpeech)
+            return onNews(.empty(id))
         }
-        if isQuitting { return }
+        if ending == .quit { return }
         if let all { keep(all) }
-        if resumesNext {
-            resumesNext = false
+        if ending == .resume {
+            move(.resumed)
             return resume()
         }
         handOver(id, all)
@@ -164,11 +201,15 @@ import PumaCore
     private func handOver(_ id: UUID, _ sitting: Sitting?) {
         if before.isEmpty, notes.note(id)?.isShort == true {
             meeting.tab = .transcript
-            return island.show(.question(.keep(id)))
+            return onNews(.short(id))
         }
         windows.show(.meeting)
         if let sitting { after.finish(sitting) } else { after.summarize(id) }
+        onNews(.done(id))
     }
+
+    /// The one place the ending moves.
+    private func move(_ move: Ending.Move) { if let next = ending.after(move) { ending = next } }
 
     private func keep(_ sitting: Sitting) {
         self.sitting = sitting

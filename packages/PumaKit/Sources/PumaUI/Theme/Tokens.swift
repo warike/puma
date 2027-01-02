@@ -33,6 +33,8 @@ public enum Opacity {
     /// A day of the grid with a note, and with two or three.
     public static let someNotes = 0.3
     public static let moreNotes = 0.6
+    /// The recording sheet's ground where the words stand.
+    public static let solidSheet = 0.94
 }
 
 public enum Motion {
@@ -78,10 +80,10 @@ public struct Shadow: Sendable {
     public static let bar = Shadow(opacity: 0.05, radius: 6, drop: 3)
     /// A bar under the pointer, a little higher.
     public static let lifted = Shadow(opacity: 0.08, radius: 8, drop: 4)
-    public static let list = Shadow(opacity: 0.12, radius: 8, drop: 4)
-    public static let card = Shadow(opacity: 0.1, radius: 12, drop: 4)
-    public static let sheet = Shadow(opacity: 0.28, radius: 22, drop: 9)
-    public static let toast = Shadow(opacity: 0.14, radius: 16, drop: 6)
     /// The hard edge under a key of the letter keyboard, as the system's keys have.
     public static let key = Shadow(opacity: 0.3, radius: 0, drop: 1)
+    public static let list = Shadow(opacity: 0.12, radius: 8, drop: 4)
+    public static let card = Shadow(opacity: 0.1, radius: 12, drop: 4)
+    public static let toast = Shadow(opacity: 0.14, radius: 16, drop: 6)
+    public static let sheet = Shadow(opacity: 0.28, radius: 22, drop: 9)
 }

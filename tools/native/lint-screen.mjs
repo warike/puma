@@ -33,7 +33,9 @@ const CURVES = new Set(['easeIn', 'easeOut', 'easeInOut', 'linear', 'smooth', 's
 const TRANSITIONS = new Set(['opacity', 'scale', 'slide', 'move', 'push', 'offset', 'asymmetric', 'identity', 'blurReplace', 'combined', 'modifier', 'symbolEffect']);
 
 const CONTROLS = new Set(['Toggle', 'Picker', 'Slider', 'Stepper', 'ProgressView', 'DatePicker', 'MultiDatePicker', 'ColorPicker', 'Gauge', 'GroupBox',
-  'Table', 'OutlineGroup', 'DisclosureGroup', 'ControlGroup', 'TabView', 'LabeledContent', 'Label', 'Menu', 'NavigationLink']);
+  'Table', 'OutlineGroup', 'DisclosureGroup', 'ControlGroup', 'TabView', 'LabeledContent', 'Label', 'Menu', 'NavigationLink', 'NavigationSplitView']);
+/** What the system shows over or around a page, asked for with a modifier: `SheetLayer` and `pageSearch` in Components ask for it. */
+const SYSTEM_PARTS = new Set(['sheet', 'fullScreenCover', 'searchable']);
 /** Where the system draws the items itself, as rows of a menu. */
 const MENUS = new Set(['Menu', 'MoreMenu', 'contextMenu']);
 
@@ -80,6 +82,7 @@ function checkFeatureCall(call, report) {
   else if (name === 'transition' && receiver) report(node, 'raw-motion', 'a transition: use arrives(_:)');
   if (CONTROLS.has(name) && !receiver && !isInside(call, MENUS)) report(node, 'raw-control', name);
   if (name === 'help' && receiver) report(node, 'raw-control', 'help: a tip is a Tip');
+  if (SYSTEM_PARTS.has(name) && receiver) report(node, 'raw-control', `${name}: a part of Components asks the system for it`);
   for (const { label, value } of args) {
     const isSize = label ? SIZE_LABELS.has(label) : SIZE_CALLS.has(name);
     if (isSize && value && !isTokenSize(value)) report(value, 'screen-size', `${label ?? name}: ${value.text}`);

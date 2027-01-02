@@ -10,7 +10,7 @@ public struct LiveWords: View {
         case side
         /// On the keyboard of the iPhone and the iPad while it listens, in the middle; "Listening…" until there are words.
         case keys
-        /// On the recording sheet, from the leading edge.
+        /// On the recording sheet, from the leading edge, larger; "Listening…" until there are words.
         case sheet
         /// In the black bar, after the time. Where the bar is too narrow the words go whole, before the time does.
         case bar(time: String)
@@ -40,7 +40,11 @@ public struct LiveWords: View {
                 newest(.center).font(Typeface.liveKeys).foregroundStyle(Palette.ink)
             }
         case .sheet:
-            newest(.leading).font(Typeface.liveSheet).foregroundStyle(Palette.ink)
+            if words.isEmpty {
+                Text("Listening…").font(Typeface.liveSheet).foregroundStyle(Palette.soft).frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                newest(.leading).font(Typeface.liveSheet).foregroundStyle(Palette.ink)
+            }
         case .bar(let time):
             // The words never end in "…": they show whole beside the time, or not at all.
             ViewThatFits(in: .horizontal) {
@@ -55,7 +59,7 @@ public struct LiveWords: View {
     }
 
     private var spoken: some View {
-        Text(verbatim: words).truncationMode(.head).accessibilityAddTraits(.updatesFrequently)
+        Text(verbatim: words).accessibilityAddTraits(.updatesFrequently)
     }
 
     /// The newest whole lines that fit, three at most: the words run on at the bottom and the oldest go out at the top.
@@ -67,6 +71,8 @@ public struct LiveWords: View {
                 .accessibilityAddTraits(.updatesFrequently)
         }
         .clipped()
+        // Offered its room before the space around it, so it shows its three lines where there is room for them.
+        .layoutPriority(1)
     }
 
     private func clock(_ time: String) -> some View {
@@ -86,6 +92,9 @@ struct NewestLines: Layout {
         return min(text, lines * line)
     }
 
+    /// Where the text starts: its bottom on the bottom of the room, so what does not fit is the oldest, at the top.
+    static func top(text: CGFloat, in room: CGRect) -> CGFloat { room.maxY - text }
+
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         guard let probe = subviews.first, let text = subviews.last, subviews.count == 2 else { return .zero }
         let line = probe.sizeThatFits(.unspecified).height
@@ -97,7 +106,7 @@ struct NewestLines: Layout {
         guard let probe = subviews.first, let text = subviews.last, subviews.count == 2 else { return }
         probe.place(at: bounds.origin, proposal: .unspecified)
         let whole = text.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
-        // Its bottom on the bottom: what does not fit goes out at the top, and `clipped` hides it.
-        text.place(at: CGPoint(x: bounds.minX, y: bounds.maxY - whole.height), proposal: ProposedViewSize(width: bounds.width, height: whole.height))
+        // What does not fit goes out at the top, and `clipped` hides it.
+        text.place(at: CGPoint(x: bounds.minX, y: Self.top(text: whole.height, in: bounds)), proposal: ProposedViewSize(width: bounds.width, height: whole.height))
     }
 }
