@@ -138,6 +138,17 @@ enum InventedTalk {
         #expect(window.calls.count == 1)
     }
 
+    @Test func ownNotesThatFitWithLessSaidAreKept() async throws {
+        var note = Note(kind: .notetaker, date: Date(timeIntervalSinceReferenceDate: 820_000_000))
+        note.text = InventedTalk.english(words: 350)
+        note.thoughts = String(repeating: "Ask ACME about the ladders. ", count: 140)
+        let window = ModelWindow(), material = Material.meeting(note, me: "You")
+        window.tooBig = { instructions, prompt in instructions.hasPrefix("You write") && prompt.count > material.known.count + 1_500 }
+        let summary = try await AppleWriter.write(.summary(of: material), model: window.model) { _ in }
+        #expect(!summary.isEmpty && material.known.count > 3_900 && material.said.count > 2_000)
+        #expect(window.calls.last?.prompt.hasPrefix(material.known) == true, "the person's own notes are kept whole")
+    }
+
     @Test func aModelThatCannotBeAskedSaysWhy() {
         #expect(AppleTrouble.unavailable(.available) == nil)
         #expect(AppleTrouble.unavailable(.unavailable(.modelNotReady)) == AppleTrouble.notReady)

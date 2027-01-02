@@ -30,7 +30,8 @@ enum AppleWriter {
         return try await write(task, model: apple, onText: onText)
     }
 
-    /// Boils the meeting down until it fits, then writes; when the last call is still too big, boils it down once more.
+    /// Boils the meeting down until it fits, then writes; when the last call is still too big, boils what was said down to
+    /// half once more. What is known of the meeting is never cut: when it is most of what stays too big, it is said to be.
     static func write(_ task: WritingTask, model: Model, onText: @escaping @MainActor (String) -> Void) async throws -> String {
         do {
             func boil(_ piece: String) async throws -> String { try await model(boilDown, piece, noteTokens, nil) }
@@ -39,8 +40,10 @@ enum AppleWriter {
                 do {
                     return try await model(task.instructions, material.text, summaryTokens, onText)
                 } catch let error as LanguageModelSession.GenerationError {
-                    fit = min(fit, material.text.count) / 2
-                    guard case .exceededContextWindowSize = error, fit >= smallest else { throw error }
+                    guard case .exceededContextWindowSize = error else { throw error }
+                    let half = material.said.count / 2
+                    guard half >= smallest else { throw material.known.count > material.said.count ? AppleTrouble.tooLong : error }
+                    fit = material.text.count - half
                     material = try await shorter(material, within: fit, boil: boil)
                 }
             }
@@ -49,10 +52,6 @@ enum AppleWriter {
 
     /// A long meeting is first boiled down, every piece of what was said in turn, until it fits. What is known of it (the
     /// meeting, its guests, the person's own notes and who is who) is kept as it is.
-    static func shortened(_ material: Material.Parts, boil: (String) async throws -> String) async throws -> String {
-        try await shorter(material, within: limit, boil: boil).text
-    }
-
     static func shorter(_ material: Material.Parts, within fit: Int, boil: (String) async throws -> String) async throws -> Material.Parts {
         guard material.known.count < fit else { throw AppleTrouble.tooLong }
         var said = material.said

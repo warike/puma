@@ -301,10 +301,10 @@ final class FullPool: @unchecked Sendable {
     @Test func everyPieceOfTheHourIsReadAndNoneIsLost() async throws {
         let meeting = Material.meeting(InventedMeeting.note(), me: InventedMeeting.speakers[0])
         var read: [String] = []
-        let short = try await AppleWriter.shortened(meeting) { piece in
+        let short = try await AppleWriter.shorter(meeting, within: AppleWriter.limit) { piece in
             read.append(piece)
             return "note \(read.count)"
-        }
+        }.text
         let pieces = read.joined()
         for line in [InventedMeeting.first, InventedMeeting.middle, InventedMeeting.last] { #expect(pieces.contains(line)) }
         #expect(meeting.said.split(separator: "\n").filter { $0.contains(": ") }.allSatisfy { pieces.contains($0) })
@@ -317,7 +317,7 @@ final class FullPool: @unchecked Sendable {
         var note = InventedMeeting.note()
         note.thoughts = "Read the Transcript (draft) from last week\nPoint two of my own"
         let meeting = Material.meeting(note, me: InventedMeeting.speakers[0])
-        let short = try await AppleWriter.shortened(meeting) { _ in "boiled" }
+        let short = try await AppleWriter.shorter(meeting, within: AppleWriter.limit) { _ in "boiled" }.text
         #expect(short.contains("Read the Transcript (draft) from last week\nPoint two of my own"))
         #expect(short.hasPrefix(meeting.known + "\n") && short.count < 7_000)
     }
@@ -326,7 +326,7 @@ final class FullPool: @unchecked Sendable {
         var note = InventedMeeting.note(), boiled = 0
         note.thoughts = String(repeating: "my own line\n", count: 800)
         await #expect(throws: WritingError.self) {
-            try await AppleWriter.shortened(Material.meeting(note, me: InventedMeeting.speakers[0])) { _ in
+            try await AppleWriter.shorter(Material.meeting(note, me: InventedMeeting.speakers[0]), within: AppleWriter.limit) { _ in
                 boiled += 1
                 return "boiled"
             }
@@ -341,7 +341,7 @@ final class FullPool: @unchecked Sendable {
     #endif
 
     @Test func whatCannotBeBoiledDownIsSaid() async {
-        await #expect(throws: WritingError.self) { try await AppleWriter.shortened(Material.Parts(said: String(repeating: "word ", count: 3_000))) { $0 } }
+        await #expect(throws: WritingError.self) { try await AppleWriter.shorter(Material.Parts(said: String(repeating: "word ", count: 3_000)), within: AppleWriter.limit) { $0 } }
     }
 
     #if os(macOS)
