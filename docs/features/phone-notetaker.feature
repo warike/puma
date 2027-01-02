@@ -1,5 +1,5 @@
 Feature: Puma on the iPhone and the iPad
-  One screen: the notes, and one big button. The sound never leaves the phone and is never kept.
+  One screen: the notes, each on its card, and the round record button. The sound never leaves the phone and is never kept.
 
   Scenario: One button starts the notetaker
     When the person opens Puma and presses Start Notetaker
@@ -22,7 +22,7 @@ Feature: Puma on the iPhone and the iPad
     And once the keyboard has talked to Puma, which it can only with Full Access, the line goes
 
   Scenario: A phone call
-    Then the big button says "Hears the room, not the other side of a phone call."
+    Then a soft notice over the round record button says "Hears the room, not the other side of a phone call."
 
   Scenario: Ready for the keyboard
     When Puma has been opened
