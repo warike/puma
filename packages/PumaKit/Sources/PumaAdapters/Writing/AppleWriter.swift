@@ -91,7 +91,7 @@ enum AppleWriter {
         return out.filter { !$0.isEmpty }
     }
 
-    private static func apple(_ instructions: String, _ prompt: String, _ answer: Int, _ onText: (@MainActor (String) -> Void)?) async throws -> String {
+    static func apple(_ instructions: String, _ prompt: String, _ answer: Int, _ onText: (@MainActor (String) -> Void)?) async throws -> String {
         let session = LanguageModelSession(instructions: instructions), options = GenerationOptions(maximumResponseTokens: answer)
         guard let onText else { return try await session.respond(to: prompt, options: options).content }
         var written = ""
