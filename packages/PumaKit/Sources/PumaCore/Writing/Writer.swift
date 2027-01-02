@@ -5,7 +5,7 @@ import Foundation
 public enum Writer: String, Sendable, CaseIterable {
     case mac, claude, chatgpt
 
-    /// The company it goes to; nil: it stays on this Mac.
+    /// The company it goes to; nil: it stays on this Mac or this phone.
     public var provider: Provider? {
         switch self {
         case .mac: nil

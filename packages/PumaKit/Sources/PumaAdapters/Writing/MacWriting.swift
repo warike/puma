@@ -1,7 +1,7 @@
 import Foundation
 import PumaCore
 
-struct WritingError: LocalizedError { let errorDescription: String? }
+struct WritingError: LocalizedError, Equatable { let errorDescription: String? }
 
 #if os(macOS)
 /// The three writers a person can choose from. Each gets the same task, through its own path on this Mac.
